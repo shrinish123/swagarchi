@@ -37,6 +37,8 @@ export interface ConfirmationToken {
   readonly cartHash: string;
   readonly confirmedAt: number;
   readonly expiresAt: number;
+  /** Who confirmed. Recorded so the audit answers "who authorised this". */
+  readonly actorId: string;
   /** What the human actually did — kept for the audit trail. */
   readonly evidence: string;
   readonly via: 'button' | 'text';
@@ -51,7 +53,9 @@ export type ConfirmRefusal =
   | 'unknown-proposal'
   | 'proposal-expired'
   | 'already-confirmed'
-  | 'not-pending';
+  | 'not-pending'
+  /** Someone other than the person the proposal was shown to said yes. */
+  | 'wrong-actor';
 
 export type ExecuteResult<T> =
   | { status: 'executed'; value: T }
@@ -122,12 +126,23 @@ export class ConfirmationGate {
    * separation is the point: the thing that decides is the human, the thing
    * that acts is the executor, and the model sits outside both.
    */
-  confirm(proposalId: string, assent: Assent): ConfirmResult {
+  confirm(proposalId: string, assent: Assent, actorId: string): ConfirmResult {
     const now = this.now();
     const proposal = this.proposals.get(proposalId);
 
     if (!proposal) {
       return { ok: false, reason: 'unknown-proposal', detail: proposalId };
+    }
+    // Checked before assent, so a stranger's "yes" is never even parsed as
+    // consent to somebody else's order.
+    if (proposal.actorId !== actorId) {
+      this.record({
+        at: now,
+        event: 'refused',
+        proposalId,
+        detail: `wrong-actor: ${actorId}`,
+      });
+      return { ok: false, reason: 'wrong-actor', detail: actorId };
     }
     if (assent.kind !== 'affirmative') {
       if (assent.kind === 'negative') {
@@ -159,13 +174,19 @@ export class ConfirmationGate {
       cartHash: proposal.cartHash,
       confirmedAt: now,
       expiresAt: now + this.tokenTtlMs,
+      actorId,
       evidence: assent.evidence,
       via: assent.via,
     };
 
     proposal.status = 'confirmed';
     this.liveTokens.set(token.id, token);
-    this.record({ at: now, event: 'confirmed', proposalId, detail: `${assent.via}:${assent.evidence}` });
+    this.record({
+      at: now,
+      event: 'confirmed',
+      proposalId,
+      detail: `${actorId} via ${assent.via}: ${assent.evidence}`,
+    });
     return { ok: true, token };
   }
 

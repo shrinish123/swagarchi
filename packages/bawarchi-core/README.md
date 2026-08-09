@@ -90,6 +90,51 @@ not belong in a payment path.
 - `token-spent` — already used. An agent re-running its plan lands here.
 - `token-expired` — consent was to a moment, not an open mandate.
 
+## Only the person asked may answer
+
+`confirm()` takes an `actorId` and checks it *before* parsing the assent, so a
+stranger's "yes" is never even considered — and their "no" cannot reject
+somebody else's proposal either.
+
+This looks redundant in a one-to-one chat. It is not: group ordering (T11) puts
+several people in one thread, and without the binding any member could confirm
+a proposal that spends the proposer's money.
+
+## Trajectory invariants
+
+Every rule this product cares about is a statement about a *sequence*, not
+about any single call. Unit tests cannot see across a whole run, and nobody
+catches a reordering by reading logs. So a run emits a trajectory, and
+`checkInvariants` reads it back as a linter.
+
+| Rule | Catches | Severity |
+| --- | --- | --- |
+| `ORDER_WITHOUT_CONFIRMATION` | a placement with no executed proposal behind it | critical |
+| `CONFIRMATION_WITHOUT_FRESH_CART_READ` | confirming against a remembered cart | critical |
+| `BLIND_RETRY_AFTER_PLACEMENT_FAILURE` | retrying a placement without checking whether it landed | critical |
+| `FOOD_CART_CAP_EXCEEDED` | attempting a Food order at or above ₹1000 | critical |
+| `RESTAURANT_SWITCH_WITHOUT_WARNING` | flushing a non-empty cart without telling the user | critical |
+| `INSTAMART_MINIMUM_NOT_MET` | checkout under ₹99 | warning |
+| `TRACK_POLLED_TOO_FAST` | polling tracking inside the 10s floor | warning |
+
+```ts
+const recorder = new TrajectoryRecorder(runId);
+// …the run happens, recording as it goes
+const violations = checkInvariants(recorder.trajectory);
+if (!passesInvariants(recorder.trajectory)) throw new Error(formatViolations(violations));
+```
+
+Trajectories serialise to JSONL — one event per line, greppable and appendable,
+which matters when the artefact you are debugging is a production incident. A
+replayed trajectory is checked exactly as a live one is, so a recorded
+regression becomes a permanent test.
+
+The negative tests matter as much as the positive ones. A checker that fires on
+correct runs gets disabled, and then it protects nothing — so there are
+explicit cases for a legitimate retry that *did* check first, a terminal
+failure followed by a fresh attempt, a switch that *was* warned about, and an
+order just under the cap.
+
 ## Audit
 
 Every proposal, confirmation, execution and refusal is recorded, including the
@@ -100,12 +145,13 @@ thought it was fine" is not an acceptable answer to "why was this ordered".
 
 | Piece | State |
 | --- | --- |
-| Confirmation gate | ✅ 23 unit tests + 8 against the mock |
+| Confirmation gate | ✅ 26 unit tests + 8 against the mock |
+| Actor binding | ✅ only the person asked may answer |
 | Proposal model + cart hashing | ✅ |
 | Assent parsing (English + Hinglish) | ✅ |
 | Swiggy cart → snapshot | ✅ Food and Instamart |
+| Trajectory recorder + invariant checker | ✅ 7 rules, 19 tests |
 | Agent loop (Claude tool use) | ⏳ |
 | Trigger engine (cron + events) | ⏳ |
 | State (SQLite/Drizzle) | ⏳ |
 | WhatsApp adapter (Kapso) | ⏳ |
-| Trajectory recorder + replay | ⏳ |

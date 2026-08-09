@@ -53,6 +53,16 @@ export interface CartLineSnapshot {
 
 export interface ProposedAction {
   id: string;
+  /**
+   * Who this was shown to, and therefore who may confirm it. A phone number,
+   * or whatever the surface uses as an identity.
+   *
+   * Single-user chat makes this look redundant. It is not: group ordering (T11)
+   * puts several people in one thread, and without an actor binding any member
+   * could confirm someone else's proposal — including one that spends the
+   * proposer's money.
+   */
+  actorId: string;
   kind: ProposalKind;
   /** Exactly what the user was shown. Kept so the audit trail is honest. */
   summary: string;
@@ -103,6 +113,7 @@ export function hashCart(cart: CartSnapshot): string {
 
 export interface CreateProposalArgs {
   id: string;
+  actorId: string;
   kind: ProposalKind;
   summary: string;
   cart: CartSnapshot;
@@ -113,6 +124,7 @@ export interface CreateProposalArgs {
 export function createProposal(args: CreateProposalArgs): ProposedAction {
   return {
     id: args.id,
+    actorId: args.actorId,
     kind: args.kind,
     summary: args.summary,
     cart: args.cart,

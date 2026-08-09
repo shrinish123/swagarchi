@@ -11,6 +11,8 @@ import type { CartSnapshot } from '../src/proposal.js';
  * food they did not agree to.
  */
 
+const USER = '+919000000000';
+
 const CART: CartSnapshot = {
   restaurantId: 'rest_42',
   lines: [{ id: 'item_101', name: 'Chicken Biryani', quantity: 1, linePaise: 34900 }],
@@ -22,6 +24,7 @@ function setup(overrides: { now?: () => number } = {}) {
   const proposal = gate.propose(
     createProposal({
       id: 'p1',
+      actorId: USER,
       kind: 'food_order',
       summary: 'Chicken Biryani — ₹369',
       cart: CART,
@@ -37,7 +40,7 @@ const readCart = (cart: CartSnapshot = CART) => (): Promise<CartSnapshot> => Pro
 describe('the gate: nothing executes without a real yes', () => {
   it('executes on the happy path', async () => {
     const { gate, proposal } = setup();
-    const confirmed = gate.confirm(proposal.id, yes);
+    const confirmed = gate.confirm(proposal.id, yes, USER);
     expect(confirmed.ok).toBe(true);
     if (!confirmed.ok) return;
 
@@ -53,7 +56,7 @@ describe('the gate: nothing executes without a real yes', () => {
     const { gate, proposal } = setup();
     // The dangerous middle ground. "hmm maybe" must never become an order.
     for (const text of ['hmm maybe', 'what is in it', 'how much', 'yes but make it two']) {
-      const result = gate.confirm(proposal.id, readText(text));
+      const result = gate.confirm(proposal.id, readText(text), USER);
       expect(result.ok, `"${text}" must not confirm`).toBe(false);
     }
     expect(gate.get('p1')?.status).toBe('pending');
@@ -61,10 +64,10 @@ describe('the gate: nothing executes without a real yes', () => {
 
   it('records a rejection and will not confirm afterwards', () => {
     const { gate, proposal } = setup();
-    expect(gate.confirm(proposal.id, readText('no thanks')).ok).toBe(false);
+    expect(gate.confirm(proposal.id, readText('no thanks'), USER).ok).toBe(false);
     expect(gate.get('p1')?.status).toBe('rejected');
     // A later yes cannot revive a rejected proposal.
-    const late = gate.confirm(proposal.id, yes);
+    const late = gate.confirm(proposal.id, yes, USER);
     expect(late.ok).toBe(false);
     if (!late.ok) expect(late.reason).toBe('not-pending');
   });
@@ -73,13 +76,43 @@ describe('the gate: nothing executes without a real yes', () => {
     let clock = 1_000;
     const gate = new ConfirmationGate({ now: () => clock });
     gate.propose(
-      createProposal({ id: 'p1', kind: 'food_order', summary: 's', cart: CART, now: clock }),
+      createProposal({ id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: CART, now: clock }),
     );
     // A yes to a tiffin suggestion from hours ago is not consent to order now.
     clock += 20 * 60 * 1000;
-    const result = gate.confirm('p1', yes);
+    const result = gate.confirm('p1', yes, USER);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe('proposal-expired');
+  });
+});
+
+describe('the gate: only the person asked may answer', () => {
+  it('refuses a yes from anyone else', () => {
+    // Looks redundant in a one-to-one chat. It is not: group ordering puts
+    // several people in one thread, and without this any member could confirm
+    // a proposal that spends someone else's money.
+    const { gate, proposal } = setup();
+    const result = gate.confirm(proposal.id, yes, '+919111111111');
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe('wrong-actor');
+    // Untouched — a stranger cannot even reject it.
+    expect(gate.get('p1')?.status).toBe('pending');
+  });
+
+  it('checks the actor before the assent, so a stranger cannot reject either', () => {
+    const { gate, proposal } = setup();
+    gate.confirm(proposal.id, readText('no'), '+919111111111');
+    expect(gate.get('p1')?.status).toBe('pending');
+    // …and the rightful owner can still confirm afterwards.
+    expect(gate.confirm(proposal.id, yes, USER).ok).toBe(true);
+  });
+
+  it('records who authorised the order', () => {
+    const { gate, proposal } = setup();
+    gate.confirm(proposal.id, yes, USER);
+    const confirmed = gate.auditLog.find((e) => e.event === 'confirmed');
+    expect(confirmed?.detail).toContain(USER);
   });
 });
 
@@ -108,7 +141,7 @@ describe('the gate: a token cannot be forged', () => {
 
   it('accepts only tokens this gate minted', () => {
     const { gate, proposal } = setup();
-    const confirmed = gate.confirm(proposal.id, yes);
+    const confirmed = gate.confirm(proposal.id, yes, USER);
     if (!confirmed.ok) throw new Error('expected a token');
     expect(isConfirmationToken(confirmed.token)).toBe(true);
   });
@@ -116,7 +149,7 @@ describe('the gate: a token cannot be forged', () => {
   it('will not honour a token from a different gate', async () => {
     const a = setup();
     const b = setup();
-    const confirmed = a.gate.confirm(a.proposal.id, yes);
+    const confirmed = a.gate.confirm(a.proposal.id, yes, USER);
     if (!confirmed.ok) throw new Error('expected a token');
 
     const perform = vi.fn();
@@ -130,7 +163,7 @@ describe('the gate: a token cannot be forged', () => {
 describe('the gate: one yes buys exactly one order', () => {
   it('spends the token on first use', async () => {
     const { gate, proposal } = setup();
-    const confirmed = gate.confirm(proposal.id, yes);
+    const confirmed = gate.confirm(proposal.id, yes, USER);
     if (!confirmed.ok) throw new Error('expected a token');
 
     const perform = vi.fn<() => Promise<string>>().mockResolvedValue('order-1');
@@ -146,7 +179,7 @@ describe('the gate: one yes buys exactly one order', () => {
     // Two taps racing is the ordinary case, not the exotic one. The token is
     // consumed synchronously before any await precisely for this.
     const { gate, proposal } = setup();
-    const confirmed = gate.confirm(proposal.id, yes);
+    const confirmed = gate.confirm(proposal.id, yes, USER);
     if (!confirmed.ok) throw new Error('expected a token');
 
     const perform = vi.fn<() => Promise<string>>().mockResolvedValue('order-1');
@@ -162,8 +195,8 @@ describe('the gate: one yes buys exactly one order', () => {
 
   it('will not mint a second token for the same proposal', () => {
     const { gate, proposal } = setup();
-    expect(gate.confirm(proposal.id, yes).ok).toBe(true);
-    const again = gate.confirm(proposal.id, yes);
+    expect(gate.confirm(proposal.id, yes, USER).ok).toBe(true);
+    const again = gate.confirm(proposal.id, yes, USER);
     expect(again.ok).toBe(false);
     if (!again.ok) expect(again.reason).toBe('already-confirmed');
   });
@@ -172,9 +205,9 @@ describe('the gate: one yes buys exactly one order', () => {
     let clock = 1_000;
     const gate = new ConfirmationGate({ now: () => clock, tokenTtlMs: 60_000 });
     gate.propose(
-      createProposal({ id: 'p1', kind: 'food_order', summary: 's', cart: CART, now: clock }),
+      createProposal({ id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: CART, now: clock }),
     );
-    const confirmed = gate.confirm('p1', yes);
+    const confirmed = gate.confirm('p1', yes, USER);
     if (!confirmed.ok) throw new Error('expected a token');
 
     clock += 61_000;
@@ -188,7 +221,7 @@ describe('the gate: one yes buys exactly one order', () => {
 describe('the gate: consent is to a specific cart', () => {
   it('refuses when the cart total moved', async () => {
     const { gate, proposal } = setup();
-    const confirmed = gate.confirm(proposal.id, yes);
+    const confirmed = gate.confirm(proposal.id, yes, USER);
     if (!confirmed.ok) throw new Error('expected a token');
 
     // A price rise between yes and place. The user agreed to ₹369.
@@ -203,7 +236,7 @@ describe('the gate: consent is to a specific cart', () => {
 
   it('refuses when the user edited the cart in the Swiggy app', async () => {
     const { gate, proposal } = setup();
-    const confirmed = gate.confirm(proposal.id, yes);
+    const confirmed = gate.confirm(proposal.id, yes, USER);
     if (!confirmed.ok) throw new Error('expected a token');
 
     const edited: CartSnapshot = {
@@ -224,9 +257,9 @@ describe('the gate: consent is to a specific cart', () => {
     };
     const gate = new ConfirmationGate({ now: () => 1_000 });
     gate.propose(
-      createProposal({ id: 'p1', kind: 'food_order', summary: 's', cart: withOption, now: 1_000 }),
+      createProposal({ id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: withOption, now: 1_000 }),
     );
-    const confirmed = gate.confirm('p1', yes);
+    const confirmed = gate.confirm('p1', yes, USER);
     if (!confirmed.ok) throw new Error('expected a token');
 
     const swapped: CartSnapshot = {
@@ -241,7 +274,7 @@ describe('the gate: consent is to a specific cart', () => {
     // Not knowing is not the same as unchanged. Placing blind is how the wrong
     // cart gets ordered.
     const { gate, proposal } = setup();
-    const confirmed = gate.confirm(proposal.id, yes);
+    const confirmed = gate.confirm(proposal.id, yes, USER);
     if (!confirmed.ok) throw new Error('expected a token');
 
     const perform = vi.fn();
@@ -274,9 +307,9 @@ describe('the gate: consent is to a specific cart', () => {
 
     const gate = new ConfirmationGate({ now: () => 1_000 });
     gate.propose(
-      createProposal({ id: 'p1', kind: 'food_order', summary: 's', cart: twoLines, now: 1_000 }),
+      createProposal({ id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: twoLines, now: 1_000 }),
     );
-    const confirmed = gate.confirm('p1', yes);
+    const confirmed = gate.confirm('p1', yes, USER);
     if (!confirmed.ok) throw new Error('expected a token');
 
     const result = await gate.execute(confirmed.token, readCart(reordered), () =>
@@ -289,7 +322,7 @@ describe('the gate: consent is to a specific cart', () => {
 describe('the gate: audit trail', () => {
   it('records every decision, including the evidence for the yes', async () => {
     const { gate, proposal } = setup();
-    const confirmed = gate.confirm(proposal.id, readText('yes please'));
+    const confirmed = gate.confirm(proposal.id, readText('yes please'), USER);
     if (!confirmed.ok) throw new Error('expected a token');
     await gate.execute(confirmed.token, readCart(), () => Promise.resolve('order-1'));
 
@@ -302,7 +335,7 @@ describe('the gate: audit trail', () => {
 
   it('records a refusal on a spent token', async () => {
     const { gate, proposal } = setup();
-    const confirmed = gate.confirm(proposal.id, yes);
+    const confirmed = gate.confirm(proposal.id, yes, USER);
     if (!confirmed.ok) throw new Error('expected a token');
     await gate.execute(confirmed.token, readCart(), () => Promise.resolve(1));
     await gate.execute(confirmed.token, readCart(), () => Promise.resolve(1));

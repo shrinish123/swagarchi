@@ -21,6 +21,7 @@ import type { CartSnapshot } from '../src/proposal.js';
  */
 
 const HOME = 'addr_01HXYZHOME';
+const USER = '+919000000000';
 
 interface Session {
   mock: MockSwiggy;
@@ -82,6 +83,7 @@ describe('an order reaches Swiggy only through the gate', () => {
     const proposal = gate.propose(
       createProposal({
         id: 'p1',
+        actorId: USER,
         kind: 'food_order',
         summary: describeCart(snapshot!),
         cart: snapshot!,
@@ -92,7 +94,7 @@ describe('an order reaches Swiggy only through the gate', () => {
     // What the user sees is what gets hashed.
     expect(proposal.summary).toContain('Chicken Biryani');
 
-    const confirmed = gate.confirm(proposal.id, readButton(CONFIRM_BUTTON_ID));
+    const confirmed = gate.confirm(proposal.id, readButton(CONFIRM_BUTTON_ID), USER);
     expect(confirmed.ok).toBe(true);
     if (!confirmed.ok) return;
 
@@ -125,13 +127,14 @@ describe('an order reaches Swiggy only through the gate', () => {
     gate.propose(
       createProposal({
         id: 'p1',
+        actorId: USER,
         kind: 'food_order',
         summary: describeCart(snapshot!),
         cart: snapshot!,
         now: Date.now(),
       }),
     );
-    const confirmed = gate.confirm('p1', readButton(CONFIRM_BUTTON_ID));
+    const confirmed = gate.confirm('p1', readButton(CONFIRM_BUTTON_ID), USER);
     if (!confirmed.ok) throw new Error('expected a token');
 
     // The user edits in the Swiggy app after saying yes — the exact scenario
@@ -156,13 +159,14 @@ describe('an order reaches Swiggy only through the gate', () => {
     gate.propose(
       createProposal({
         id: 'p1',
+        actorId: USER,
         kind: 'food_order',
         summary: 's',
         cart: snapshot!,
         now: Date.now(),
       }),
     );
-    const confirmed = gate.confirm('p1', readButton(CONFIRM_BUTTON_ID));
+    const confirmed = gate.confirm('p1', readButton(CONFIRM_BUTTON_ID), USER);
     if (!confirmed.ok) throw new Error('expected a token');
 
     // CART_EXPIRED makes get_food_cart fail, so the gate cannot verify.
@@ -186,9 +190,9 @@ describe('an order reaches Swiggy only through the gate', () => {
 
     const gate = new ConfirmationGate();
     gate.propose(
-      createProposal({ id: 'p1', kind: 'food_order', summary: 's', cart: snapshot!, now: Date.now() }),
+      createProposal({ id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: snapshot!, now: Date.now() }),
     );
-    const confirmed = gate.confirm('p1', readButton(CONFIRM_BUTTON_ID));
+    const confirmed = gate.confirm('p1', readButton(CONFIRM_BUTTON_ID), USER);
     if (!confirmed.ok) throw new Error('expected a token');
 
     session.mock.scenario('place-order-5xx-but-placed');
@@ -222,9 +226,9 @@ describe('an order reaches Swiggy only through the gate', () => {
 
     const gate = new ConfirmationGate();
     gate.propose(
-      createProposal({ id: 'p1', kind: 'food_order', summary: 's', cart: snapshot!, now: Date.now() }),
+      createProposal({ id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: snapshot!, now: Date.now() }),
     );
-    const confirmed = gate.confirm('p1', readButton(CONFIRM_BUTTON_ID));
+    const confirmed = gate.confirm('p1', readButton(CONFIRM_BUTTON_ID), USER);
     if (!confirmed.ok) throw new Error('expected a token');
 
     const place = (): Promise<SwiggyResult<unknown>> =>

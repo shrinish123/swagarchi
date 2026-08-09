@@ -42,3 +42,29 @@ export {
 export type { Assent } from './assent.js';
 
 export { foodCartToSnapshot, instamartCartToSnapshot, describeCart } from './cart.js';
+
+export {
+  TrajectoryRecorder,
+  checkInvariants,
+  passesInvariants,
+  formatViolations,
+  parseJsonl,
+  ORDER_TOOLS,
+  CART_MUTATIONS,
+  CART_READS,
+  ORDER_READS,
+  FOOD_CART_CAP_PAISE,
+  INSTAMART_MINIMUM_PAISE,
+} from './trajectory.js';
+export type {
+  Trajectory,
+  TrajectoryEvent,
+  ToolCallEvent,
+  ProposalEvent,
+  ConfirmationEvent,
+  ExecutionEvent,
+  MessageEvent,
+  NewTrajectoryEvent,
+  Violation,
+  RuleId,
+} from './trajectory.js';
