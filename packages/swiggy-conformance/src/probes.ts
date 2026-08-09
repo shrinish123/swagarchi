@@ -1,0 +1,184 @@
+import { assertReadOnly } from './safety.js';
+
+/** Domains the harness touches. */
+export type Domain = 'food' | 'instamart';
+
+export interface ProbeContext {
+  /** Resolved from the first probe; live and mock ids differ, so keep them apart. */
+  addressId: string | undefined;
+  restaurantId: string | undefined;
+  /** A dish name seen in the live catalogue, reused for menu search. */
+  dishQuery: string | undefined;
+}
+
+export interface Probe {
+  name: string;
+  domain: Domain;
+  tool: string;
+  /** Why this probe exists — printed in the dry-run audit. */
+  rationale: string;
+  /** Returns undefined to skip when a prerequisite wasn't resolved. */
+  args: (ctx: ProbeContext) => Record<string, unknown> | undefined;
+  /** Pull follow-on values (addressId, restaurantId) out of a live response. */
+  harvest?: (data: unknown, ctx: ProbeContext) => void;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+/**
+ * The probe set. Ordered: address resolution first, because almost every other
+ * Food and Instamart tool requires an addressId.
+ *
+ * Every `tool` here is checked against the read-only allowlist at call time.
+ */
+export const PROBES: Probe[] = [
+  {
+    name: 'food/get_addresses',
+    domain: 'food',
+    tool: 'get_addresses',
+    rationale:
+      'Confirms `data` really is a bare array (our mock says so) and that coordinates are ' +
+      'genuinely stripped for privacy as documented.',
+    args: () => ({}),
+    harvest: (data, ctx) => {
+      if (!Array.isArray(data) || data.length === 0) return;
+      const first = asRecord(data[0]);
+      const id = first?.['id'] ?? first?.['addressId'];
+      if (typeof id === 'string') ctx.addressId = id;
+    },
+  },
+  {
+    name: 'food/search_restaurants',
+    domain: 'food',
+    tool: 'search_restaurants',
+    rationale:
+      'The `availabilityStatus` / `distanceKm` fields our agent policy depends on, and whether ' +
+      '`data` is keyed by `restaurants` as the recipe implies.',
+    args: (ctx) => (ctx.addressId ? { addressId: ctx.addressId, query: 'biryani' } : undefined),
+    harvest: (data, ctx) => {
+      const record = asRecord(data);
+      const list = record?.['restaurants'];
+      if (!Array.isArray(list) || list.length === 0) return;
+      const first = asRecord(list[0]);
+      const id = first?.['id'] ?? first?.['restaurantId'];
+      if (typeof id === 'string') ctx.restaurantId = id;
+    },
+  },
+  {
+    name: 'food/get_restaurant_menu',
+    domain: 'food',
+    tool: 'get_restaurant_menu',
+    rationale: 'Category pagination shape, and the compact-view field set.',
+    args: (ctx) =>
+      ctx.addressId && ctx.restaurantId
+        ? { addressId: ctx.addressId, restaurantId: ctx.restaurantId }
+        : undefined,
+    harvest: (data, ctx) => {
+      const record = asRecord(data);
+      const categories = record?.['categories'];
+      if (!Array.isArray(categories)) return;
+      for (const category of categories) {
+        const items = asRecord(category)?.['items'];
+        if (Array.isArray(items) && items.length > 0) {
+          const name = asRecord(items[0])?.['name'];
+          if (typeof name === 'string') {
+            ctx.dishQuery = name;
+            return;
+          }
+        }
+      }
+    },
+  },
+  {
+    name: 'food/search_menu',
+    domain: 'food',
+    tool: 'search_menu',
+    rationale:
+      'THE critical one: whether items really carry EITHER `variations` OR `variantsV2` and ' +
+      'never both, plus the real addon shape. Our cart pricing depends on this.',
+    args: (ctx) =>
+      ctx.addressId
+        ? {
+            addressId: ctx.addressId,
+            query: ctx.dishQuery ?? 'biryani',
+            ...(ctx.restaurantId ? { restaurantIdOfAddedItem: ctx.restaurantId } : {}),
+          }
+        : undefined,
+  },
+  {
+    name: 'food/get_food_cart',
+    domain: 'food',
+    tool: 'get_food_cart',
+    rationale:
+      'Whether `availablePaymentMethods` is present — which reveals if this account is ' +
+      'UPI-whitelisted, and therefore which of the two documented cart shapes we get.',
+    args: (ctx) => (ctx.addressId ? { addressId: ctx.addressId } : undefined),
+  },
+  {
+    name: 'food/fetch_food_coupons',
+    domain: 'food',
+    tool: 'fetch_food_coupons',
+    rationale:
+      'Whether `requiresOnlinePayment` actually exists — the COD-path filter in the recipe ' +
+      'depends on it, and our mock assumes it.',
+    args: () => ({}),
+  },
+  {
+    name: 'food/get_payment_options',
+    domain: 'food',
+    tool: 'get_payment_options',
+    rationale:
+      'The picker model (platforms.mobile/desktop, cod, allMethods) and — with an empty cart — ' +
+      'whether it really returns success:false for that valid business state.',
+    args: (ctx) => (ctx.addressId ? { addressId: ctx.addressId } : {}),
+  },
+  {
+    name: 'food/get_food_orders',
+    domain: 'food',
+    tool: 'get_food_orders',
+    rationale:
+      'The response our IdempotentOrderPlacer will read after a 5xx to decide whether an order ' +
+      'landed. Getting this shape wrong defeats the whole guard.',
+    args: () => ({}),
+  },
+  {
+    name: 'instamart/search_products',
+    domain: 'instamart',
+    tool: 'search_products',
+    rationale:
+      'Whether variants are keyed `variations` (reference) or `variants` (recipe), and the real ' +
+      'spinId/skuId shape. Also whether `similarProducts` is omitted or empty when absent.',
+    args: (ctx) => (ctx.addressId ? { addressId: ctx.addressId, query: 'milk' } : undefined),
+  },
+  {
+    name: 'instamart/your_go_to_items',
+    domain: 'instamart',
+    tool: 'your_go_to_items',
+    rationale: 'The reorder path Bawarchi leans on for pantry restock.',
+    args: (ctx) => (ctx.addressId ? { addressId: ctx.addressId } : undefined),
+  },
+  {
+    name: 'instamart/get_cart',
+    domain: 'instamart',
+    tool: 'get_cart',
+    rationale:
+      'Bill breakdown and whether `availablePaymentMethods` is always present here, unlike Food.',
+    args: () => ({}),
+  },
+  {
+    name: 'instamart/get_orders',
+    domain: 'instamart',
+    tool: 'get_orders',
+    rationale: 'The Instamart half of the check-then-retry guard.',
+    args: () => ({}),
+  },
+];
+
+/** Fails loudly at startup if a probe ever names a mutating tool. */
+export function assertProbesSafe(): void {
+  for (const probe of PROBES) assertReadOnly(probe.tool);
+}

@@ -33,6 +33,15 @@ importers:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@22.20.1)
 
+  packages/swiggy-conformance:
+    dependencies:
+      '@bawarchi/swiggy-mcp-mock':
+        specifier: workspace:*
+        version: link:../swiggy-mcp-mock
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.13.0
+        version: 1.30.0(zod@3.25.76)
+
   packages/swiggy-mcp-mock:
     dependencies:
       '@modelcontextprotocol/sdk':

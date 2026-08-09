@@ -1,0 +1,121 @@
+# @bawarchi/swiggy-conformance
+
+Checks `swiggy-mcp-mock` against **live Swiggy MCP** and reports every place they
+disagree. Read-only, by construction.
+
+The mock was built entirely from the published docs — docs that contradict
+themselves in at least four places. Everything downstream (`swiggy-kit`,
+`bawarchi-core`, the whole CI suite) is tested against that mock. If the mock is
+wrong, we find out at staging, after building on it.
+
+This harness closes that gap now, for the cost of one phone-OTP login.
+
+## Safety
+
+This talks to **production**, where a mutating call spends real money and sends
+real food to a real address. So it is not merely careful — it is unable:
+
+- An explicit **allowlist** of documented `read-only` tools. A tool that isn't on
+  it cannot be called.
+- An independent **denylist** of everything that mutates, checked *first*. A typo
+  that wrongly allowlists `place_food_order` still cannot get a write through.
+- Every live call goes through `assertReadOnly()`. There is no bypass.
+
+Audit it yourself before running anything:
+
+```bash
+pnpm --filter @bawarchi/swiggy-conformance dry-run
+```
+
+That prints both lists and all 12 probes with their rationale, and touches no
+network. The boundary is pinned by tests in `test/safety.test.ts` — including one
+that simulates a mis-edited allowlist and asserts the write is still blocked.
+
+Never called: `place_food_order`, `checkout`, `book_table`, `confirm_order`,
+`check_payment_status`, any cart mutation, any coupon application, any address
+change, `report_error`.
+
+## Usage
+
+```bash
+# 1. Authenticate. Opens a browser for phone + OTP. Once per 5 days.
+pnpm --filter @bawarchi/swiggy-conformance login
+
+# 2. Compare.
+pnpm --filter @bawarchi/swiggy-conformance run-conformance
+```
+
+Exit codes: `0` clean · `2` high-severity divergence · `3` inconclusive (nothing
+ran) · `1` usage error.
+
+That `3` matters: with a stale token every probe fails, the difference count is
+legitimately zero, and a naive report would call that a pass. It doesn't.
+
+## What it checks
+
+**Tool inventory** — tools live exposes that the mock lacks, and (worse) tools
+the mock invents that don't exist in production.
+
+**Envelope shapes** — the structure of every response, compared field by field:
+
+| Finding | Severity | Meaning |
+| --- | --- | --- |
+| `FICTIONAL_IN_MOCK` | high | The mock returns a field production doesn't. `swiggy-kit` could come to depend on something imaginary. |
+| `TYPE_MISMATCH` | high | Same field, different type. Parsing breaks. |
+| `MISSING_IN_MOCK` | medium | Production returns a field we ignore. Possibly useful data. |
+| `OPTIONALITY_MISMATCH` | low | Presence differs — often just different catalogue data. |
+
+**Error message text** — captured verbatim, because Swiggy ships no symbolic
+`error.code` yet and the classifier in `swiggy-kit` has to pattern-match on this
+string. Knowing the real wording is arguably the single most valuable output here.
+
+The 12 probes are chosen to settle the open questions, not for coverage. The
+sharpest ones:
+
+- `search_menu` — do items really carry **either** `variations` **or**
+  `variantsV2` and never both? Our cart pricing assumes it.
+- `search_products` — is the key `variations` (reference) or `variants` (recipe)?
+- `get_food_cart` — is `availablePaymentMethods` present, i.e. is this account
+  UPI-whitelisted? That decides which of two documented shapes we get.
+- `get_payment_options` — does an empty cart really return `success: false` for
+  that valid business state?
+- `get_food_orders` / `get_orders` — the exact shape the check-then-retry guard
+  reads after a 5xx. Get this wrong and the guard is decorative.
+
+## Privacy
+
+Reports record **shapes and error text only**. Values are discarded at extraction
+time, so your home address cannot reach a report even by accident — it's a
+property of `shapeOf()`, not a redaction pass. A test asserts it.
+
+The one deliberate exception is `error.message`, which carries no user data and
+which we specifically need.
+
+The access token is stored at `~/.config/bawarchi/swiggy-token.json`, mode `0600`,
+outside the repo. Reports land in `reports/`, which is gitignored.
+
+## Notes on Swiggy's OAuth
+
+- **Dynamic Client Registration** (`POST /auth/register`) means no pre-provisioned
+  client id — the harness registers itself.
+- **PKCE S256**, loopback redirect on a fixed port (`http://localhost:7391/callback`)
+  so the DCR-registered URI stays stable.
+- **No refresh token in v1.0.** The 5-day access token *is* the session. When it
+  expires you re-run `login` interactively. This is the constraint that threatens
+  Bawarchi's scheduled ordering, and running this harness is where it stops being
+  abstract.
+- The docs show the token endpoint taking a **JSON** body, which is unusual —
+  RFC 6749 specifies form encoding. The harness tries JSON, falls back to form,
+  and tells you which worked. That answer is itself a conformance finding.
+
+## Known live-server findings
+
+Recorded as we hit them:
+
+- `GET /.well-known/oauth-protected-resource` returns the Swiggy **homepage HTML**
+  instead of RFC 9728 JSON. The authorization-server metadata document is fine.
+- An invalid token produces
+  `{"error": "invalid_token", "error_description": "Incorrect alg in MCP JWT"}` —
+  useful input for the error classifier, and a slightly leaky message.
+
+Both worth sending to `builders@swiggy.in`.

@@ -37,9 +37,10 @@ in code by a gate the executor cannot bypass — never only in the prompt.
 ```
 bawarchi/
 ├── packages/
-│   ├── swiggy-mcp-mock/   # OSS #1 — localhost mock of the Swiggy MCP servers  [Phase 1 done]
-│   ├── swiggy-kit/        # OSS #2 — typed client, normalizer, guards          [next]
-│   └── bawarchi-core/     # the product                                        [after]
+│   ├── swiggy-mcp-mock/     # OSS #1 — localhost mock of the Swiggy MCP servers  [done]
+│   ├── swiggy-conformance/  # private tooling — diffs the mock vs live Swiggy    [done]
+│   ├── swiggy-kit/          # OSS #2 — typed client, normalizer, guards          [next]
+│   └── bawarchi-core/       # the product                                        [after]
 ├── docs/decisions/        # ADRs — every non-obvious choice
 └── docs/vendor/           # verbatim Swiggy docs snapshot + per-page split
 ```
@@ -64,6 +65,15 @@ all three. India-only (AWS Mumbai). Live reference:
 `https://mcp.swiggy.com/builders/llms-full.txt` (**not** under `/docs/`).
 
 **Endpoints**: `POST mcp.swiggy.com/food`, `/im`, `/dineout`.
+
+**Getting access** — production is live and self-serve *today*: Dynamic Client
+Registration + phone-OTP OAuth, no application needed (that is the *consumer*
+path — real orders, real money). The gated thing is **staging**
+(`mcp-staging.swiggy.com`, seeded data, no real orders), which requires applying
+with a video of a working integration. Swiggy's own guidance for that stage:
+"Wire Swiggy MCP into your agent against a **local dev stub**" — they recommend a
+mock and do not ship one. Run `pnpm --filter @bawarchi/swiggy-conformance login`
+to get a token.
 
 **Tool counts** (documented pages / advertised on index): Food 18/17,
 Instamart 19/16, Dineout 11/10. The gaps are widget-only tools
@@ -209,7 +219,7 @@ senders behind an interface now — `SandboxSender` today, `TemplateSender` late
 
 ## Build phases
 
-**Phase 1 — spine.** Mock server ✅ → `swiggy-kit` (normalizer, classifier,
+**Phase 1 — spine.** Mock server ✅ → conformance harness ✅ → `swiggy-kit` (normalizer, classifier,
 session manager, idempotent placer) → core order-by-chat on WhatsApp sandbox →
 headless UPI end-to-end against the mock's payment state machines.
 

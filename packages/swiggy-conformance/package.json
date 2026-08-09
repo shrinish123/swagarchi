@@ -1,0 +1,21 @@
+{
+  "name": "@bawarchi/swiggy-conformance",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Read-only conformance harness: diffs the swiggy-mcp-mock envelopes against live Swiggy MCP, so the mock is corrected against reality before anything is built on it.",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "login": "tsx src/cli.ts login",
+    "run-conformance": "tsx src/cli.ts run",
+    "dry-run": "tsx src/cli.ts dry-run"
+  },
+  "dependencies": {
+    "@bawarchi/swiggy-mcp-mock": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.13.0"
+  }
+}
