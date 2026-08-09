@@ -1,0 +1,240 @@
+# Bawarchi — Swiggy MCP household food agent
+
+> This file is the working brief. It has been **reconciled against the live
+> Swiggy docs** (2026-08-09) — see `docs/decisions/0001-trust-live-docs-over-prompt.md`
+> for every divergence from the original project brief. When the docs and this
+> file conflict, fetch the live docs, trust them, and update this file.
+
+## Context
+
+Built for the [Swiggy Builders Club](https://mcp.swiggy.com/builders/). Strategy:
+one consumer product (Bawarchi) plus two OSS infrastructure packages every other
+builder in the program will need. **Engineering rigor — idempotency, confirmation
+gates, regression testing — is the hiring signal. Reliability is a feature, not
+polish.**
+
+## The product
+
+A personal food agent on WhatsApp that runs a household's food life on Swiggy.
+Thesis: today every food decision starts with a human opening an app; Bawarchi
+inverts it — the agent initiates, the human approves with one tap. Every feature
+is a different trigger feeding one brain and one confirm loop.
+
+- Pantry levels → Instamart restock proposal
+- Clock → weekday tiffin rotation (cuisine variety, price cap)
+- Pasted recipe / reel link → ingredients-to-cart (minus what's in the pantry)
+- Any food request → cook-vs-order arbitrage
+- Group thread → merged group order, cart splitting, per-person UPI
+- Calendar → context-triggered dinner timing
+- Dineout cancellation → waitlist ping (**deferred**, needs Swiggy's blessing)
+- Elder-care mode → manage a second household remotely, my confirm + my payment
+
+**Hard rule: no order is ever placed without an explicit user "yes".** Enforced
+in code by a gate the executor cannot bypass — never only in the prompt.
+
+## Repo layout
+
+```
+bawarchi/
+├── packages/
+│   ├── swiggy-mcp-mock/   # OSS #1 — localhost mock of the Swiggy MCP servers  [Phase 1 done]
+│   ├── swiggy-kit/        # OSS #2 — typed client, normalizer, guards          [next]
+│   └── bawarchi-core/     # the product                                        [after]
+├── docs/decisions/        # ADRs — every non-obvious choice
+└── docs/vendor/           # verbatim Swiggy docs snapshot + per-page split
+```
+
+## Toolchain
+
+Node 22.17.1 at `~/.local/opt/node-v22.17.1-linux-x64` (on PATH via `~/.bashrc`),
+pnpm 9.15.4 via corepack. TypeScript strict + `noUncheckedIndexedAccess` +
+`exactOptionalPropertyTypes`. Vitest. See ADR 0003.
+
+```bash
+pnpm install
+pnpm test          # vitest, whole workspace
+pnpm typecheck
+pnpm lint
+```
+
+## Swiggy MCP — the contract that matters
+
+Three servers over streamable HTTP, OAuth 2.1 + PKCE (S256), one token across
+all three. India-only (AWS Mumbai). Live reference:
+`https://mcp.swiggy.com/builders/llms-full.txt` (**not** under `/docs/`).
+
+**Endpoints**: `POST mcp.swiggy.com/food`, `/im`, `/dineout`.
+
+**Tool counts** (documented pages / advertised on index): Food 18/17,
+Instamart 19/16, Dineout 11/10. The gaps are widget-only tools
+(`get_food_delivery_status`, `get_delivery_status`) and gated ones
+(`apply_coupon`, `list_coupons`).
+
+### Auth
+
+- Access token lives **5 days**; user session 30 days idle sliding; auth code
+  120s single-use.
+- **Refresh tokens are NOT wired in v1.0.** `/auth/token` only handles
+  `authorization_code`. The 5-day token *is* the session — on 401, re-run the
+  full authorization flow. Never retry with the same token.
+- 401 also surfaces as JSON-RPC `-32001`. 419 = session revoked. 403 = scope.
+
+### Envelopes
+
+Documented as uniform:
+
+```jsonc
+{ "success": true,  "data": { }, "message": "optional" }
+{ "success": false, "error": { "message": "...", "reportLink": "?", "reportHint": "?" } }
+```
+
+Only `error.message` is guaranteed. The deviations a client MUST handle:
+
+| Deviation | Where |
+| --- | --- |
+| `data` is a **bare array** | `get_addresses`, `fetch_food_coupons` — but `search_restaurants` returns `{restaurants:[...]}`. Same server. |
+| `success: true` on a **failed payment** | `check_payment_status` — a terminal payment failure is still a successful status read. Branch on `data.status`, never on `success`. |
+| `success: false` for a **valid business state** | `get_payment_options` returns this for "no methods available for this cart". Not a tool error. |
+| Shape varies by **UPI whitelist** | `get_food_cart`: `availablePaymentMethods` + `paymentOptions` present when NOT whitelisted, absent when whitelisted. |
+| Failure carrying `data` | `place_food_order` Cash-failure attaches `data.recentOrders` (last 5) so you can detect a duplicate that already succeeded. |
+| Failure carrying `hint` | UPI failures on `place_food_order` / `checkout`. |
+| Payload at envelope **root** | Dineout `get_available_slots` — no `data` wrapper. |
+| Payload keyed **`order`** | Dineout `get_booking_status`. |
+| `snake_case` inside camelCase | `valid_addons` on food cart lines. |
+
+### Errors
+
+No symbolic `error.code` yet — classify by `error.message` text + HTTP status.
+Buckets: 401/-32001 → re-auth · 400 `Invalid…`/`Missing…` → fix args, don't retry ·
+504 or "timeout" → backoff · 502/503 → backoff · 200 + `success:false` → domain
+failure, mostly terminal, surface it · 500/-32603 → backoff once, then
+`report_error`.
+
+Planned codes (**not emitted today**): `RESTAURANT_CLOSED`, `ITEM_UNAVAILABLE`,
+`COUPON_INVALID`, `COUPON_REQUIRES_ONLINE_PAYMENT`, `ITEM_OUT_OF_STOCK`,
+`CART_EXPIRED`, `ADDRESS_NOT_SERVICEABLE`, `MIN_ORDER_NOT_MET`, `SLOT_UNAVAILABLE`,
+`RATE_LIMITED`, `UPSTREAM_TIMEOUT`, …
+
+### Idempotency — the moat
+
+`place_food_order`, `checkout`, `book_table` are **NOT idempotent**. On 5xx or
+network error: wait 2–5s → call `get_food_orders` / `get_orders` /
+`get_booking_status` → only retry if the order didn't land. **Never blind-retry.**
+
+Safe to retry: pure reads, cart mutations, coupon application, tracking.
+
+Backoff: 500ms base, ×2, jitter. The docs conflict on the cap (reference says 5
+retries to 8s; ship-to-production shows 4 attempts). Use **4 attempts within a
+30s wall-clock budget** for user-facing flows. Honour `Retry-After` on 429 —
+don't stack it on exponential backoff.
+
+### Rate limits
+
+70 req/min/user/server, 30/min for writes, 2× burst in a 10s window.
+`X-RateLimit-*` on responses, `429` + `Retry-After` when throttled. (Docs conflict
+on whether this is live in v1.0 — build for it either way.)
+
+- **One persistent session per user.** Never reconnect per call.
+- **Initialize domains sequentially.** Parallel `/food` + `/im` + `/dineout` init
+  triples auth events and is the #1 cause of rate-limit breaches.
+- Stop all connection attempts immediately on a block.
+- Never poll `track_*` faster than every 10s.
+
+### Carts
+
+- Food cart binds to **one restaurant**; switching flushes it silently — **you**
+  must warn the user. ₹1000 hard cap on placement.
+- Instamart cart binds to the **delivery address**; `clear_cart` before switching.
+  ₹99 minimum.
+- Carts are per-server and have a TTL → `CART_EXPIRED` means rebuild + re-confirm.
+- **Never cache cart state.** Always `get_*_cart` before mutating or confirming —
+  the user may have edited in the Swiggy app between turns.
+
+### UPI payment (shared across all three servers)
+
+`get_payment_options` → place-order (`paymentMethod:"UPI"` + `intentApp` |
+`generateUPIQR`) → order enters `PENDING_PAYMENT` with `paasId` + `orderId` +
+`bridgeUrl` → `check_payment_status` (long-poll, server holds ~19s) →
+`confirm_order`.
+
+Headless (us): share `data.bridgeUrl` — a scan-or-tap page, present for both the
+app-intent and QR picks. Drive our own capped poll honouring
+`pollingIntervalInMs` and `maxTimeToPollForInMs` (~60s app intent, ~300s QR).
+Call `confirm_order` once on success-if-not-confirmed, or once at the cap.
+
+**`confirm_order` args differ per server:**
+
+| Server | Place-order | `confirm_order` args |
+| --- | --- | --- |
+| Food | `place_food_order` | `orderId` + `addressId` + `lat` + `lng` (**no** `paasId`) |
+| Instamart | `checkout` | `orderId` + `paasId` |
+| Dineout | `book_table` | `orderId` + `paasId` (needs `create_cart` → `cartKey` first) |
+
+Food's `check_payment_status` must **also** echo `orderId` + `addressId` + `lat` +
+`lng` — without them the server cannot reconcile and the order stays `pending`
+even after a successful payment.
+
+Terminal statuses: `success`/`paid` (usually auto-confirmed) · `failed` (retry via
+a fresh `get_payment_options`) · `cancelled` · `cart_changed` (NOT a payment
+failure — cart moved, order not placed) · `refund-initiated` (**never confirm**,
+never retry).
+
+**NPCI compliance: never ask the user for a UPI ID / VPA.**
+
+### Payment method naming
+
+The reference documents `"UPI"` and `"Cash"`; the recipes still pass `"COD"`.
+Accept both, canonicalise to `"Cash"`.
+
+### Observability & compliance
+
+Log every call as
+`{ts, level, event:"mcp_tool_call", tool, user_id_hash(sha256), session_id, duration_ms, status}`.
+Swiggy support traces by **session id** — log it, never full bodies in plaintext.
+Hash user ids at rest (DPDP). No analytics/training on Swiggy data. Pre-wire
+alerting on `_meta.swiggy.deprecation` (ships v1.1).
+
+## WhatsApp layer — Kapso
+
+[docs.kapso.ai](https://docs.kapso.ai) (fetch `/llms.txt`). Official Meta Cloud
+API wrapper. Dev on Kapso Sandbox: register the phone number, activate with a
+6-char code, route inbound to a webhook; no templates, registered numbers only.
+`@kapso/cli` (Node ≥ 20.19); `@kapso/whatsapp-cloud-api` with
+`baseUrl: "https://api.kapso.ai/meta/whatsapp"` + `KAPSO_API_KEY`. Verify webhook
+signatures. Interactive buttons/lists are the confirm UI.
+
+**Meta 24-hour rule**: free-form replies only within 24h of the user's last
+message; proactive pings outside it need approved UTILITY templates. Put message
+senders behind an interface now — `SandboxSender` today, `TemplateSender` later.
+
+## Build phases
+
+**Phase 1 — spine.** Mock server ✅ → `swiggy-kit` (normalizer, classifier,
+session manager, idempotent placer) → core order-by-chat on WhatsApp sandbox →
+headless UPI end-to-end against the mock's payment state machines.
+
+**Phase 2 — triggers.** Pantry manifest CRUD via chat → daily check → low-stock
+proposal → one-tap confirm → Instamart order. Tiffin mode (weekday 12:15, cuisine
+rotation, price cap). Scheduled ordering (sleep → wake → re-validate → re-confirm
+→ place).
+
+**Phase 3 — showpieces.** Recipe-to-cart. Cook-vs-order arbitrage. Group order
+with cart splitting across the ₹1000 cap and per-person UPI. Elder-care profile.
+
+**Phase 4 — deferred.** Dineout waitlist (needs Swiggy's emailed blessing),
+calendar trigger, Bolna voice surface.
+
+## Engineering standards
+
+- TypeScript strict; Zod at every external boundary (Swiggy responses, Kapso
+  webhooks, LLM outputs).
+- Vitest; the replay harness runs in CI on every commit; mock determinism.
+- Small commits, conventional messages; an ADR for every non-obvious choice.
+- Secrets via env only; never log tokens or plaintext user ids.
+- Both OSS packages get real READMEs. `swiggy-kit`'s leads with the
+  envelope-inconsistency table — it doubles as advocacy.
+
+## Working agreement
+
+- **Ask before product decisions** (message wording, feature scope).
+- **Don't ask before standard engineering decisions** — record them as ADRs.
