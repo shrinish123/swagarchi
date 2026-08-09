@@ -39,8 +39,9 @@ CONSTRAINTS INHERITED FROM SWIGGY (measured, not assumed)
   - Carts expire; always re-read before confirming or placing
   - Order placement is NOT idempotent — every path goes through
     placeOrderSafely() from @bawarchi/swiggy-kit
-  - No refresh tokens in v1.0: the access token dies after 5 days and
-    re-auth is interactive (phone + OTP). See BLOCKER-1 below.
+  - No refresh tokens in v1.0: the access token lasts exactly 5.00 days
+    (measured). Reconnect is one browser tap while the 30-day session is
+    still alive; phone + OTP only after that. See RISK-1 below.
 
 WHATSAPP 24-HOUR WINDOW
   Free-form replies only within 24h of the user's last message. Every proactive
@@ -217,7 +218,7 @@ CROSS-CUTTING SURFACES (not features, but the user meets them)
 
 [ ] S3. RECONNECT PROMPT
     "Your Swiggy connection expired. Tap to reconnect." Needed every 5 days
-    because of BLOCKER-1. Should feel routine, not like a failure.
+    because of RISK-1. Should feel routine, not like a failure.
 
 [ ] S4. SPEND + HISTORY SUMMARY
     "You've spent ₹4,200 on food this week, 60% delivery." Read-only, weekly,
@@ -225,7 +226,7 @@ CROSS-CUTTING SURFACES (not features, but the user meets them)
 
 
 --------------------------------------------------------------------------------
-OPEN RISKS
+OPEN RISKS AND BLOCKERS
 --------------------------------------------------------------------------------
 
 RISK-1: 5-DAY TOKEN, NO REFRESH GRANT   (downgraded from blocker, 2026-08-09)
