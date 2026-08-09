@@ -14,23 +14,18 @@ describe('Instamart — tool surface', () => {
     const { tools } = await h.client.listTools();
     const names = tools.map((t) => t.name).sort();
 
-    // 16 advertised on the index page, plus get_delivery_status (widget-only)
-    // and the gated apply_coupon / list_coupons pair.
+    // Exactly the 14 the live server exposes. Five tools have reference pages
+    // but are absent in production, so the mock must not offer them either.
     expect(names).toEqual([
-      'apply_coupon',
       'check_payment_status',
       'checkout',
       'clear_cart',
       'confirm_order',
-      'create_address',
-      'delete_address',
       'get_addresses',
       'get_cart',
       'get_delivery_status',
-      'get_order_details',
       'get_orders',
       'get_payment_options',
-      'list_coupons',
       'report_error',
       'search_products',
       'track_order',
@@ -44,14 +39,18 @@ describe('Instamart — the canonical journey', () => {
   it('runs address → search → cart → checkout → track', async () => {
     h = await harness('instamart');
 
-    const addresses = expectOk<Array<{ id: string }>>(await h.call('get_addresses'));
-    expect(Array.isArray(addresses)).toBe(true);
-
-    const found = expectOk<{ products: Array<{ variations: Array<{ spinId: string }> }> }>(
-      await h.call('search_products', { addressId: HOME_ADDRESS_ID, query: 'milk' }),
+    const addresses = expectOk<{ addresses: Array<{ id: string }> }>(
+      await h.call('get_addresses'),
     );
+    expect(addresses.addresses.length).toBeGreaterThan(0);
+
+    const found = expectOk<{
+      products: Array<{ variations: Array<{ spinId: string; price: { offerPrice: number } }> }>;
+    }>(await h.call('search_products', { addressId: HOME_ADDRESS_ID, query: 'milk' }));
     const spinId = found.products[0]?.variations[0]?.spinId;
     expect(spinId).toBeDefined();
+    // Price is a nested object in production, not a flat number.
+    expect(found.products[0]?.variations[0]?.price.offerPrice).toBeGreaterThan(0);
 
     expectOk(
       await h.call('update_cart', {
@@ -60,9 +59,13 @@ describe('Instamart — the canonical journey', () => {
       }),
     );
 
-    const cart = expectOk<{ items: unknown[]; meetsMinimum: boolean }>(await h.call('get_cart'));
+    const cart = expectOk<{ items: unknown[]; cartAbsent: boolean; cartTotalAmount: string }>(
+      await h.call('get_cart'),
+    );
     expect(cart.items).toHaveLength(1);
-    expect(cart.meetsMinimum).toBe(true);
+    expect(cart.cartAbsent).toBe(false);
+    // A string in production, not a number.
+    expect(typeof cart.cartTotalAmount).toBe('string');
 
     const order = expectOk<{ orderId: string; status: string }>(
       await h.call('checkout', { addressId: HOME_ADDRESS_ID, paymentMethod: 'Cash' }),
@@ -70,7 +73,7 @@ describe('Instamart — the canonical journey', () => {
     expect(order.status).toBe('CONFIRMED');
 
     const tracked = expectOk<{ status: string; etaMins: number }>(
-      await h.call('track_order', { orderId: order.orderId }),
+      await h.call('track_order', { orderId: order.orderId, lat: 12.9352, lng: 77.6245 }),
     );
     expect(tracked.status).toBe('CONFIRMED');
     expect(tracked.etaMins).toBeGreaterThan(0);
@@ -136,33 +139,3 @@ describe('Instamart — the canonical journey', () => {
   });
 });
 
-describe('Instamart — gated coupon tools', () => {
-  it('refuses coupon tools for a non-whitelisted account', async () => {
-    h = await harness('instamart', { couponsWhitelisted: false });
-    expect(expectFail(await h.call('list_coupons'))).toContain('not enabled');
-    expect(expectFail(await h.call('apply_coupon', { code: 'INSTA50' }))).toContain('not enabled');
-  });
-
-  it('serves them for a whitelisted account', async () => {
-    h = await harness('instamart', { couponsWhitelisted: true });
-    const coupons = expectOk<{ coupons: unknown[] }>(await h.call('list_coupons'));
-    expect(coupons.coupons.length).toBeGreaterThan(0);
-  });
-});
-
-describe('Instamart — address management', () => {
-  it('creates and deletes an address', async () => {
-    h = await harness('instamart');
-    const created = expectOk<{ id: string }>(
-      await h.call('create_address', { label: 'PG', address: '12, 5th Cross, HSR Layout' }),
-    );
-    expect(created.id).toMatch(/^addr_/);
-
-    const after = expectOk<Array<{ id: string }>>(await h.call('get_addresses'));
-    expect(after.some((a) => a.id === created.id)).toBe(true);
-
-    expectOk(await h.call('delete_address', { addressId: created.id }));
-    const final = expectOk<Array<{ id: string }>>(await h.call('get_addresses'));
-    expect(final.some((a) => a.id === created.id)).toBe(false);
-  });
-});

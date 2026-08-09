@@ -83,7 +83,11 @@ export function renderReport(report: ConformanceReport): string {
     w();
     w(c.bold('  Not compared'));
     for (const outcome of problems) {
-      w(`    ${c.yellow('⊘')} ${outcome.probe} — ${outcome.status}: ${outcome.detail ?? ''}`);
+      const note =
+        outcome.status === 'live-empty'
+          ? c.dim('live returned an empty payload — shape unverifiable, mock left alone')
+          : (outcome.detail ?? '');
+      w(`    ${c.yellow('⊘')} ${outcome.probe} — ${outcome.status}: ${note}`);
     }
   }
 

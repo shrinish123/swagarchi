@@ -4,7 +4,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createMock, startMockServer } from '../src/index.js';
 import type { MockServerHandle } from '../src/index.js';
-import { HOME_ADDRESS_ID, parseEnvelope } from './helpers.js';
+import { HOME_ADDRESS_ID, readResponse } from './helpers.js';
 
 /**
  * The SDK's client transport types `sessionId` as `string | undefined` while
@@ -42,8 +42,9 @@ describe('HTTP host — routing', () => {
       name: 'get_addresses',
       arguments: {},
     })) as CallToolResult;
-    const envelope = parseEnvelope(result);
-    expect(envelope.success).toBe(true);
+    const read = readResponse(result);
+    expect(read.success).toBe(true);
+    expect(read.data).toHaveProperty('addresses');
   });
 
   it('404s an unknown path with the standard failure envelope', async () => {

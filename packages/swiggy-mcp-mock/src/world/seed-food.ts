@@ -20,6 +20,7 @@ export const SEED_RESTAURANTS: Restaurant[] = [
     area: 'Koramangala',
     isVeg: false,
     minItemPrice: 129,
+    offer: '50% OFF UPTO ₹100',
   },
   {
     id: 'rest_77',
@@ -34,6 +35,7 @@ export const SEED_RESTAURANTS: Restaurant[] = [
     area: 'Residency Road',
     isVeg: false,
     minItemPrice: 180,
+    offer: '₹125 OFF ABOVE ₹499',
   },
   {
     id: 'rest_11',
@@ -48,6 +50,7 @@ export const SEED_RESTAURANTS: Restaurant[] = [
     area: 'Basavanagudi',
     isVeg: true,
     minItemPrice: 45,
+    offer: 'FREE DELIVERY',
   },
   {
     id: 'rest_23',
@@ -62,6 +65,7 @@ export const SEED_RESTAURANTS: Restaurant[] = [
     area: 'Indiranagar',
     isVeg: false,
     minItemPrice: 245,
+    offer: '20% OFF UPTO ₹50',
   },
   {
     id: 'rest_58',
@@ -77,6 +81,7 @@ export const SEED_RESTAURANTS: Restaurant[] = [
     area: 'Gandhi Bazaar',
     isVeg: true,
     minItemPrice: 60,
+    offer: '60% OFF UPTO ₹120',
   },
   {
     id: 'rest_91',
@@ -91,6 +96,7 @@ export const SEED_RESTAURANTS: Restaurant[] = [
     area: 'Koramangala',
     isVeg: false,
     minItemPrice: 180,
+    offer: 'BUY 1 GET 1 FREE',
   },
   {
     id: 'rest_64',
@@ -105,6 +111,7 @@ export const SEED_RESTAURANTS: Restaurant[] = [
     area: 'Jayanagar',
     isVeg: true,
     minItemPrice: 70,
+    offer: '30% OFF UPTO ₹75',
   },
 ];
 
@@ -166,8 +173,19 @@ const MEGHANA_ITEMS: MenuItem[] = [
     isVeg: false,
     category: 'Biryani',
     rating: 4.4,
-    hasVariants: false,
+    hasVariants: true,
     hasAddons: true,
+    // v2 format on a biryani, so a scoped search_menu surfaces this branch.
+    variantsV2: [
+      {
+        groupId: 'vg2_portion',
+        name: 'Portion',
+        variations: [
+          { id: 'v2_half', name: 'Half (500g)', price: 0, isDefault: 1, inStock: true },
+          { id: 'v2_full', name: 'Full (1kg)', price: 380, isDefault: 0, inStock: true },
+        ],
+      },
+    ],
     addons: [RAITA_ADDON],
     inStock: true,
   }),

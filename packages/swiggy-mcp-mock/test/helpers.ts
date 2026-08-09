@@ -3,27 +3,79 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createMock } from '../src/index.js';
 import type { MockDomain, MockOptions, MockSwiggy } from '../src/index.js';
-import type { SwiggyEnvelope } from '../src/envelope.js';
+
+/**
+ * Reading a Swiggy MCP response is not one operation — production uses two
+ * different delivery modes, sometimes within the same server (ADR 0005). This
+ * reader implements the three-step rule a real client needs, and is the
+ * prototype for `swiggy-kit`'s normalizer:
+ *
+ *   1. `structuredContent` present → that IS the payload (no envelope wrapper)
+ *   2. else the text block parses as JSON → unwrap `{success, data, message}`
+ *   3. else the text is prose → treat as a message-only result
+ */
+export interface ReadResult {
+  success: boolean;
+  data: unknown;
+  message: string;
+  raw: CallToolResult;
+}
 
 export interface Harness {
   mock: MockSwiggy;
   client: Client;
-  /** Call a tool and get the parsed Swiggy envelope out of the text block. */
-  call: (tool: string, args?: Record<string, unknown>) => Promise<SwiggyEnvelope>;
-  /** Raw MCP result, for asserting on content shape rather than the envelope. */
+  /** Normalized read. Throws ToolCallError on a transport-class failure. */
+  call: (tool: string, args?: Record<string, unknown>) => Promise<ReadResult>;
+  /** Raw MCP result, for asserting on delivery mode itself. */
   raw: (tool: string, args?: Record<string, unknown>) => Promise<CallToolResult>;
   close: () => Promise<void>;
 }
 
-/**
- * Wires a real MCP client to the mock over an in-memory transport. Tests go
- * through the actual protocol — asserting against the tool functions directly
- * would skip the serialization layer where envelope bugs live.
- */
-export async function harness(
-  domain: MockDomain,
-  options: MockOptions = {},
-): Promise<Harness> {
+export class ToolCallError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ToolCallError';
+  }
+}
+
+export function readResponse(result: CallToolResult): ReadResult {
+  const first = result.content?.[0];
+  const text = first && first.type === 'text' ? first.text : '';
+
+  if (result.isError === true) {
+    throw new ToolCallError(text || JSON.stringify(result));
+  }
+
+  // 1. structuredContent wins when present. Production does not wrap it.
+  if (result.structuredContent !== undefined) {
+    return { success: true, data: result.structuredContent, message: text, raw: result };
+  }
+
+  // 2. A JSON text block carries the documented envelope.
+  try {
+    const parsed = JSON.parse(text) as {
+      success?: boolean;
+      data?: unknown;
+      message?: string;
+      error?: { message?: string };
+    };
+    if (typeof parsed === 'object' && parsed !== null && 'success' in parsed) {
+      return {
+        success: parsed.success === true,
+        data: parsed.data,
+        message: parsed.message ?? parsed.error?.message ?? '',
+        raw: result,
+      };
+    }
+  } catch {
+    /* falls through to prose */
+  }
+
+  // 3. Prose with no structured payload — the mock's rendering of a failure.
+  return { success: false, data: undefined, message: text, raw: result };
+}
+
+export async function harness(domain: MockDomain, options: MockOptions = {}): Promise<Harness> {
   const mock = createMock({ seed: 'test-seed', ...options });
   const server = mock.server(domain);
 
@@ -35,25 +87,10 @@ export async function harness(
   const raw = async (tool: string, args: Record<string, unknown> = {}): Promise<CallToolResult> =>
     (await client.callTool({ name: tool, arguments: args })) as CallToolResult;
 
-  const call = async (
-    tool: string,
-    args: Record<string, unknown> = {},
-  ): Promise<SwiggyEnvelope> => {
-    const result = await raw(tool, args);
-    // Transport-class faults (401 / 429 / 5xx) are raised by the handler and
-    // the SDK surfaces them as isError results rather than as JSON envelopes.
-    // Convert to a typed throw so a test can assert on the real message
-    // instead of on an incidental JSON.parse failure.
-    if (result.isError === true) {
-      throw new ToolCallError(errorText(result));
-    }
-    return parseEnvelope(result);
-  };
-
   return {
     mock,
     client,
-    call,
+    call: async (tool, args = {}) => readResponse(await raw(tool, args)),
     raw,
     close: async () => {
       await client.close();
@@ -62,43 +99,19 @@ export async function harness(
   };
 }
 
-/**
- * A transport-class failure — the in-process equivalent of a non-2xx HTTP
- * response. Distinct from a `success: false` envelope, which is a 200.
- */
-export class ToolCallError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ToolCallError';
+/** Narrow to a successful read, failing loudly with the server's message. */
+export function expectOk<T = Record<string, unknown>>(result: ReadResult): T {
+  if (!result.success) {
+    throw new Error(`Expected success, got failure: ${result.message}`);
   }
+  return result.data as T;
 }
 
-function errorText(result: CallToolResult): string {
-  const first = result.content?.[0];
-  return first && first.type === 'text' ? first.text : JSON.stringify(result);
-}
-
-export function parseEnvelope(result: CallToolResult): SwiggyEnvelope {
-  const first = result.content?.[0];
-  if (!first || first.type !== 'text') {
-    throw new Error(`Expected a text content block, got ${JSON.stringify(result.content)}`);
+export function expectFail(result: ReadResult): string {
+  if (result.success) {
+    throw new Error(`Expected failure, got success: ${JSON.stringify(result.data)}`);
   }
-  return JSON.parse(first.text) as SwiggyEnvelope;
-}
-
-/** Narrow to the success branch, failing loudly with the server's message. */
-export function expectOk<T = Record<string, unknown>>(envelope: SwiggyEnvelope): T {
-  if (!envelope.success) {
-    throw new Error(`Expected success, got failure: ${envelope.error.message}`);
-  }
-  return envelope.data as T;
-}
-
-export function expectFail(envelope: SwiggyEnvelope): string {
-  if (envelope.success) {
-    throw new Error(`Expected failure, got success: ${JSON.stringify(envelope.data)}`);
-  }
-  return envelope.error.message;
+  return result.message;
 }
 
 export const HOME_ADDRESS_ID = 'addr_01HXYZHOME';

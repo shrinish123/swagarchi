@@ -45,9 +45,10 @@ export const PROBES: Probe[] = [
       'genuinely stripped for privacy as documented.',
     args: () => ({}),
     harvest: (data, ctx) => {
-      if (!Array.isArray(data) || data.length === 0) return;
-      const first = asRecord(data[0]);
-      const id = first?.['id'] ?? first?.['addressId'];
+      // Keyed under `addresses`, never a bare array.
+      const list = asRecord(data)?.['addresses'];
+      if (!Array.isArray(list) || list.length === 0) return;
+      const id = asRecord(list[0])?.['id'];
       if (typeof id === 'string') ctx.addressId = id;
     },
   },
@@ -124,8 +125,11 @@ export const PROBES: Probe[] = [
     tool: 'fetch_food_coupons',
     rationale:
       'Whether `requiresOnlinePayment` actually exists — the COD-path filter in the recipe ' +
-      'depends on it, and our mock assumes it.',
-    args: () => ({}),
+      'depends on it. Also proves the reference page is wrong: this needs restaurantId + addressId.',
+    args: (ctx) =>
+      ctx.addressId && ctx.restaurantId
+        ? { addressId: ctx.addressId, restaurantId: ctx.restaurantId }
+        : undefined,
   },
   {
     name: 'food/get_payment_options',
@@ -142,8 +146,8 @@ export const PROBES: Probe[] = [
     tool: 'get_food_orders',
     rationale:
       'The response our IdempotentOrderPlacer will read after a 5xx to decide whether an order ' +
-      'landed. Getting this shape wrong defeats the whole guard.',
-    args: () => ({}),
+      'landed. Getting this shape wrong defeats the whole guard. Needs addressId, undocumented.',
+    args: (ctx) => (ctx.addressId ? { addressId: ctx.addressId } : undefined),
   },
   {
     name: 'instamart/search_products',

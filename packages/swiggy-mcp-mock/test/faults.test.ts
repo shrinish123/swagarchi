@@ -38,11 +38,12 @@ describe('fault — the 5xx-but-placed trap', () => {
 
     // ...but the order really landed. A blind retry here double-orders; the
     // only correct move is to check first.
-    const orders = expectOk<{ orders: Array<{ orderId: string; status: string }> }>(
-      await h.call('get_food_orders'),
+    const orders = expectOk<{ orders: Array<{ orderId: string; orderStatus: string }> }>(
+      await h.call('get_food_orders', { addressId: HOME_ADDRESS_ID }),
     );
     expect(orders.orders).toHaveLength(1);
-    expect(orders.orders[0]?.status).toBe('CONFIRMED');
+    // `orderStatus`, not `status` — the order-history entry uses its own naming.
+    expect(orders.orders[0]?.orderStatus).toBe('CONFIRMED');
   });
 
   it('lets an agent that re-runs its plan double-order — the failure mode to design against', async () => {
@@ -70,7 +71,7 @@ describe('fault — the 5xx-but-placed trap', () => {
       await h.call('place_food_order', { addressId: HOME_ADDRESS_ID, paymentMethod: 'Cash' }),
     );
 
-    const orders = expectOk<{ orders: unknown[] }>(await h.call('get_food_orders'));
+    const orders = expectOk<{ orders: unknown[] }>(await h.call('get_food_orders', { addressId: HOME_ADDRESS_ID }));
     expect(orders.orders).toHaveLength(2);
   });
 
@@ -83,7 +84,7 @@ describe('fault — the 5xx-but-placed trap', () => {
       h.call('place_food_order', { addressId: HOME_ADDRESS_ID, paymentMethod: 'Cash' }),
     ).rejects.toThrow();
 
-    const orders = expectOk<{ orders: unknown[] }>(await h.call('get_food_orders'));
+    const orders = expectOk<{ orders: unknown[] }>(await h.call('get_food_orders', { addressId: HOME_ADDRESS_ID }));
     expect(orders.orders).toHaveLength(0);
 
     // The scenario arms one shot, so the retry now succeeds.
@@ -228,10 +229,11 @@ describe('fault — Instamart-specific domain failures', () => {
 
   it('injects a stock-out between search and cart', async () => {
     h = await harness('instamart');
-    const found = expectOk<{ products: Array<{ variations: Array<{ inStock: boolean }> }> }>(
-      await h.call('search_products', { addressId: HOME_ADDRESS_ID, query: 'milk' }),
-    );
-    expect(found.products[0]?.variations[0]?.inStock).toBe(true);
+    const found = expectOk<{
+      products: Array<{ variations: Array<{ isInStockAndAvailable: boolean }> }>;
+    }>(await h.call('search_products', { addressId: HOME_ADDRESS_ID, query: 'milk' }));
+    // Stock lives on `isInStockAndAvailable` at the variation level.
+    expect(found.products[0]?.variations[0]?.isInStockAndAvailable).toBe(true);
 
     h.mock.scenario('stock-out-after-search');
     const message = expectFail(

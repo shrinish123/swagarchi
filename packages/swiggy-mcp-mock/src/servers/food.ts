@@ -3,6 +3,15 @@ import { z } from 'zod';
 import { fail, ok } from '../envelope.js';
 import type { Addon, FoodCartLine, MenuItem, Order, PaymentStatus } from '../types.js';
 import { FOOD_CART_CAP_INR } from '../world/world.js';
+import {
+  buildAddressPayload,
+  serializeMenuListItem,
+  emptyFoodCartLeak,
+  serializeMenuRestaurant,
+  serializeOrderSummary,
+  serializeRestaurant,
+  serializeSearchMenuItem,
+} from './payloads.js';
 import type { ServerContext } from './shared.js';
 import {
   COD_METHOD,
@@ -51,30 +60,6 @@ function addonPriceDelta(addons: Addon[], selectedAddonIds: string[]): number {
   return delta;
 }
 
-/**
- * Serialise a menu item the way `search_menu` does: EITHER `variations` or
- * `variantsV2` is present, never both, and the client must branch on which.
- */
-function serializeMenuItem(item: MenuItem, restaurantId: string): Record<string, unknown> {
-  const base: Record<string, unknown> = {
-    id: item.id,
-    name: item.name,
-    description: item.description,
-    price: item.price,
-    isVeg: item.isVeg,
-    category: item.category,
-    restaurantId,
-    inStock: item.inStock,
-    hasVariants: item.hasVariants,
-    hasAddons: item.hasAddons,
-  };
-  if (item.rating !== undefined) base['rating'] = item.rating;
-  if (item.variations) base['variations'] = item.variations;
-  if (item.variantsV2) base['variantsV2'] = item.variantsV2;
-  if (item.addons.length > 0) base['addons'] = item.addons;
-  return base;
-}
-
 function serializeCartLine(line: FoodCartLine): Record<string, unknown> {
   return {
     lineId: line.lineId,
@@ -111,24 +96,14 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
         'Swiggy (Instamart/Food): Get all saved delivery addresses for the authenticated Swiggy ' +
         'user, sorted by last order date. Addresses are returned WITHOUT coordinates ' +
         '(latitude/longitude) for privacy protection.',
-      inputSchema: {},
+      inputSchema: {
+        // Undocumented on the reference page; present on the live schema.
+        page: z.number().int().min(1).optional(),
+        pageSize: z.number().int().min(1).optional(),
+      },
     },
-    () =>
-      guard(ctx, 'get_addresses', () => {
-        // `data` is a bare array here, not an object — the recipe does
-        // `addresses.data.find(...)`. A normalizer that assumes an object breaks.
-        const payload = [...world.addresses]
-          .sort((a, b) => b.lastOrderedAt - a.lastOrderedAt)
-          .map((a) => ({
-            id: a.id,
-            label: a.label,
-            address: a.displayText,
-            area: a.area,
-            city: a.city,
-            pincode: a.pincode,
-          }));
-        return ok(payload, `Found ${payload.length} saved addresses.`);
-      })(),
+    ({ page, pageSize }) =>
+      guard(ctx, 'get_addresses', () => buildAddressPayload(world, page, pageSize))(),
   );
 
   server.registerTool(
@@ -161,23 +136,18 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
         const page = matches.slice(start, start + 10);
         return ok(
           {
-            restaurants: page.map((r) => ({
-              id: r.id,
-              name: r.name,
-              cuisines: r.cuisines,
-              rating: r.rating,
-              ratingCount: r.ratingCount,
-              costForTwo: r.costForTwo,
-              // The field the docs insist agents check before recommending.
-              availabilityStatus: r.availabilityStatus,
-              distanceKm: r.distanceKm,
-              deliveryTimeMins: r.deliveryTimeMins,
-              area: r.area,
-              isVeg: r.isVeg,
-            })),
-            nextOffset: start + page.length < matches.length ? start + page.length : 0,
+            restaurants: page.map(serializeRestaurant),
+            total: matches.length,
+            query,
           },
-          `Found ${matches.length} restaurants for "${query}".`,
+          `Found ${page.length} restaurants for "${query}":\n` +
+            page
+              .map(
+                (r, i) =>
+                  `${i + 1}. ${r.name} — ${r.cuisines.join(', ')} | ${r.rating}★ | ` +
+                  `${r.deliveryTimeMins} min | ₹${r.costForTwo} for two (ID: ${r.id})`,
+              )
+              .join('\n'),
         );
       })(),
   );
@@ -201,7 +171,8 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
         if (!world.findAddress(addressId)) return fail(`Invalid addressId: ${addressId}`);
 
         const q = query.toLowerCase();
-        const scope = restaurantIdOfAddedItem
+        const scoped = restaurantIdOfAddedItem !== undefined;
+        const scope = scoped
           ? world.restaurants.filter((r) => r.id === restaurantIdOfAddedItem)
           : world.restaurants;
 
@@ -214,11 +185,7 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
               continue;
             }
             if (vegFilter === 1 && !item.isVeg) continue;
-            hits.push({
-              ...serializeMenuItem(item, restaurant.id),
-              restaurantName: restaurant.name,
-              restaurantAvailabilityStatus: restaurant.availabilityStatus,
-            });
+            hits.push(serializeSearchMenuItem(item, restaurant, scoped));
           }
         }
 
@@ -227,9 +194,12 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
         return ok(
           {
             items: page,
-            nextOffset: start + page.length < hits.length ? start + page.length : 0,
+            total: hits.length,
+            query,
+            // Echoed at the top level only on the scoped call.
+            ...(scoped ? { restaurantIdOfAddedItem } : {}),
           },
-          `Found ${hits.length} dishes matching "${query}".`,
+          `Found ${page.length} menu items for "${query}".`,
         );
       })(),
   );
@@ -265,31 +235,43 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
 
           return ok(
             {
-              restaurantId,
-              restaurantName: restaurant.name,
-              availabilityStatus: restaurant.availabilityStatus,
+              restaurant: serializeMenuRestaurant(restaurant),
+              categories: categories.map((c, index) => {
+                const categoryId = `cat_${c.name.toLowerCase().replace(/\W+/g, '_')}`;
+                const items = c.itemIds.map((id) => serializeMenuListItem(menu.items[id]!));
+                // Production splits categories two ways: most carry `items`,
+                // some carry `subcategories` INSTEAD and omit `items` entirely.
+                // A client that assumes `items` is always there breaks on those.
+                if (index === 1) {
+                  return {
+                    title: c.name,
+                    subcategories: [
+                      {
+                        title: `${c.name} — Recommended`,
+                        categoryId: `${categoryId}_sub`,
+                        items,
+                        totalItems: items.length,
+                        hasMoreItems: false,
+                      },
+                    ],
+                    totalSubcategories: 1,
+                  };
+                }
+                return {
+                  title: c.name,
+                  categoryId,
+                  items,
+                  totalItems: items.length,
+                  hasMoreItems: false,
+                };
+              }),
+              totalCategories: menu.categories.length,
               page: pageNum,
               pageSize: size,
-              totalCategories: menu.categories.length,
               hasMore: start + categories.length < menu.categories.length,
-              categories: categories.map((c) => ({
-                name: c.name,
-                // Compact view: no variants/addons detail, exactly as documented.
-                items: c.itemIds.map((id) => {
-                  const item = menu.items[id]!;
-                  return {
-                    id: item.id,
-                    name: item.name,
-                    price: item.price,
-                    isVeg: item.isVeg,
-                    inStock: item.inStock,
-                    hasVariants: item.hasVariants,
-                    hasAddons: item.hasAddons,
-                  };
-                }),
-              })),
             },
-            `Menu for ${restaurant.name}, page ${pageNum} of ${Math.ceil(menu.categories.length / size)}.`,
+            `Menu for ${restaurant.name} (ID: ${restaurantId})\nPage ${pageNum} — ` +
+              `${categories.length} of ${menu.categories.length} categories.`,
           );
         },
         { targetId: restaurantId },
@@ -310,6 +292,7 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
         cartItems: z.array(cartItemSchema),
         addressId: z.string(),
         restaurantName: z.string().optional(),
+        cutleryOptIn: z.boolean().optional(),
       },
     },
     ({ restaurantId, cartItems, addressId, restaurantName }) =>
@@ -436,6 +419,12 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
           return fail('Your cart has expired. Please add items again.');
         }
 
+        // Measured: an empty cart returns the raw upstream response, complete
+        // with Swiggy's internal tid/sid/deviceId. Nothing in the docs mentions it.
+        if (world.foodCart.lines.length === 0) {
+          return ok(emptyFoodCartLeak(addressId, world), 'Cart is empty.');
+        }
+
         const bill = world.foodBill();
         const base: Record<string, unknown> = {
           // The docs promise `addressId` is always present in data.
@@ -491,13 +480,20 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
       description:
         'Get available coupons and offers for food delivery order. Some coupons require online ' +
         'payment and cannot be used on the Cash path.',
-      inputSchema: {},
+      inputSchema: {
+        // Both required on the live schema; the reference page lists no params.
+        restaurantId: z.string(),
+        addressId: z.string(),
+        couponCode: z.string().optional(),
+      },
     },
-    () =>
+    ({ restaurantId, addressId }) =>
       guard(ctx, 'fetch_food_coupons', () => {
+        if (!world.findAddress(addressId)) return fail(`Invalid addressId: ${addressId}`);
+        if (!world.findRestaurant(restaurantId)) return fail(`Restaurant not found: ${restaurantId}`);
+
         const subtotal = world.foodCartSubtotal();
-        // `data` is a bare array, matching the recipe's `coupons.data.find(...)`.
-        const payload = world.foodCoupons.map((c) => ({
+        const coupons = world.foodCoupons.map((c) => ({
           code: c.code,
           title: c.title,
           description: c.description,
@@ -505,7 +501,12 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
           requiresOnlinePayment: c.requiresOnlinePayment,
           applicable: subtotal >= c.minCartValue,
         }));
-        return ok(payload, `${payload.length} coupons available.`);
+        const applicable = coupons.filter((c) => c.applicable).length;
+        // Production returns a bare {} when there are no coupons at all.
+        return ok(
+          coupons.length === 0 ? {} : { coupons, total: coupons.length, applicable },
+          `Found ${coupons.length} coupons (${applicable} applicable).`,
+        );
       })(),
   );
 
@@ -513,9 +514,14 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
     'apply_food_coupon',
     {
       description: 'Apply coupon code or discount to food delivery order.',
-      inputSchema: { code: z.string() },
+      inputSchema: {
+        // Live schema says `couponCode`, not `code`, and requires addressId.
+        couponCode: z.string(),
+        addressId: z.string(),
+        cartId: z.string().optional(),
+      },
     },
-    ({ code }) =>
+    ({ couponCode: code }) =>
       guard(ctx, 'apply_food_coupon', () => {
         const coupon = world.foodCoupons.find((c) => c.code.toUpperCase() === code.toUpperCase());
         if (!coupon) return fail('Invalid coupon code');
@@ -561,15 +567,29 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
         'return UPI methods — this is the only source of them for Food.',
       inputSchema: {
         addressId: z.string().optional(),
+        cartAmount: z.number().optional(),
       },
     },
     ({ addressId }) =>
       guard(ctx, 'get_payment_options', () => {
         const bill = world.foodBill();
 
+        // MEASURED CORRECTION: the reference page says this returns
+        // `success: false` when no methods are available. It does not — live
+        // returns success with an empty `allMethods` and a null `paymentAmount`.
+        // A client branching on `success` here would never show the empty state.
         if (world.foodCart.lines.length === 0) {
-          // A valid business state reported as success:false — not a tool error.
-          return fail('No payment methods available for this cart');
+          const empty: Record<string, unknown> = {
+            allMethods: [],
+            paymentAmount: null,
+            placeOrderToolName: 'place_food_order',
+          };
+          if (addressId !== undefined) empty['addressId'] = addressId;
+          return ok(
+            empty,
+            '⚠️ No payment options are available for this cart. Tell the user no payment ' +
+              'methods are available right now. DO NOT call place_food_order.',
+          );
         }
 
         const data: Record<string, unknown> = {
@@ -799,9 +819,13 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
         'confirm contract uses orderId + addressId + lat + lng — paasId is NOT used by Food.',
       inputSchema: {
         orderId: z.string(),
-        addressId: z.string(),
-        lat: z.number(),
-        lng: z.number(),
+        // The reference page marks these required for Food; the live schema
+        // makes everything but orderId optional, on both servers.
+        addressId: z.string().optional(),
+        lat: z.number().optional(),
+        lng: z.number().optional(),
+        transactionId: z.string().optional(),
+        paasId: z.string().optional(),
         cartId: z.string().optional(),
       },
     },
@@ -810,7 +834,7 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
         const { order, alreadyConfirmed } = world.confirmOrder(orderId);
         if (!order) return fail(`Order not found: ${orderId}`);
 
-        if (order.addressId !== addressId) {
+        if (addressId !== undefined && order.addressId !== addressId) {
           return fail(`addressId does not match the order: ${addressId}`);
         }
         void lat;
@@ -839,10 +863,12 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
     {
       description:
         'Track food delivery order status and delivery progress. Poll no faster than every 10s.',
-      inputSchema: { orderId: z.string() },
+      inputSchema: { orderId: z.string().optional() },
     },
-    ({ orderId }) =>
+    ({ orderId: maybeOrderId }) =>
       guard(ctx, 'track_food_order', () => {
+        // Live makes orderId optional: with none, it tracks the latest order.
+        const orderId = maybeOrderId ?? world.listOrders('food')[0]?.orderId ?? '';
         const order = world.getOrder(orderId);
         if (!order || order.domain !== 'food') return fail(`Order not found: ${orderId}`);
         return ok(trackingPayload(order, world.clock.now()), trackingMessage(order));
@@ -855,23 +881,20 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
       description:
         'Get active food delivery orders and order status. Use this to check whether an order ' +
         'actually landed after a 5xx from place_food_order, before retrying.',
-      inputSchema: {},
+      inputSchema: {
+        // Required on the live schema, though the reference page lists no params.
+        addressId: z.string(),
+        activeOnly: z.boolean().optional(),
+      },
     },
-    () =>
+    ({ addressId, activeOnly }) =>
       guard(ctx, 'get_food_orders', () => {
-        const orders = world.listOrders('food');
+        if (!world.findAddress(addressId)) return fail(`Invalid addressId: ${addressId}`);
+        const all = world.listOrders('food');
+        const orders = activeOnly === true ? all.filter((o) => o.status === 'CONFIRMED') : all;
         return ok(
-          {
-            orders: orders.map((o) => ({
-              orderId: o.orderId,
-              status: o.status,
-              restaurantName: o.restaurantName ?? null,
-              totalAmount: o.totalAmount,
-              placedAt: new Date(o.placedAt).toISOString(),
-              itemCount: o.items.reduce((n, i) => n + i.quantity, 0),
-            })),
-          },
-          `${orders.length} recent food order(s).`,
+          { orders: orders.map(serializeOrderSummary), total: orders.length },
+          `Found ${orders.length} orders.`,
         );
       })(),
   );
@@ -941,23 +964,27 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
         'Generate an error report to share with the Swiggy MCP team. Returns a pre-filled ' +
         'mailto: link and a human-readable summary.',
       inputSchema: {
-        errorMessage: z.string().optional(),
-        toolName: z.string().optional(),
+        tool: z.string(),
+        errorMessage: z.string(),
+        domain: z.string().optional(),
+        flowDescription: z.string().optional(),
+        toolContext: z.string().optional(),
+        userNotes: z.string().optional(),
       },
     },
-    ({ errorMessage, toolName }) =>
+    ({ tool: toolName, errorMessage }) =>
       guard(ctx, 'report_error', () => {
         const reportId = `rep_${String(world.rng.int(100_000, 999_999))}`;
         const subject = encodeURIComponent(`[Swiggy MCP] Error report ${reportId}`);
         const body = encodeURIComponent(
-          `Session: ${ctx.sessionId}\nTool: ${toolName ?? 'unknown'}\nError: ${errorMessage ?? 'unspecified'}`,
+          `Session: ${ctx.sessionId}\nTool: ${toolName}\nError: ${errorMessage}`,
         );
         return ok(
           {
             reportId,
             sessionId: ctx.sessionId,
             mailtoLink: `mailto:builders@swiggy.in?subject=${subject}&body=${body}`,
-            summary: `Error in ${toolName ?? 'unknown tool'}: ${errorMessage ?? 'unspecified'}`,
+            summary: `Error in ${toolName}: ${errorMessage}`,
           },
           `Report ${reportId} ready. Share the mailto link with builders@swiggy.in.`,
         );

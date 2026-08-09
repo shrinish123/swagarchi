@@ -89,28 +89,38 @@ Instamart 19/16, Dineout 11/10. The gaps are widget-only tools
   full authorization flow. Never retry with the same token.
 - 401 also surfaces as JSON-RPC `-32001`. 419 = session revoked. 403 = scope.
 
-### Envelopes
+### Response shapes — MEASURED, not documented
 
-Documented as uniform:
+The documented `{success, data, message}` envelope is Swiggy's **internal HTTP
+shape**. Over MCP most tools do not send it. Verified against live production
+2026-08-09; full detail in `docs/decisions/0005-real-mcp-response-shape.md`.
 
-```jsonc
-{ "success": true,  "data": { }, "message": "optional" }
-{ "success": false, "error": { "message": "...", "reportLink": "?", "reportHint": "?" } }
-```
+**Delivery mode varies per tool**, including within one server:
 
-Only `error.message` is guaranteed. The deviations a client MUST handle:
+- **structured** (most tools): `content[0].text` is *prose*; `structuredContent`
+  holds the payload, unwrapped — no `success`, no `data`.
+- **envelope** (Instamart `search_products`, `your_go_to_items`, `get_cart`):
+  `{success,data,message}` JSON in the text block, **no** `structuredContent`.
 
-| Deviation | Where |
-| --- | --- |
-| `data` is a **bare array** | `get_addresses`, `fetch_food_coupons` — but `search_restaurants` returns `{restaurants:[...]}`. Same server. |
-| `success: true` on a **failed payment** | `check_payment_status` — a terminal payment failure is still a successful status read. Branch on `data.status`, never on `success`. |
-| `success: false` for a **valid business state** | `get_payment_options` returns this for "no methods available for this cart". Not a tool error. |
-| Shape varies by **UPI whitelist** | `get_food_cart`: `availablePaymentMethods` + `paymentOptions` present when NOT whitelisted, absent when whitelisted. |
-| Failure carrying `data` | `place_food_order` Cash-failure attaches `data.recentOrders` (last 5) so you can detect a duplicate that already succeeded. |
-| Failure carrying `hint` | UPI failures on `place_food_order` / `checkout`. |
-| Payload at envelope **root** | Dineout `get_available_slots` — no `data` wrapper. |
-| Payload keyed **`order`** | Dineout `get_booking_status`. |
-| `snake_case` inside camelCase | `valid_addons` on food cart lines. |
+A normalizer must do all three steps: `structuredContent` → else JSON-parse the
+text and unwrap → else treat the text as prose.
+
+Shapes that catch people out: lists are keyed objects never bare arrays;
+`totalRatings`/`costForTwo`/`cartTotalAmount` are strings; `inStock` is a number;
+snake_case sits beside camelCase (`menu_item_id`, `valid_addons`); `search_menu`
+changes shape depending on whether it is scoped to a restaurant; `get_food_cart`
+leaks `tid`/`sid`/`deviceId` on an empty cart; fields are omitted rather than
+nulled; `check_payment_status` returns `success: true` on a **failed** payment —
+read `data.status`.
+
+**Where the reference pages are wrong** (all measured):
+`get_payment_options` returns success with `allMethods: []` when nothing is
+available, not `success:false` · `fetch_food_coupons` requires
+`restaurantId`+`addressId` · `get_food_orders` requires `addressId` ·
+`apply_food_coupon` takes `couponCode` not `code` · `confirm_order` requires only
+`orderId` on both servers · Instamart exposes **14** tools, not 19.
+
+Run `pnpm conformance:run` to re-verify after any Swiggy change.
 
 ### Errors
 

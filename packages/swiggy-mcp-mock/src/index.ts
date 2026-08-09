@@ -22,6 +22,8 @@ export { RateLimiter, DEFAULT_RATE_LIMITS, WRITE_TOOLS } from './http/ratelimit.
 export type { RateLimitConfig, RateLimitVerdict } from './http/ratelimit.js';
 export { UpstreamError, RateLimitError } from './servers/shared.js';
 export type { EnvelopeDelivery, ToolCallEvent } from './servers/shared.js';
+export { deliveryFor, isVerifiedDelivery, INSTAMART_ABSENT_LIVE } from './delivery.js';
+export type { DeliveryMode } from './delivery.js';
 export { startMockServer } from './http/host.js';
 export type { MockServerHandle, MockServerOptions } from './http/host.js';
 
@@ -36,7 +38,11 @@ export interface MockOptions {
   seed?: number | string;
   /** Defaults to a manual clock at a fixed epoch, so TTL tests need no sleeps. */
   clock?: Clock;
-  /** `text` (default) matches how real MCP servers ship the envelope. */
+  /**
+   * Defaults to `'faithful'`: the mode is chosen per tool from measurements of
+   * the live server (ADR 0005). Force a single mode only to pin one branch of a
+   * normalizer in a test.
+   */
   envelopeDelivery?: EnvelopeDelivery;
   /**
    * UPI whitelisting flips `get_food_cart`'s response shape. Default true —
@@ -45,6 +51,8 @@ export interface MockOptions {
   upiWhitelisted?: boolean;
   /** Instamart coupon tools are gated; default false, matching a fresh account. */
   couponsWhitelisted?: boolean;
+  /** Prefixed onto every addressLine, as production does. */
+  userName?: string;
   /** Scripted outcome for UPI payments. Default `success`. */
   paymentOutcome?: Exclude<PaymentStatus, 'pending'>;
   /**
@@ -81,7 +89,7 @@ export class MockSwiggy {
 
   constructor(options: MockOptions = {}) {
     this.clock = options.clock ?? manualClock();
-    this.envelopeDelivery = options.envelopeDelivery ?? 'text';
+    this.envelopeDelivery = options.envelopeDelivery ?? 'faithful';
     this.paymentScript = {
       outcome: options.paymentOutcome ?? 'success',
       resolveAfterMs: options.paymentResolveAfterMs ?? 0,
@@ -94,6 +102,7 @@ export class MockSwiggy {
       clock: this.clock,
       upiWhitelisted: options.upiWhitelisted ?? true,
       couponsWhitelisted: options.couponsWhitelisted ?? false,
+      ...(options.userName === undefined ? {} : { userName: options.userName }),
     });
   }
 
@@ -129,7 +138,7 @@ export class MockSwiggy {
     return this;
   }
 
-  private context(): ServerContext {
+  private context(domain: MockDomain): ServerContext {
     // The payment script is shared by reference, not copied, so a
     // setPaymentOutcome() call after server() still reaches the handlers.
     const script = this.paymentScript;
@@ -137,6 +146,7 @@ export class MockSwiggy {
       world: this.world,
       faults: this.faults,
       envelopeDelivery: this.envelopeDelivery,
+      domain,
       sessionId: this.sessionId,
       get paymentOutcome() {
         return script.outcome;
@@ -164,8 +174,8 @@ export class MockSwiggy {
       },
     );
 
-    if (domain === 'food') registerFoodTools(server, this.context());
-    else registerInstamartTools(server, this.context());
+    if (domain === 'food') registerFoodTools(server, this.context('food'));
+    else registerInstamartTools(server, this.context('instamart'));
 
     return server;
   }

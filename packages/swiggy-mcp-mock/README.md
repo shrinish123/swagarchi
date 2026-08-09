@@ -44,44 +44,72 @@ await client.callTool({ name: 'place_food_order', arguments: { addressId } });
 // ↑ throws 503
 
 // ...but the order is real. Check before you retry.
-const orders = await client.callTool({ name: 'get_food_orders', arguments: {} });
+const orders = await client.callTool({
+  name: 'get_food_orders',
+  arguments: { addressId },   // required live, though the docs list no params
+});
 // → one CONFIRMED order
 ```
 
-## The envelope-inconsistency table
+## The response-shape table
 
-Swiggy documents a uniform envelope. Several tools deviate from it, and a client
-that assumes the uniform contract breaks on every row below. **This mock
-reproduces all of them**, and each has a pinned test — if the mock ever gets
-"tidier", the suite fails.
+Swiggy documents a uniform `{success, data, message}` envelope. **Over MCP, that
+envelope mostly does not exist.** Everything below was measured against live
+`mcp.swiggy.com` on 2026-08-09 and is verified continuously by
+[`@bawarchi/swiggy-conformance`](../swiggy-conformance) — currently **0
+high-severity divergences** across 11 comparable read tools.
 
-| # | Deviation | Where | What breaks if you assume otherwise |
+### Delivery mode varies per tool
+
+| Mode | `content[0].text` | `structuredContent` | Which tools |
 | --- | --- | --- | --- |
-| 1 | `data` is a bare **array** | `get_addresses`, `fetch_food_coupons` | A normalizer typed `data: Record<string, unknown>` |
-| 2 | `data` is an **object** on the same server | `search_restaurants` → `{restaurants:[…]}` | Code that learned rule 1 and generalised |
-| 3 | `success: true` on a **failed payment** | `check_payment_status` | Branching on `success` reports a failed payment as paid |
-| 4 | `success: false` for a **valid business state** | `get_payment_options` → "no methods available" | Treating it as a tool error instead of "offer Cash" |
-| 5 | Response shape varies by **account whitelist** | `get_food_cart`: `availablePaymentMethods` present iff *not* UPI-whitelisted | Reading payment methods off the cart for a whitelisted user |
-| 6 | Failure envelope carries **`data`** | `place_food_order` Cash-failure → `data.recentOrders` | Missing the duplicate-detection hint Swiggy hands you |
-| 7 | Failure envelope carries **`hint`** | UPI failures on `place_food_order` / `checkout` | Losing the message meant for the user |
-| 8 | `snake_case` inside a camelCase payload | `valid_addons` on cart lines | Silent `undefined` on the addon-validity check |
-| 9 | Field **absent** vs empty array | `similarProducts` omitted entirely when none exist | `.length` on undefined |
-| 10 | Payload at the envelope **root** | Dineout `get_available_slots` (no `data`) | Unwrapping `data` unconditionally |
-| 11 | Payload keyed **`order`** | Dineout `get_booking_status` | Same |
+| **structured** | prose written for the LLM | the payload, **unwrapped** | most Food + Instamart reads |
+| **envelope** | `{success,data,message}` JSON | **absent** | Instamart `search_products`, `your_go_to_items`, `get_cart` |
 
-Rows 10–11 are modelled in the envelope layer; the Dineout tools that emit them
-land with that server (see [Coverage](#coverage)).
+Both modes appear **within the Instamart server**, so you cannot pick one
+strategy per server. A client needs all three steps:
 
-There is also a set of **doc-internal contradictions** — the tool reference and
-the recipe pages disagree. The mock accepts both spellings so you are not
-punished for reading either page:
+```ts
+if (result.structuredContent) return result.structuredContent;   // 1
+try { return JSON.parse(text).data } catch {}                    // 2
+return { message: text };                                        // 3 — prose
+```
 
-| Input | Reference says | Recipe says |
+Skipping step 1 is what broke our first live run: `JSON.parse` on
+`"Found 2 saved addresses…"`.
+
+### Shapes and types that surprise
+
+| # | Reality | Where |
 | --- | --- | --- |
-| Food payment method | `"Cash"` | `"COD"` |
-| Food cart items key | `cartItems` | `items` |
-| Instamart cart address | `selectedAddressId` required | omitted |
-| Instamart variants key | `variations` | `.variants[…]` |
+| 1 | Lists are **keyed objects**, never bare arrays (`{addresses, total, pagination}`) | every list tool |
+| 2 | `totalRatings` and `costForTwo` are **strings**; `avgRating` is a number | `search_restaurants` |
+| 3 | `inStock` is a **number**, not a boolean | menu items |
+| 4 | **snake_case beside camelCase**: `menu_item_id`, `restaurant_id`, `valid_addons` | `search_menu`, cart |
+| 5 | The response shape **changes with the arguments** — scoped `search_menu` drops `restaurant_id` and adds `addons` / `variantsV2` | `search_menu` |
+| 6 | An empty cart leaks the **raw upstream response** — `statusCode`, `tid`, `sid`, `deviceId` | `get_food_cart` |
+| 7 | Zero coupons returns a bare **`{}`**, not `{coupons: []}` | `fetch_food_coupons` |
+| 8 | Prices are **nested** `{mrp, offerPrice, unitLevelPrice}`; stock is `isInStockAndAvailable` | Instamart variations |
+| 9 | `cartTotalAmount` is a **string** | Instamart `get_cart` |
+| 10 | Fields are **omitted, not nulled** — `rating`, `sla`, `badges`, `maxQuantity` come and go per item | catalogues |
+| 11 | Some menu categories carry `subcategories` **instead of** `items` | `get_restaurant_menu` |
+| 12 | `success: true` on a **failed payment** — outcome is on `data.status` | `check_payment_status` |
+
+### Where the docs are wrong
+
+Measured contradictions of the reference pages, all reproduced here:
+
+| Topic | Docs say | Production does |
+| --- | --- | --- |
+| `get_payment_options`, no methods | returns `success: false` | returns **success** with `allMethods: []`, `paymentAmount: null` |
+| `fetch_food_coupons` | no parameters | requires **`restaurantId` + `addressId`** |
+| `get_food_orders` | no parameters | requires **`addressId`** |
+| `apply_food_coupon` | `code` | **`couponCode`** + `addressId` |
+| `confirm_order` | Food needs `addressId`+`lat`+`lng` | only **`orderId`** required, on both servers |
+| `track_order` (IM) | `orderId` | **`orderId` + `lat` + `lng`** |
+| Instamart tool count | 19 documented | **14 exposed**; `apply_coupon`, `list_coupons`, `create_address`, `delete_address`, `get_order_details` do not exist |
+
+Food matches exactly at 18 tools.
 
 ## Fault injection
 
@@ -112,7 +140,7 @@ mock.scenario('rate-limited');
 | `token-expired` | 401 / JSON-RPC `-32001` |
 | `address-not-serviceable` | Instamart outside its polygon |
 | `min-order-not-met` | Under the ₹99 floor |
-| `no-payment-methods` | `get_payment_options` → `success:false` |
+| `no-payment-methods` | `get_payment_options` finds nothing payable |
 | `coupon-requires-online-payment` | Valid coupon, unusable on the Cash path |
 
 Ad-hoc rules when a scenario is too coarse:
@@ -219,21 +247,25 @@ also a handy way to watch what your agent is really doing.
 
 | Server | Status |
 | --- | --- |
-| Food | ✅ 18 tools (17 advertised + widget-only `get_food_delivery_status`) |
-| Instamart | ✅ 19 tools (16 advertised + widget-only and gated coupon tools) |
+| Food | ✅ 18 tools — **exact match** with production |
+| Instamart | ✅ 14 tools — **exact match** with production |
 | Dineout | ⏳ Envelope quirks modelled; tools not yet implemented |
 
-Verified against the live reference at
-`https://mcp.swiggy.com/builders/llms-full.txt` on 2026-08-09.
+Verified by running [`@bawarchi/swiggy-conformance`](../swiggy-conformance)
+against live `mcp.swiggy.com` on 2026-08-09: **0 high-severity divergences**
+across 11 comparable read tools.
 
 ## Caveats
 
-Fidelity is bounded by the docs. Where they describe behaviour only in prose —
-exact `similarProducts` grouping, coupon stacking rules, real ETA modelling — the
-mock approximates and says so at the point of implementation. Treat a green suite
-here as "your client handles every failure mode Swiggy documents", not as "your
-client works against production". First contact with real credentials will
-surface gaps; fold them back in.
+**The read path is verified; the write path is not.** Conformance runs read-only
+against production, because a mutating call there spends real money and delivers
+real food. So cart mutation, order placement and the payment state machine are
+still docs-derived, and marked unverified in `delivery.ts`. That gap closes with
+staging access, where writes are safe.
+
+Where the docs describe behaviour only in prose — coupon stacking, exact
+`similarProducts` grouping, real ETA modelling — the mock approximates and says
+so at the point of implementation.
 
 ## Licence
 

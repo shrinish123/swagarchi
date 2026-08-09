@@ -42,6 +42,8 @@ export interface Restaurant {
   isVeg: boolean;
   /** Cheapest item price, used for "starting at" copy. */
   minItemPrice: number;
+  /** Promo line production returns on every search result. */
+  offer: string;
 }
 
 /** Legacy variant format. An item has EITHER this or `variantsV2`, never both. */
@@ -156,6 +158,8 @@ export interface ProductVariation {
   inStock: boolean;
   /** Units on hand — a stock-out fault sets this to 0 between search and cart. */
   stockCount: number;
+  /** e.g. "6/100 ml" — production computes and returns this. */
+  unitLevelPrice: string;
 }
 
 export interface Product {

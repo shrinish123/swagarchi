@@ -6,6 +6,21 @@ import type { Product } from '../types.js';
  * product, which is the single most common Instamart integration mistake.
  */
 
+/** Production shows a normalised per-unit price, e.g. "6/100 ml". */
+function unitPrice(quantityDescription: string, price: number): string {
+  const match = /^([\d.]+)\s*(ml|l|g|kg|pieces?)/i.exec(quantityDescription);
+  if (!match) return `${price}/unit`;
+  const amount = Number(match[1]);
+  const unit = match[2]!.toLowerCase();
+  if (unit === 'ml' || unit === 'g') {
+    return `${Math.round((price / amount) * 100)}/100 ${unit}`;
+  }
+  if (unit === 'l' || unit === 'kg') {
+    return `${Math.round(price / amount)}/${unit}`;
+  }
+  return `${Math.round(price / amount)}/piece`;
+}
+
 function product(
   productId: string,
   name: string,
@@ -27,6 +42,7 @@ function product(
       mrp,
       inStock: stock > 0,
       stockCount: stock,
+      unitLevelPrice: unitPrice(qty, price),
     })),
   };
 }

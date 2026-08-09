@@ -1,18 +1,21 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { deliveryFor } from '../src/index.js';
 import {
   CHICKEN_BIRYANI_ID,
   HOME_ADDRESS_ID,
   MEGHANA_ID,
-  expectFail,
+
   expectOk,
   harness,
+  readResponse,
 } from './helpers.js';
 import type { Harness } from './helpers.js';
 
 /**
- * Every test here pins an envelope deviation from the uniform contract. If one
- * of these starts failing because the mock got "tidier", the mock has stopped
- * being useful — the deviations are the product.
+ * Every test here pins a response-shape deviation **measured against live
+ * production** on 2026-08-09 (ADR 0005), not one read from the docs. If one
+ * starts failing because the mock got "tidier", the mock has stopped being
+ * useful — the deviations are the product.
  */
 
 let h: Harness | undefined;
@@ -29,91 +32,190 @@ async function seedCart(harnessRef: Harness): Promise<void> {
   });
 }
 
-describe('envelope quirk — data is sometimes a bare array', () => {
-  it('returns get_addresses data as an array, not an object', async () => {
+describe('delivery mode varies per tool — the headline finding', () => {
+  it('ships Food reads as prose + structuredContent, with no envelope', async () => {
     h = await harness('food');
-    const envelope = await h.call('get_addresses');
+    const result = await h.raw('get_addresses');
+
+    // The text block is prose for the model, NOT JSON. A client that calls
+    // JSON.parse on it throws — which is exactly how we discovered this.
+    const text = result.content?.[0];
+    expect(text?.type).toBe('text');
+    expect(() => JSON.parse((text as { text: string }).text) as unknown).toThrow();
+
+    // The payload lives here instead, and is NOT wrapped in {success, data}.
+    expect(result.structuredContent).toBeDefined();
+    expect(result.structuredContent).toHaveProperty('addresses');
+    expect(result.structuredContent).not.toHaveProperty('success');
+    expect(result.structuredContent).not.toHaveProperty('data');
+  });
+
+  it('ships three Instamart tools as JSON envelope in text, with NO structuredContent', async () => {
+    h = await harness('instamart');
+    for (const tool of ['search_products', 'your_go_to_items', 'get_cart']) {
+      const args =
+        tool === 'get_cart' ? {} : { addressId: HOME_ADDRESS_ID, query: 'milk' };
+      const result = await h.raw(tool, args);
+
+      // Opposite of the Food tools above — same protocol, same session.
+      expect(result.structuredContent, `${tool} should have no structuredContent`).toBeUndefined();
+      const parsed = JSON.parse((result.content?.[0] as { text: string }).text) as {
+        success: boolean;
+        data: unknown;
+      };
+      expect(parsed.success, `${tool} should carry the documented envelope`).toBe(true);
+      expect(parsed.data).toBeDefined();
+    }
+  });
+
+  it('mixes both modes within the Instamart server', () => {
+    // This is why a client cannot pick one strategy per server.
+    expect(deliveryFor('instamart', 'get_addresses')).toBe('structured');
+    expect(deliveryFor('instamart', 'search_products')).toBe('envelope');
+    expect(deliveryFor('instamart', 'get_orders')).toBe('structured');
+    expect(deliveryFor('instamart', 'get_cart')).toBe('envelope');
+  });
+
+  it('is readable by the three-step rule a real normalizer needs', async () => {
+    h = await harness('instamart');
+    // Same reader, both modes, no per-tool special-casing at the call site.
+    const structured = readResponse(await h.raw('get_addresses'));
+    const envelope = readResponse(await h.raw('get_cart'));
+    expect(structured.success).toBe(true);
+    expect(structured.data).toHaveProperty('addresses');
     expect(envelope.success).toBe(true);
-    if (!envelope.success) return;
-    // The recipe does `addresses.data.find(...)`. A normalizer that assumes
-    // `data` is always a record breaks right here.
-    expect(Array.isArray(envelope.data)).toBe(true);
-  });
-
-  it('returns fetch_food_coupons data as an array too', async () => {
-    h = await harness('food');
-    const envelope = await h.call('fetch_food_coupons');
-    if (!envelope.success) throw new Error('expected success');
-    expect(Array.isArray(envelope.data)).toBe(true);
-  });
-
-  it('returns search_restaurants data as an object keyed by restaurants', async () => {
-    h = await harness('food');
-    const envelope = await h.call('search_restaurants', {
-      addressId: HOME_ADDRESS_ID,
-      query: 'biryani',
-    });
-    if (!envelope.success) throw new Error('expected success');
-    // Same server, same call shape, opposite container. This inconsistency is
-    // real and a client must handle both.
-    expect(Array.isArray(envelope.data)).toBe(false);
-    expect(envelope.data).toHaveProperty('restaurants');
+    expect(envelope.data).toHaveProperty('cartAbsent');
   });
 });
 
-describe('envelope quirk — get_food_cart shape varies by UPI whitelist', () => {
-  it('omits availablePaymentMethods for a whitelisted user', async () => {
-    h = await harness('food', { upiWhitelisted: true });
-    await seedCart(h);
+describe('list payloads are keyed, never bare arrays', () => {
+  it('keys get_addresses under `addresses` with pagination alongside', async () => {
+    h = await harness('food');
+    // The recipe's `addresses.data.find(...)` cannot work — and structured
+    // content must be an object anyway, which is why production keys everything.
+    const data = expectOk<{ addresses: unknown[]; total: number; pagination: unknown }>(
+      await h.call('get_addresses'),
+    );
+    expect(Array.isArray(data.addresses)).toBe(true);
+    expect(data.pagination).toBeDefined();
+    expect(typeof data.total).toBe('number');
+  });
+
+  it('keys search_restaurants under `restaurants` with total and query', async () => {
+    h = await harness('food');
+    const data = expectOk<{ restaurants: unknown[]; total: number; query: string }>(
+      await h.call('search_restaurants', { addressId: HOME_ADDRESS_ID, query: 'biryani' }),
+    );
+    expect(Array.isArray(data.restaurants)).toBe(true);
+    expect(data.query).toBe('biryani');
+  });
+
+  it('returns a bare {} from fetch_food_coupons when there are none', async () => {
+    h = await harness('food', { seed: 'no-coupons' });
+    h.mock.world.foodCoupons.length = 0;
     const data = expectOk<Record<string, unknown>>(
-      await h.call('get_food_cart', { addressId: HOME_ADDRESS_ID }),
+      await h.call('fetch_food_coupons', {
+        addressId: HOME_ADDRESS_ID,
+        restaurantId: MEGHANA_ID,
+      }),
     );
-    expect(data['addressId']).toBe(HOME_ADDRESS_ID);
-    expect('availablePaymentMethods' in data).toBe(false);
-    expect('paymentOptions' in data).toBe(false);
-  });
-
-  it('includes availablePaymentMethods inline for a non-whitelisted user', async () => {
-    h = await harness('food', { upiWhitelisted: false });
-    await seedCart(h);
-    const data = expectOk<Record<string, unknown>>(
-      await h.call('get_food_cart', { addressId: HOME_ADDRESS_ID }),
-    );
-    expect(data['availablePaymentMethods']).toEqual(['Cash']);
-    expect(data['paymentOptions']).toBeDefined();
+    // Not `{coupons: []}` — an empty object, as production returns.
+    expect(Object.keys(data)).toHaveLength(0);
   });
 });
 
-describe('envelope quirk — success:false as a valid business state', () => {
-  it('reports "no payment methods" via a failure envelope, not a tool error', async () => {
+describe('field types that are not what you would guess', () => {
+  it('returns numeric-looking restaurant fields as strings', async () => {
     h = await harness('food');
-    // Empty cart → genuinely no payable methods.
-    const envelope = await h.call('get_payment_options', { addressId: HOME_ADDRESS_ID });
-    expect(envelope.success).toBe(false);
-    expect(expectFail(envelope)).toBe('No payment methods available for this cart');
+    const data = expectOk<{ restaurants: Array<Record<string, unknown>> }>(
+      await h.call('search_restaurants', { addressId: HOME_ADDRESS_ID, query: 'biryani' }),
+    );
+    const first = data.restaurants[0] ?? {};
+    expect(typeof first['totalRatings']).toBe('string');
+    expect(typeof first['costForTwo']).toBe('string');
+    // But avgRating really is a number, so you cannot assume either way.
+    expect(typeof first['avgRating']).toBe('number');
+    // `avgRating`, not `rating`; `areaName`, not `area`.
+    expect(first).toHaveProperty('areaName');
+    expect(first).not.toHaveProperty('rating');
   });
 
-  it('echoes addressId only when the caller supplied one', async () => {
+  it('returns menu-item inStock as a number, not a boolean', async () => {
     h = await harness('food');
-    await seedCart(h);
-
-    const withAddress = expectOk<Record<string, unknown>>(
-      await h.call('get_payment_options', { addressId: HOME_ADDRESS_ID }),
+    const data = expectOk<{ categories: Array<{ items: Array<Record<string, unknown>> }> }>(
+      await h.call('get_restaurant_menu', {
+        addressId: HOME_ADDRESS_ID,
+        restaurantId: MEGHANA_ID,
+      }),
     );
-    expect(withAddress['addressId']).toBe(HOME_ADDRESS_ID);
+    const item = data.categories[0]?.items[0] ?? {};
+    expect(typeof item['inStock']).toBe('number');
+  });
 
-    const withoutAddress = expectOk<Record<string, unknown>>(
-      await h.call('get_payment_options', {}),
+  it('keys menu categories by `title`, not `name`', async () => {
+    h = await harness('food');
+    const data = expectOk<{ categories: Array<Record<string, unknown>> }>(
+      await h.call('get_restaurant_menu', {
+        addressId: HOME_ADDRESS_ID,
+        restaurantId: MEGHANA_ID,
+      }),
     );
-    expect('addressId' in withoutAddress).toBe(false);
+    expect(data.categories[0]).toHaveProperty('title');
+    expect(data.categories[0]).toHaveProperty('categoryId');
+    expect(data.categories[0]).not.toHaveProperty('name');
+  });
+
+  it('nests Instamart prices and reports stock via isInStockAndAvailable', async () => {
+    h = await harness('instamart');
+    const data = expectOk<{
+      products: Array<{ variations: Array<Record<string, unknown>> }>;
+    }>(await h.call('search_products', { addressId: HOME_ADDRESS_ID, query: 'milk' }));
+    const variation = data.products[0]?.variations[0] ?? {};
+    expect(variation['price']).toHaveProperty('mrp');
+    expect(variation['price']).toHaveProperty('offerPrice');
+    expect(variation['price']).toHaveProperty('unitLevelPrice');
+    expect(typeof variation['isInStockAndAvailable']).toBe('boolean');
+    // The flat `price` / `inStock` the docs imply do not exist at this level.
+    expect(typeof variation['price']).not.toBe('number');
+  });
+
+  it('returns Instamart cartTotalAmount as a string', async () => {
+    h = await harness('instamart');
+    const data = expectOk<{ cartTotalAmount: string; cartAbsent: boolean }>(
+      await h.call('get_cart'),
+    );
+    expect(typeof data.cartTotalAmount).toBe('string');
+    expect(data.cartAbsent).toBe(true);
   });
 });
 
-describe('envelope quirk — check_payment_status returns success:true on payment failure', () => {
-  it('reports a failed payment as a successful status read', async () => {
+describe('business states and failures', () => {
+  it('returns SUCCESS with an empty allMethods when no payment is possible', async () => {
+    h = await harness('food');
+    // MEASURED CORRECTION: the reference page says this returns success:false
+    // for "no methods available". Live returns success WITH an empty list and a
+    // null amount. A client branching on `success` never renders the empty state.
+    const result = await h.call('get_payment_options', { addressId: HOME_ADDRESS_ID });
+    expect(result.success).toBe(true);
+    const data = expectOk<{ allMethods: unknown[]; paymentAmount: null }>(result);
+    expect(data.allMethods).toEqual([]);
+    expect(data.paymentAmount).toBeNull();
+    expect(result.message).toContain('No payment options are available');
+  });
+
+  it('surfaces a domain failure as prose with no structured payload', async () => {
+    h = await harness('food');
+    const result = await h.raw('search_restaurants', { addressId: 'addr_nope', query: 'x' });
+    // Not an MCP protocol error — the call succeeded, the answer is "no".
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toBeUndefined();
+    expect((result.content?.[0] as { text: string }).text).toContain('Invalid addressId');
+  });
+
+  it('still returns success:true on a FAILED payment — read data.status', async () => {
     h = await harness('food', { paymentOutcome: 'failed' });
     await seedCart(h);
-    const order = expectOk<{ paasId: string; orderId: string }>(
+    const order = expectOk<{ paasId: string; orderId: string; lat: number; lng: number }>(
       await h.call('place_food_order', {
         addressId: HOME_ADDRESS_ID,
         paymentMethod: 'UPI',
@@ -121,87 +223,19 @@ describe('envelope quirk — check_payment_status returns success:true on paymen
       }),
     );
 
-    const envelope = await h.call('check_payment_status', {
+    const status = await h.call('check_payment_status', {
       paasId: order.paasId,
       orderId: order.orderId,
       addressId: HOME_ADDRESS_ID,
-      lat: 12.9352,
-      lng: 77.6245,
+      lat: order.lat,
+      lng: order.lng,
     });
 
-    // Top-level success is TRUE. The outcome lives on data.status. A client
-    // that branches on `success` concludes the payment worked.
-    expect(envelope.success).toBe(true);
-    const data = expectOk<{ status: string; isTerminalFailure: boolean }>(envelope);
+    // The read succeeded. The payment did not. Branching on the former reports
+    // a failed payment as a placed order.
+    expect(status.success).toBe(true);
+    const data = expectOk<{ status: string; isTerminalFailure: boolean }>(status);
     expect(data.status).toBe('failed');
     expect(data.isTerminalFailure).toBe(true);
-  });
-
-  it('still uses a real failure envelope for a bad paasId', async () => {
-    h = await harness('food');
-    const envelope = await h.call('check_payment_status', { paasId: 'PayWithQR' });
-    // A transport/tool error — distinct from a terminal payment failure.
-    expect(envelope.success).toBe(false);
-    expect(expectFail(envelope)).toContain('Invalid paasId');
-  });
-
-  it('reports refund-initiated as terminal failure without confirming the order', async () => {
-    h = await harness('food', { paymentOutcome: 'refund-initiated' });
-    await seedCart(h);
-    const order = expectOk<{ paasId: string; orderId: string }>(
-      await h.call('place_food_order', {
-        addressId: HOME_ADDRESS_ID,
-        paymentMethod: 'UPI',
-        intentApp: 'com.phonepe.app',
-      }),
-    );
-
-    const data = expectOk<Record<string, unknown>>(
-      await h.call('check_payment_status', {
-        paasId: order.paasId,
-        orderId: order.orderId,
-        addressId: HOME_ADDRESS_ID,
-        lat: 12.9352,
-        lng: 77.6245,
-      }),
-    );
-    expect(data['status']).toBe('refund-initiated');
-    expect(data['isTerminalFailure']).toBe(true);
-    // A refund-initiated payment is never placed, so auto-confirm must not run.
-    expect('confirmed' in data).toBe(false);
-  });
-});
-
-describe('envelope quirk — failure envelopes carrying extra keys', () => {
-  it('keeps error.message as the only guaranteed field', async () => {
-    h = await harness('food');
-    const envelope = await h.call('search_restaurants', {
-      addressId: 'addr_nope',
-      query: 'biryani',
-    });
-    expect(envelope.success).toBe(false);
-    if (envelope.success) return;
-    expect(typeof envelope.error.message).toBe('string');
-    // reportLink / reportHint are optional and absent unless Swiggy captured a
-    // bundle — a client must not require them.
-    expect(envelope.error.reportLink).toBeUndefined();
-  });
-});
-
-describe('envelope delivery', () => {
-  it('ships the envelope in a text content block by default', async () => {
-    h = await harness('food');
-    const result = await h.raw('get_addresses');
-    expect(result.content?.[0]?.type).toBe('text');
-    // structuredContent is NOT populated by default: a client that leans on it
-    // would pass here and fail against the live server.
-    expect(result.structuredContent).toBeUndefined();
-  });
-
-  it('can also populate structuredContent when explicitly opted in', async () => {
-    h = await harness('food', { envelopeDelivery: 'both' });
-    const result = await h.raw('get_addresses');
-    expect(result.content?.[0]?.type).toBe('text');
-    expect(result.structuredContent).toBeDefined();
   });
 });

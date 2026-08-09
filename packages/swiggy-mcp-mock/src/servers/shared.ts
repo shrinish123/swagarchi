@@ -6,21 +6,28 @@ import type { FaultDecision, FaultEngine } from '../faults/engine.js';
 import { FAULTS, FAULT_MESSAGES } from '../faults/catalog.js';
 import type { PaymentStatus } from '../types.js';
 import type { World } from '../world/world.js';
+import { deliveryFor } from '../delivery.js';
 
 /**
- * How the envelope reaches the client.
+ * Envelope delivery override.
  *
- * `text` is the default and the faithful one: real MCP servers put the JSON in
- * a text content block. Testing against `structured` would let a client get
- * away with never parsing the text block, and it would then break against the
- * live server — so convenience is opt-in, never the default.
+ * The default, `'faithful'`, reproduces what production actually does: the mode
+ * is chosen **per tool** from the table in `delivery.ts`, because Swiggy is not
+ * consistent — most tools return prose + `structuredContent`, while three
+ * Instamart tools ship the documented JSON envelope in the text block instead.
+ *
+ * The forced modes exist only so a test can pin one branch of a normalizer.
+ * ADR 0002 originally defaulted to `'text'`; ADR 0005 reversed that after
+ * measuring the live server, where text-block JSON turned out to be the rare case.
  */
-export type EnvelopeDelivery = 'text' | 'structured' | 'both';
+export type EnvelopeDelivery = 'faithful' | 'text' | 'structured' | 'both';
 
 export interface ServerContext {
   world: World;
   faults: FaultEngine;
   envelopeDelivery: EnvelopeDelivery;
+  /** Which server this context serves — selects the delivery table. */
+  domain: 'food' | 'instamart';
   /** Swiggy tags every call with a session id; support traces by it. */
   sessionId: string;
   /**
@@ -47,20 +54,52 @@ export interface ToolCallEvent {
   faultInjected?: string;
 }
 
-/** Wrap an envelope into an MCP tool result. */
-export function toResult(ctx: ServerContext, envelope: SwiggyEnvelope): CallToolResult {
-  const result: CallToolResult = { content: [] };
+/**
+ * Render an internal envelope the way the real server renders that tool.
+ *
+ * Handlers always author a `SwiggyEnvelope`; this decides what goes on the wire.
+ * In `'structured'` mode the envelope is unwrapped — the text block carries only
+ * the human-readable message and `structuredContent` carries `data` bare, with
+ * no `success` key anywhere. That unwrapping is the whole correction from ADR 0005.
+ */
+export function toResult(ctx: ServerContext, tool: string, envelope: SwiggyEnvelope): CallToolResult {
+  const mode =
+    ctx.envelopeDelivery === 'faithful'
+      ? deliveryFor(ctx.domain, tool)
+      : ctx.envelopeDelivery === 'text'
+        ? 'envelope'
+        : 'structured';
 
-  if (ctx.envelopeDelivery === 'text' || ctx.envelopeDelivery === 'both') {
-    result.content = [{ type: 'text', text: JSON.stringify(envelope) }];
-  }
-  if (ctx.envelopeDelivery === 'structured' || ctx.envelopeDelivery === 'both') {
-    result.structuredContent = envelope as unknown as Record<string, unknown>;
+  if (mode === 'envelope' || ctx.envelopeDelivery === 'both') {
+    const result: CallToolResult = {
+      content: [{ type: 'text', text: JSON.stringify(envelope) }],
+    };
+    if (ctx.envelopeDelivery === 'both') {
+      result.structuredContent = envelope as unknown as Record<string, unknown>;
+    }
+    return result;
   }
 
-  // A domain failure is NOT an MCP protocol error — it's a 200 with
-  // success:false. Only transport-class faults raise McpError. Marking domain
-  // failures as isError would hide the distinction the docs draw.
+  // 'structured': prose for the model, payload in structuredContent.
+  const prose = envelope.success
+    ? (envelope.message ?? 'Done.')
+    : envelope.error.message;
+
+  const result: CallToolResult = { content: [{ type: 'text', text: prose }] };
+  if (envelope.success) {
+    // Production returns `data` unwrapped. A scalar or array payload cannot be
+    // structuredContent (the spec requires an object), which is itself why real
+    // list responses are keyed — `{addresses: [...]}`, never a bare array.
+    const data = envelope.data;
+    result.structuredContent =
+      typeof data === 'object' && data !== null && !Array.isArray(data)
+        ? (data as Record<string, unknown>)
+        : { result: data };
+  }
+
+  // A domain failure is NOT an MCP protocol error. Only transport-class faults
+  // raise McpError; marking domain failures as isError would erase the
+  // distinction between "the call failed" and "the answer is no".
   return result;
 }
 
@@ -173,13 +212,13 @@ export function guard(
           raiseTransportFault(decision);
         } else {
           status = 'error';
-          return toResult(ctx, domainFaultEnvelope(decision.kind));
+          return toResult(ctx, tool, domainFaultEnvelope(decision.kind));
         }
       }
 
       const envelope = await handler();
       if (!envelope.success) status = 'error';
-      return toResult(ctx, envelope);
+      return toResult(ctx, tool, envelope);
     } catch (err) {
       status = 'error';
       throw err;

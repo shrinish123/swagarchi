@@ -1,32 +1,11 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { fail, ok } from '../envelope.js';
-import { SEED_IM_COUPONS } from '../world/seed-instamart.js';
-import type { Order, PaymentStatus, Product } from '../types.js';
+import type { Order, PaymentStatus } from '../types.js';
 import { INSTAMART_MIN_ORDER_INR } from '../world/world.js';
+import { buildAddressPayload, serializeInstamartProduct } from './payloads.js';
 import type { ServerContext } from './shared.js';
 import { COD_METHOD, UPI_DESKTOP_METHODS, UPI_MOBILE_METHODS, guard } from './shared.js';
-
-function serializeProduct(product: Product): Record<string, unknown> {
-  return {
-    productId: product.productId,
-    name: product.name,
-    brand: product.brand,
-    category: product.category,
-    available: product.available,
-    // You add a *variation* to the cart, never the parent product. The docs
-    // call this out because it's the most common Instamart integration bug.
-    variations: product.variations.map((v) => ({
-      spinId: v.spinId,
-      skuId: v.skuId,
-      quantity: v.quantityDescription,
-      price: v.price,
-      mrp: v.mrp,
-      discountPct: v.mrp > v.price ? Math.round(((v.mrp - v.price) / v.mrp) * 100) : 0,
-      inStock: v.inStock,
-    })),
-  };
-}
 
 const cartItemSchema = z.object({
   spinId: z.string(),
@@ -53,70 +32,16 @@ export function registerInstamartTools(server: McpServer, ctx: ServerContext): v
       description:
         'Swiggy (Instamart/Food): Get all saved delivery addresses for the authenticated Swiggy ' +
         'user, sorted by last order date. Returned WITHOUT coordinates for privacy protection.',
-      inputSchema: {},
-    },
-    () =>
-      guard(ctx, 'get_addresses', () => {
-        const payload = [...world.addresses]
-          .sort((a, b) => b.lastOrderedAt - a.lastOrderedAt)
-          .map((a) => ({
-            id: a.id,
-            label: a.label,
-            address: a.displayText,
-            area: a.area,
-            city: a.city,
-            pincode: a.pincode,
-          }));
-        return ok(payload, `Found ${payload.length} saved addresses.`);
-      })(),
-  );
-
-  server.registerTool(
-    'create_address',
-    {
-      description: 'Swiggy (Instamart/Food): Create a new delivery address for the user.',
       inputSchema: {
-        label: z.string(),
-        address: z.string(),
-        area: z.string().optional(),
-        city: z.string().optional(),
-        pincode: z.string().optional(),
-        lat: z.number().optional(),
-        lng: z.number().optional(),
+        page: z.number().int().min(1).optional(),
+        pageSize: z.number().int().min(1).optional(),
       },
     },
-    ({ label, address, area, city, pincode, lat, lng }) =>
-      guard(ctx, 'create_address', () => {
-        const id = `addr_${String(world.rng.int(100_000, 999_999))}`;
-        world.addresses.push({
-          id,
-          label,
-          displayText: address,
-          area: area ?? 'Koramangala',
-          city: city ?? 'Bengaluru',
-          pincode: pincode ?? '560034',
-          lat: lat ?? 12.9352,
-          lng: lng ?? 77.6245,
-          instamartServiceable: true,
-          lastOrderedAt: world.clock.now(),
-        });
-        return ok({ id, label, address }, `Address "${label}" saved.`);
-      })(),
-  );
-
-  server.registerTool(
-    'delete_address',
-    {
-      description: 'Swiggy (Instamart/Food): Delete a saved delivery address for the user.',
-      inputSchema: { addressId: z.string() },
-    },
-    ({ addressId }) =>
-      guard(ctx, 'delete_address', () => {
-        const index = world.addresses.findIndex((a) => a.id === addressId);
-        if (index < 0) return fail(`Invalid addressId: ${addressId}`);
-        world.addresses.splice(index, 1);
-        return ok({ deleted: true, addressId }, 'Address deleted.');
-      })(),
+    ({ page, pageSize }) =>
+      guard(ctx, 'get_addresses', () =>
+        // Instamart adds imWidgetV2Eligible; the Food server does not.
+        buildAddressPayload(world, page, pageSize, { imWidgetV2Eligible: true }),
+      )(),
   );
 
   server.registerTool(
@@ -158,13 +83,13 @@ export function registerInstamartTools(server: McpServer, ctx: ServerContext): v
         for (const p of page) for (const v of p.variations) world.seenSpinIds.add(v.spinId);
 
         const data: Record<string, unknown> = {
-          products: page.map(serializeProduct),
           nextOffset: start + page.length < direct.length ? String(start + page.length) : '0',
+          products: page.map(serializeInstamartProduct),
         };
         // `similarProducts` is present ONLY when similar items exist — its
         // absence is meaningful, so we never emit an empty array.
         if (similar.length > 0) {
-          data['similarProducts'] = similar.slice(0, 5).map(serializeProduct);
+          data['similarProducts'] = similar.slice(0, 5).map(serializeInstamartProduct);
         }
 
         return ok(data, `Found ${direct.length} products for "${query}".`);
@@ -194,10 +119,10 @@ export function registerInstamartTools(server: McpServer, ctx: ServerContext): v
 
         return ok(
           {
-            products: page.map(serializeProduct),
             nextOffset: start + page.length < items.length ? String(start + page.length) : '0',
+            products: page.map(serializeInstamartProduct),
           },
-          `${page.length} of your go-to items.`,
+          `Found ${page.length} Your Go To Items.`,
         );
       })(),
   );
@@ -300,18 +225,27 @@ export function registerInstamartTools(server: McpServer, ctx: ServerContext): v
         }
 
         const bill = world.instamartBill();
+        const empty = world.instamartCart.lines.length === 0;
         return ok(
           {
-            addressId: world.instamartCart.addressId,
+            // A string, not a number — production returns it that way.
+            cartTotalAmount: String(bill.total),
             items: world.instamartCart.lines,
-            billBreakdown: bill,
-            total: bill.total,
-            // Unlike Food, Instamart's get_cart always carries this array.
-            availablePaymentMethods: ['Cash'],
-            minOrderValue: INSTAMART_MIN_ORDER_INR,
-            meetsMinimum: bill.subtotal >= INSTAMART_MIN_ORDER_INR,
+            billBreakdown: {
+              lineItems: empty
+                ? []
+                : [
+                    { label: 'Item Total', value: String(bill.subtotal) },
+                    { label: 'Delivery Fee', value: String(bill.deliveryFee) },
+                    { label: 'Handling Fee', value: String(bill.handlingFee) },
+                  ],
+              toPay: { label: 'To Pay', value: String(bill.total) },
+            },
+            cartAbsent: empty,
           },
-          `Cart has ${world.instamartCart.lines.length} item(s). Total ₹${bill.total}.`,
+          empty
+            ? 'Your Instamart cart is empty. Add items with update_cart using a valid addressId.'
+            : `Cart has ${world.instamartCart.lines.length} item(s). Total ₹${bill.total}.`,
         );
       })(),
   );
@@ -330,71 +264,7 @@ export function registerInstamartTools(server: McpServer, ctx: ServerContext): v
       })(),
   );
 
-  server.registerTool(
-    'list_coupons',
-    {
-      description:
-        'Swiggy Instamart: List applicable coupon offers for the current cart. Gated — only ' +
-        'available for whitelisted accounts.',
-      inputSchema: {},
-    },
-    () =>
-      guard(ctx, 'list_coupons', () => {
-        if (!world.couponsWhitelisted) {
-          return fail('Coupons are not enabled for this account');
-        }
-        const subtotal = world.instamartCartSubtotal();
-        return ok(
-          {
-            coupons: SEED_IM_COUPONS.map((c) => ({
-              code: c.code,
-              title: c.title,
-              description: c.description,
-              minCartValue: c.minCartValue,
-              applicable: subtotal >= c.minCartValue,
-            })),
-          },
-          `${SEED_IM_COUPONS.length} coupons found.`,
-        );
-      })(),
-  );
 
-  server.registerTool(
-    'apply_coupon',
-    {
-      description:
-        'Swiggy Instamart: Apply a coupon code to the current cart. Returns the full updated ' +
-        'cart with discount reflected in billBreakdown. Gated — whitelisted accounts only.',
-      inputSchema: { code: z.string() },
-    },
-    ({ code }) =>
-      guard(ctx, 'apply_coupon', () => {
-        if (!world.couponsWhitelisted) {
-          return fail('Coupons are not enabled for this account');
-        }
-        const coupon = SEED_IM_COUPONS.find((c) => c.code.toUpperCase() === code.toUpperCase());
-        if (!coupon) return fail('Invalid coupon code');
-
-        const subtotal = world.instamartCartSubtotal();
-        if (subtotal < coupon.minCartValue) {
-          return fail(`Add items worth ₹${coupon.minCartValue - subtotal} more to use ${code}`);
-        }
-
-        world.instamartCart.couponCode = coupon.code;
-        world.instamartCart.couponDiscount = coupon.discount;
-        const bill = world.instamartBill();
-        return ok(
-          {
-            addressId: world.instamartCart.addressId,
-            items: world.instamartCart.lines,
-            billBreakdown: bill,
-            total: bill.total,
-            couponCode: coupon.code,
-          },
-          `${coupon.code} applied. You saved ₹${coupon.discount}.`,
-        );
-      })(),
-  );
 
   // ─── Payment ─────────────────────────────────────────────────────────────
 
@@ -404,7 +274,7 @@ export function registerInstamartTools(server: McpServer, ctx: ServerContext): v
       description:
         'Fetch the live payment options for the current Instamart cart. Returns both device ' +
         'surfaces merged into one picker.',
-      inputSchema: { addressId: z.string().optional() },
+      inputSchema: { addressId: z.string().optional(), cartAmount: z.number().optional() },
     },
     ({ addressId }) =>
       guard(ctx, 'get_payment_options', () => {
@@ -586,11 +456,18 @@ export function registerInstamartTools(server: McpServer, ctx: ServerContext): v
         'Instamart uses orderId + paasId — unlike Food, which uses addressId + lat + lng.',
       inputSchema: {
         orderId: z.string(),
-        paasId: z.string(),
+        // Live makes paasId optional here too, despite the documented contract.
+        paasId: z.string().optional(),
+        transactionId: z.string().optional(),
+        addressId: z.string().optional(),
+        cartId: z.string().optional(),
+        lat: z.number().optional(),
+        lng: z.number().optional(),
       },
     },
-    ({ orderId, paasId }) =>
+    ({ orderId, paasId: maybePaasId }) =>
       guard(ctx, 'confirm_order', () => {
+        const paasId = maybePaasId ?? world.findPaymentByOrderId(orderId)?.paasId ?? '';
         const txn = world.getPayment(paasId);
         if (!txn) return fail(`Invalid paasId: ${paasId}`);
         if (txn.orderId !== orderId) {
@@ -622,7 +499,12 @@ export function registerInstamartTools(server: McpServer, ctx: ServerContext): v
     {
       description:
         'Track Swiggy Instamart order status in real-time. Poll no faster than every 10s.',
-      inputSchema: { orderId: z.string() },
+      inputSchema: {
+        orderId: z.string(),
+        // Both required on the live schema, though the reference page omits them.
+        lat: z.number(),
+        lng: z.number(),
+      },
     },
     ({ orderId }) =>
       guard(ctx, 'track_order', () => {
@@ -649,50 +531,31 @@ export function registerInstamartTools(server: McpServer, ctx: ServerContext): v
       description:
         'Swiggy Instamart order history. Use this to check whether an order actually landed ' +
         'after a 5xx from checkout, before retrying.',
-      inputSchema: {},
+      inputSchema: {
+        count: z.number().int().min(1).optional(),
+        orderType: z.string().optional(),
+        activeOnly: z.boolean().optional(),
+      },
     },
-    () =>
+    ({ count }) =>
       guard(ctx, 'get_orders', () => {
-        const orders = world.listOrders('instamart');
+        const orders = world.listOrders('instamart', count ?? 10);
         return ok(
           {
             orders: orders.map((o) => ({
               orderId: o.orderId,
               status: o.status,
-              totalAmount: o.totalAmount,
-              placedAt: new Date(o.placedAt).toISOString(),
+              orderTotal: String(o.totalAmount),
+              orderedTime: new Date(o.placedAt).toISOString(),
               itemCount: o.items.reduce((n, i) => n + i.quantity, 0),
             })),
+            hasMore: false,
           },
-          `${orders.length} recent Instamart order(s).`,
+          `Found ${orders.length} orders from the last 15 days.`,
         );
       })(),
   );
 
-  server.registerTool(
-    'get_order_details',
-    {
-      description: 'Get detailed information for a specific Swiggy Instamart order by order ID.',
-      inputSchema: { orderId: z.string() },
-    },
-    ({ orderId }) =>
-      guard(ctx, 'get_order_details', () => {
-        const order = world.getOrder(orderId);
-        if (!order || order.domain !== 'instamart') return fail(`Order not found: ${orderId}`);
-        return ok(
-          {
-            orderId: order.orderId,
-            status: order.status,
-            paymentMethod: order.paymentMethod,
-            items: order.items,
-            totalAmount: order.totalAmount,
-            deliveryAddress: order.deliveryAddress ?? null,
-            placedAt: new Date(order.placedAt).toISOString(),
-          },
-          `Order ${orderId} — ${order.status}.`,
-        );
-      })(),
-  );
 
   server.registerTool(
     'get_delivery_status',
@@ -700,7 +563,7 @@ export function registerInstamartTools(server: McpServer, ctx: ServerContext): v
       description:
         'Swiggy Instamart: Live delivery ETA poller for the order-success widget. Widget-only — ' +
         'use track_order for conversational use.',
-      inputSchema: { orderId: z.string() },
+      inputSchema: { orderId: z.string(), addressId: z.string() },
     },
     ({ orderId }) =>
       guard(ctx, 'get_delivery_status', () => {
@@ -725,23 +588,27 @@ export function registerInstamartTools(server: McpServer, ctx: ServerContext): v
         'Generate an error report to share with the Swiggy MCP team. Returns a pre-filled ' +
         'mailto: link and a human-readable summary.',
       inputSchema: {
-        errorMessage: z.string().optional(),
-        toolName: z.string().optional(),
+        tool: z.string(),
+        errorMessage: z.string(),
+        domain: z.string().optional(),
+        flowDescription: z.string().optional(),
+        toolContext: z.string().optional(),
+        userNotes: z.string().optional(),
       },
     },
-    ({ errorMessage, toolName }) =>
+    ({ tool: toolName, errorMessage }) =>
       guard(ctx, 'report_error', () => {
         const reportId = `rep_${String(world.rng.int(100_000, 999_999))}`;
         const subject = encodeURIComponent(`[Swiggy MCP] Error report ${reportId}`);
         const body = encodeURIComponent(
-          `Session: ${ctx.sessionId}\nTool: ${toolName ?? 'unknown'}\nError: ${errorMessage ?? 'unspecified'}`,
+          `Session: ${ctx.sessionId}\nTool: ${toolName}\nError: ${errorMessage}`,
         );
         return ok(
           {
             reportId,
             sessionId: ctx.sessionId,
             mailtoLink: `mailto:builders@swiggy.in?subject=${subject}&body=${body}`,
-            summary: `Error in ${toolName ?? 'unknown tool'}: ${errorMessage ?? 'unspecified'}`,
+            summary: `Error in ${toolName}: ${errorMessage}`,
           },
           `Report ${reportId} ready.`,
         );

@@ -14,7 +14,12 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createMock } from '../src/index.js';
 import type { MockDomain, MockSwiggy } from '../src/index.js';
-import type { SwiggyEnvelope } from '../src/envelope.js';
+
+interface Reading {
+  success: boolean;
+  data: unknown;
+  message: string;
+}
 
 // ─── tiny console helpers ───────────────────────────────────────────────────
 
@@ -41,7 +46,7 @@ function heading(title: string): void {
 
 interface Session {
   mock: MockSwiggy;
-  call: (tool: string, args?: Record<string, unknown>) => Promise<SwiggyEnvelope>;
+  call: (tool: string, args?: Record<string, unknown>) => Promise<Reading>;
   close: () => Promise<void>;
 }
 
@@ -51,15 +56,44 @@ async function connect(domain: MockDomain, mock: MockSwiggy): Promise<Session> {
   const client = new Client({ name: 'demo', version: '0.0.0' });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
 
+  /**
+   * Reading a response takes three steps, because production uses two delivery
+   * modes — sometimes within one server. Calling JSON.parse on the text block
+   * is what broke our first live conformance run.
+   */
   const call = async (
     tool: string,
     args: Record<string, unknown> = {},
-  ): Promise<SwiggyEnvelope> => {
+  ): Promise<Reading> => {
     const result = (await client.callTool({ name: tool, arguments: args })) as CallToolResult;
     const first = result.content?.[0];
     const text = first && first.type === 'text' ? first.text : '';
     if (result.isError === true) throw new Error(text);
-    return JSON.parse(text) as SwiggyEnvelope;
+
+    // 1. structuredContent wins, unwrapped.
+    if (result.structuredContent !== undefined) {
+      return { success: true, data: result.structuredContent, message: text };
+    }
+    // 2. a JSON text block carries the documented envelope.
+    try {
+      const envelope = JSON.parse(text) as {
+        success?: boolean;
+        data?: unknown;
+        message?: string;
+        error?: { message?: string };
+      };
+      if (typeof envelope === 'object' && envelope !== null && 'success' in envelope) {
+        return {
+          success: envelope.success === true,
+          data: envelope.data,
+          message: envelope.message ?? envelope.error?.message ?? '',
+        };
+      }
+    } catch {
+      /* prose */
+    }
+    // 3. prose only — a domain failure.
+    return { success: false, data: undefined, message: text };
   };
 
   return {
@@ -81,12 +115,12 @@ async function step(
 ): Promise<Record<string, unknown>> {
   const query = typeof args['query'] === 'string' ? args['query'] : undefined;
   log(`  ${c.cyan('→')} ${c.bold(tool)}${query ? c.dim(` "${query}"`) : ''}`);
-  const envelope = await session.call(tool, args);
-  if (!envelope.success) {
-    log(`    ${c.red('✗')} ${envelope.error.message}`);
+  const reading = await session.call(tool, args);
+  if (!reading.success) {
+    log(`    ${c.red('✗')} ${reading.message}`);
     return {};
   }
-  const data = envelope.data as Record<string, unknown>;
+  const data = reading.data as Record<string, unknown>;
   log(`    ${c.green('✓')} ${gist(data as never)}`);
   return data;
 }
@@ -102,12 +136,9 @@ async function happyPath(): Promise<void> {
 
   const session = await connect('food', createMock({ seed: 'demo' }));
 
-  const addresses = (await step(session, 'get_addresses', {}, (d: unknown) => {
-    const list = d as Array<{ label: string; area: string }>;
-    return `${list.length} saved — ${list.map((a) => a.label).join(', ')}`;
-  })) as unknown as Array<{ id: string; label: string }>;
-
-  void addresses;
+  await step(session, 'get_addresses', {}, (d: { addresses: Array<{ addressTag: string }> }) =>
+    `${d.addresses.length} saved — ${d.addresses.map((a) => a.addressTag).join(', ')}`,
+  );
 
   await step(
     session,
@@ -155,9 +186,10 @@ async function happyPath(): Promise<void> {
   await step(
     session,
     'fetch_food_coupons',
-    {},
-    (d: unknown) =>
-      (d as Array<{ code: string; requiresOnlinePayment: boolean }>)
+    // Both required on the live schema, though the reference page lists none.
+    { addressId: HOME, restaurantId: 'rest_42' },
+    (d: { coupons?: Array<{ code: string; requiresOnlinePayment: boolean }> }) =>
+      (d.coupons ?? [])
         .map((x) => `${x.code}${x.requiresOnlinePayment ? c.yellow(' (online-pay only)') : ''}`)
         .join(', '),
   );
@@ -165,7 +197,8 @@ async function happyPath(): Promise<void> {
   await step(
     session,
     'apply_food_coupon',
-    { code: 'SWIGGYIT' },
+    // `couponCode`, not `code` — the reference page has it wrong.
+    { couponCode: 'SWIGGYIT', addressId: HOME },
     (d: { discount: number; total: number }) => `saved ₹${d.discount}, now ₹${d.total}`,
   );
 
@@ -230,7 +263,7 @@ async function naiveAgent(session: Session): Promise<number> {
     await session.call('place_food_order', { addressId: HOME, paymentMethod: 'Cash' });
     log(`    ${c.red('placed again')}`);
   }
-  const orders = await session.call('get_food_orders');
+  const orders = await session.call('get_food_orders', { addressId: HOME });
   return orders.success ? (orders.data as { orders: unknown[] }).orders.length : -1;
 }
 
@@ -242,7 +275,7 @@ async function correctAgent(session: Session): Promise<number> {
     log(`    ${c.green('placed')}`);
   } catch {
     log(`    ${c.red('503')} → ${c.cyan('check get_food_orders before doing anything')}`);
-    const check = await session.call('get_food_orders');
+    const check = await session.call('get_food_orders', { addressId: HOME });
     const landed = check.success && (check.data as { orders: unknown[] }).orders.length > 0;
     if (landed) {
       log(`      ${c.green('→ it DID land. Treat the failure as success. Stop.')}`);
@@ -252,7 +285,7 @@ async function correctAgent(session: Session): Promise<number> {
       await session.call('place_food_order', { addressId: HOME, paymentMethod: 'Cash' });
     }
   }
-  const orders = await session.call('get_food_orders');
+  const orders = await session.call('get_food_orders', { addressId: HOME });
   return orders.success ? (orders.data as { orders: unknown[] }).orders.length : -1;
 }
 
@@ -306,7 +339,7 @@ async function otherFailures(): Promise<void> {
         s.mock.scenario('cart-expired');
         const r = await s.call('get_food_cart', { addressId: HOME });
         await s.close();
-        return r.success ? 'no failure' : r.error.message;
+        return r.success ? 'no failure' : r.message;
       },
     ],
     [
@@ -321,7 +354,7 @@ async function otherFailures(): Promise<void> {
           items: [{ spinId: 'spin_milk_1l', quantity: 2 }],
         });
         await s.close();
-        return r.success ? 'no failure' : r.error.message;
+        return r.success ? 'no failure' : r.message;
       },
     ],
     [
@@ -335,7 +368,7 @@ async function otherFailures(): Promise<void> {
         });
         const r = await s.call('checkout', { addressId: HOME, paymentMethod: 'Cash' });
         await s.close();
-        return r.success ? 'no failure' : r.error.message;
+        return r.success ? 'no failure' : r.message;
       },
     ],
     [
@@ -350,7 +383,7 @@ async function otherFailures(): Promise<void> {
         });
         const r = await s.call('place_food_order', { addressId: HOME, paymentMethod: 'Cash' });
         await s.close();
-        return r.success ? 'no failure' : r.error.message;
+        return r.success ? 'no failure' : r.message;
       },
     ],
     [
@@ -363,7 +396,7 @@ async function otherFailures(): Promise<void> {
           query: 'milk',
         });
         await s.close();
-        return r.success ? 'no failure' : r.error.message;
+        return r.success ? 'no failure' : r.message;
       },
     ],
   ];
@@ -411,10 +444,10 @@ async function paymentQuirk(): Promise<void> {
 
   log(`  The payment ${c.red('FAILED')}. Here is what check_payment_status returns:`);
   log();
-  log(`    success:      ${c.green(String(status.success))}   ${c.red('← still true!')}`);
+  log(`    read succeeded:  ${c.green(String(status.success))}   ${c.red('← the READ is fine')}`);
   if (status.success) {
     const d = status.data as { status: string; isTerminalFailure: boolean };
-    log(`    data.status:  ${c.red(d.status)}`);
+    log(`    data.status:     ${c.red(d.status)}`);
     log(`    isTerminalFailure: ${String(d.isTerminalFailure)}`);
   }
   log();

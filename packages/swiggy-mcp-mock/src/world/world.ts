@@ -27,6 +27,8 @@ export const CART_TTL_MS = 30 * 60 * 1000;
 
 export interface WorldOptions {
   seed: number | string;
+  /** Prefixed onto every addressLine, exactly as production does. */
+  userName?: string;
   clock: Clock;
   /**
    * UPI whitelisting changes `get_food_cart`'s response shape: whitelisted
@@ -48,6 +50,7 @@ export class World {
   readonly clock: Clock;
   readonly upiWhitelisted: boolean;
   readonly couponsWhitelisted: boolean;
+  readonly userName: string;
 
   readonly addresses: Address[];
   readonly restaurants: Restaurant[];
@@ -74,6 +77,7 @@ export class World {
     this.clock = opts.clock;
     this.upiWhitelisted = opts.upiWhitelisted;
     this.couponsWhitelisted = opts.couponsWhitelisted;
+    this.userName = opts.userName ?? 'Test User';
 
     // Deep copies: a test that mutates stock must not leak into the next test.
     this.addresses = structuredClone(SEED_ADDRESSES);

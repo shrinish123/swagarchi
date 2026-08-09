@@ -48,11 +48,10 @@ describe('Food — the canonical journey', () => {
   it('runs address → search → menu → cart → place → track on the Cash path', async () => {
     h = await harness('food');
 
-    const addresses = expectOk<Array<{ id: string; label: string }>>(
+    const addresses = expectOk<{ addresses: Array<{ id: string; addressTag: string }> }>(
       await h.call('get_addresses'),
     );
-    expect(Array.isArray(addresses)).toBe(true);
-    expect(addresses[0]?.label).toBe('Home');
+    expect(addresses.addresses[0]?.addressTag).toBe('Home');
 
     const search = expectOk<{ restaurants: Array<{ id: string; availabilityStatus: string }> }>(
       await h.call('search_restaurants', { addressId: HOME_ADDRESS_ID, query: 'biryani' }),
@@ -161,7 +160,7 @@ describe('Food — the canonical journey', () => {
 });
 
 describe('Food — variant and addon formats', () => {
-  it('gives each item EITHER variations OR variantsV2, never both', async () => {
+  it('omits variant data from search_menu, as production does', async () => {
     h = await harness('food');
     const result = expectOk<{ items: Array<Record<string, unknown>> }>(
       await h.call('search_menu', { addressId: HOME_ADDRESS_ID, query: 'chicken' }),
@@ -169,17 +168,18 @@ describe('Food — variant and addon formats', () => {
 
     expect(result.items.length).toBeGreaterThan(0);
     for (const item of result.items) {
-      const hasLegacy = 'variations' in item;
-      const hasV2 = 'variantsV2' in item;
-      expect(hasLegacy && hasV2).toBe(false);
+      // Measured against live: the list carries no variants at all. A client
+      // that expects to pick a variant straight from search results is wrong.
+      expect('variations' in item).toBe(false);
+      expect('variantsV2' in item).toBe(false);
+      // And the snake_case keys sit right beside camelCase ones.
+      expect(item['menu_item_id']).toBeDefined();
+      expect(item['restaurant_id']).toBeDefined();
+      // `inStock` is a number; `rating`, when present, is a string — production
+      // omits it on unrated items rather than sending null.
+      expect(typeof item['inStock']).toBe('number');
+      if (item['rating'] !== undefined) expect(typeof item['rating']).toBe('string');
     }
-
-    // And at least one of each format is reachable, or the branch is untested.
-    const all = expectOk<{ items: Array<Record<string, unknown>> }>(
-      await h.call('search_menu', { addressId: HOME_ADDRESS_ID, query: 'a' }),
-    );
-    expect(all.items.some((i) => 'variations' in i)).toBe(true);
-    expect(all.items.some((i) => 'variantsV2' in i)).toBe(true);
   });
 
   it('reports valid_addons scoped to the variant actually selected', async () => {
@@ -268,7 +268,7 @@ describe('Food — coupons', () => {
     await seedCart(h);
 
     const applied = expectOk<{ discount: number; offers: { coupon_discount: number } }>(
-      await h.call('apply_food_coupon', { code: 'TRYNEW' }),
+      await h.call('apply_food_coupon', { couponCode: 'TRYNEW', addressId: HOME_ADDRESS_ID }),
     );
     expect(applied.discount).toBeGreaterThan(0);
     expect(applied.offers.coupon_discount).toBe(applied.discount);
@@ -277,18 +277,18 @@ describe('Food — coupons', () => {
   it('rejects an online-payment-only coupon on the Cash path', async () => {
     h = await harness('food');
     await seedCart(h);
-    const message = expectFail(await h.call('apply_food_coupon', { code: 'UPIFIRST' }));
+    const message = expectFail(await h.call('apply_food_coupon', { couponCode: 'UPIFIRST', addressId: HOME_ADDRESS_ID }));
     expect(message).toContain('online payment');
   });
 
   it('flags which coupons require online payment before the caller commits', async () => {
     h = await harness('food');
     await seedCart(h);
-    const coupons = expectOk<Array<{ code: string; requiresOnlinePayment: boolean }>>(
-      await h.call('fetch_food_coupons'),
+    const result = expectOk<{ coupons: Array<{ code: string; requiresOnlinePayment: boolean }> }>(
+      await h.call('fetch_food_coupons', { addressId: HOME_ADDRESS_ID, restaurantId: MEGHANA_ID }),
     );
-    expect(coupons.find((c) => c.code === 'UPIFIRST')?.requiresOnlinePayment).toBe(true);
-    expect(coupons.find((c) => c.code === 'TRYNEW')?.requiresOnlinePayment).toBe(false);
+    expect(result.coupons.find((c) => c.code === 'UPIFIRST')?.requiresOnlinePayment).toBe(true);
+    expect(result.coupons.find((c) => c.code === 'TRYNEW')?.requiresOnlinePayment).toBe(false);
   });
 });
 

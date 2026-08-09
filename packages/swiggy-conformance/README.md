@@ -108,9 +108,36 @@ outside the repo. Reports land in `reports/`, which is gitignored.
   RFC 6749 specifies form encoding. The harness tries JSON, falls back to form,
   and tells you which worked. That answer is itself a conformance finding.
 
+## Current result
+
+Run of 2026-08-09, after folding every finding back into the mock:
+
+```
+food:      18 tools — exact match
+instamart: 14 tools — exact match
+probes compared: 11/12   (fetch_food_coupons: live account has no coupons)
+differences: 0 high, 1 medium, 5 low
+```
+
+The remaining low/medium rows are catalogue sampling artifacts — live has a mix
+of rated and unrated items, so optionality differs from our uniform seed data.
+
 ## Known live-server findings
 
 Recorded as we hit them:
+
+- **The documented envelope does not exist over MCP for most tools.** Text blocks
+  carry prose; payloads arrive in `structuredContent`, unwrapped. Three Instamart
+  tools do the opposite. See ADR 0005.
+- **`get_food_cart` leaks the raw upstream response** on an empty cart —
+  `statusCode`, `tid`, `sid`, `deviceId`. Internal fields, not an MCP contract.
+- **Reference pages omit required parameters** — `fetch_food_coupons` needs
+  `restaurantId` + `addressId`, `get_food_orders` needs `addressId`,
+  `apply_food_coupon` takes `couponCode` not `code`.
+- **`get_payment_options` returns success, not failure**, when no methods are
+  available — the opposite of what its reference page states.
+- **Five documented Instamart tools are not exposed**: `apply_coupon`,
+  `list_coupons`, `create_address`, `delete_address`, `get_order_details`.
 
 - `GET /.well-known/oauth-protected-resource` returns the Swiggy **homepage HTML**
   instead of RFC 9728 JSON. The authorization-server metadata document is fine.

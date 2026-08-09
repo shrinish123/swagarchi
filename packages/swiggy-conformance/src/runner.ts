@@ -20,7 +20,7 @@ export interface ProbeOutcome {
   probe: string;
   tool: string;
   domain: Domain;
-  status: 'compared' | 'skipped' | 'live-error' | 'transport-error';
+  status: 'compared' | 'skipped' | 'live-error' | 'transport-error' | 'live-empty';
   detail?: string;
   /** Verbatim `error.message` from live — the only string value we retain. */
   liveErrorMessage?: string;
@@ -31,6 +31,9 @@ export interface ProbeOutcome {
   /** Envelope-level facts worth reporting on their own. */
   liveSuccess?: boolean;
   mockSuccess?: boolean;
+  /** How each side delivered the payload. A mismatch is a high-severity bug. */
+  liveDelivery?: DeliveryObserved;
+  mockDelivery?: DeliveryObserved;
 }
 
 export interface ConformanceReport {
@@ -58,6 +61,13 @@ interface Callable {
  * while the `Transport` interface declares them optional. Incompatible under
  * exactOptionalPropertyTypes — an SDK typing gap, narrowed here.
  */
+/** True when the payload carries no fields at all — `{}` or an empty array. */
+function isEmptyPayload(shape: Shape): boolean {
+  if (shape.kind === 'object') return Object.keys(shape.fields).length === 0;
+  if (shape.kind === 'array') return shape.of === undefined;
+  return false;
+}
+
 function asTransport(t: unknown): Parameters<Client['connect']>[0] {
   return t as Parameters<Client['connect']>[0];
 }
@@ -103,39 +113,69 @@ async function mockClient(domain: Domain): Promise<Callable> {
 
 // ─── envelope handling ──────────────────────────────────────────────────────
 
+type DeliveryObserved = 'structured' | 'envelope' | 'prose';
+
 interface ParsedEnvelope {
   success: boolean;
   data: unknown;
   errorMessage: string | undefined;
+  delivery: DeliveryObserved;
 }
 
+/**
+ * Read a response the way a real client must. Production uses two delivery
+ * modes, sometimes within one server (ADR 0005), so this is a three-step rule:
+ *
+ *   1. `structuredContent` present → that IS the payload, unwrapped
+ *   2. else the text block parses as JSON → unwrap `{success, data, message}`
+ *   3. else the text is prose → a message-only result
+ *
+ * The first conformance run assumed step 2 always applied and died on
+ * `Unexpected token 'F', "Found 2 sa"...`. That failure is why this exists.
+ */
 function parseEnvelope(result: CallToolResult): ParsedEnvelope {
   const first = result.content?.[0];
-  const text = first && first.type === 'text' ? first.text : undefined;
-  if (text === undefined) {
-    throw new Error(`Response had no text content block: ${JSON.stringify(result).slice(0, 200)}`);
-  }
+  const text = first && first.type === 'text' ? first.text : '';
+
   if (result.isError === true) {
     throw new Error(text.slice(0, 300));
   }
 
-  const envelope = JSON.parse(text) as {
-    success?: boolean;
-    data?: unknown;
-    error?: { message?: string } | string;
-  };
+  if (result.structuredContent !== undefined) {
+    return {
+      success: true,
+      data: result.structuredContent,
+      errorMessage: undefined,
+      delivery: 'structured',
+    };
+  }
 
-  let errorMessage: string | undefined;
-  if (typeof envelope.error === 'string') errorMessage = envelope.error;
-  else if (envelope.error?.message !== undefined) errorMessage = envelope.error.message;
+  try {
+    const envelope = JSON.parse(text) as {
+      success?: boolean;
+      data?: unknown;
+      error?: { message?: string } | string;
+    };
+    if (typeof envelope === 'object' && envelope !== null && 'success' in envelope) {
+      let errorMessage: string | undefined;
+      if (typeof envelope.error === 'string') errorMessage = envelope.error;
+      else if (envelope.error?.message !== undefined) errorMessage = envelope.error.message;
+      return {
+        success: envelope.success === true,
+        // Compare `data`, not the wrapper — the wrapper is what differs between
+        // modes, and comparing it would drown the real field diffs.
+        data: envelope.data,
+        errorMessage,
+        delivery: 'envelope',
+      };
+    }
+  } catch {
+    /* prose */
+  }
 
-  return {
-    success: envelope.success === true,
-    // Compare the whole envelope, not just `data` — the deviations we care about
-    // (top-level `hint`, `data` alongside `error`) live outside it.
-    data: envelope,
-    errorMessage,
-  };
+  // Prose with no payload. For live this is usually a domain failure; the text
+  // is the only signal, so keep it verbatim for the classifier.
+  return { success: false, data: undefined, errorMessage: text.slice(0, 300), delivery: 'prose' };
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -241,7 +281,7 @@ async function runProbe(
     return { ...base, status: 'live-error', detail };
   }
 
-  if (liveParsed.success) probe.harvest?.(extractData(liveParsed.data), liveCtx);
+  if (liveParsed.success) probe.harvest?.(liveParsed.data, liveCtx);
 
   // Mirror the call against the mock using the mock's own ids.
   const mockArgs = probe.args(mockCtx);
@@ -249,7 +289,7 @@ async function runProbe(
   if (mockArgs !== undefined) {
     try {
       mockParsed = parseEnvelope(await mock.call(probe.tool, mockArgs));
-      if (mockParsed.success) probe.harvest?.(extractData(mockParsed.data), mockCtx);
+      if (mockParsed.success) probe.harvest?.(mockParsed.data, mockCtx);
     } catch (err) {
       mockParsed = undefined;
       log(`  ! ${probe.name} — mock call failed: ${err instanceof Error ? err.message : ''}`);
@@ -258,14 +298,46 @@ async function runProbe(
 
   const liveShape = shapeOf(liveParsed.data);
   const mockShape = mockParsed ? shapeOf(mockParsed.data) : undefined;
+
+  // A live payload with no fields tells us nothing about the contract — this
+  // account simply has no coupons, no orders, whatever. Diffing against it
+  // would report every real field as FICTIONAL_IN_MOCK and tempt us to "fix"
+  // the mock by deleting correct fields. Report it as unverifiable instead.
+  if (isEmptyPayload(liveShape)) {
+    log(`  ⊘ ${probe.name} — live returned an empty payload; shape unverifiable`);
+    return {
+      ...base,
+      status: 'live-empty',
+      detail: 'live payload was empty — this account has no data for this tool',
+      liveShape,
+      liveSuccess: liveParsed.success,
+      liveDelivery: liveParsed.delivery,
+      ...(mockShape ? { mockShape } : {}),
+    };
+  }
+
   const findings = mockShape ? diffShapes(liveShape, mockShape) : [];
+
+  // A delivery-mode mismatch means the mock's table is wrong — worth flagging
+  // separately, because it breaks a client before any field diff matters.
+  if (mockParsed && mockParsed.delivery !== liveParsed.delivery) {
+    findings.unshift({
+      kind: 'TYPE_MISMATCH',
+      path: '$<delivery-mode>',
+      live: liveParsed.delivery,
+      mock: mockParsed.delivery,
+      severity: 'high',
+    });
+  }
 
   const outcome: ProbeOutcome = {
     ...base,
     status: 'compared',
     liveShape,
     liveSuccess: liveParsed.success,
+    liveDelivery: liveParsed.delivery,
     findings,
+    ...(mockParsed ? { mockDelivery: mockParsed.delivery } : {}),
     ...(mockShape ? { mockShape } : {}),
     ...(mockParsed ? { mockSuccess: mockParsed.success } : {}),
     ...(liveParsed.errorMessage === undefined
@@ -288,12 +360,4 @@ async function runProbe(
   );
 
   return outcome;
-}
-
-/** Probes harvest from `data`, but we shape-compare the full envelope. */
-function extractData(envelope: unknown): unknown {
-  if (typeof envelope === 'object' && envelope !== null && 'data' in envelope) {
-    return envelope.data;
-  }
-  return envelope;
 }
