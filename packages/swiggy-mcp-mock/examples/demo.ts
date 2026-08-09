@@ -68,7 +68,17 @@ async function connect(domain: MockDomain, mock: MockSwiggy): Promise<Session> {
     const result = (await client.callTool({ name: tool, arguments: args })) as CallToolResult;
     const first = result.content?.[0];
     const text = first && first.type === 'text' ? first.text : '';
-    if (result.isError === true) throw new Error(text);
+
+    if (result.isError === true) {
+      // A DOMAIN failure reached the tool and left a payload slot behind —
+      // `structuredContent: {}` or a JSON envelope. A TRANSPORT fault has
+      // neither. Only the latter is exceptional; the rest is just "no".
+      const hasPayloadSlot =
+        result.structuredContent !== undefined || text.trimStart().startsWith('{');
+      if (!hasPayloadSlot) throw new Error(text);
+      // First line is the message; the rest is Report ID boilerplate.
+      return { success: false, data: undefined, message: text.split('\n')[0] ?? text };
+    }
 
     // 1. structuredContent wins, unwrapped.
     if (result.structuredContent !== undefined) {

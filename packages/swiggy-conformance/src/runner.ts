@@ -11,6 +11,34 @@ import { assertListsDisjoint, assertReadOnly } from './safety.js';
 import { diffShapes, shapeOf } from './shape.js';
 import type { Finding, Shape } from './shape.js';
 
+/**
+ * Paths we have OBSERVED in production at least once, but which do not appear
+ * in every sample. Live catalogues are heterogeneous — some menu categories
+ * carry `subcategories` instead of `items`, some products have badges — so
+ * whether a run sees them depends on which restaurant the search happened to
+ * return.
+ *
+ * Without this, a run that samples a plain restaurant reports the mock's
+ * (correct) modelling of the other shape as FICTIONAL_IN_MOCK, at high
+ * severity, and CI flaps. Each entry needs a note saying where it was seen.
+ */
+const OBSERVED_LIVE_PATHS: Array<{ path: RegExp; seen: string }> = [
+  {
+    path: /^\$\.categories\[\]\.(subcategories|totalSubcategories)$/,
+    seen: 'get_restaurant_menu on a restaurant whose categories nest subcategories',
+  },
+  {
+    path: /^\$\.(products|similarProducts)\[\]\.badges$/,
+    seen: 'search_products — bestseller badges appear on some products only',
+  },
+  {
+    path: /^\$\.items\[\]\.isVeg$/,
+    seen:
+      'scoped search_menu — present in one sample and absent in the next, so ' +
+      'production genuinely treats it as optional rather than always-present',
+  },
+];
+
 /** Polite spacing between live calls — well inside the 70/min quota. */
 const CALL_SPACING_MS = 400;
 
@@ -316,7 +344,14 @@ async function runProbe(
     };
   }
 
-  const findings = mockShape ? diffShapes(liveShape, mockShape) : [];
+  const findings = (mockShape ? diffShapes(liveShape, mockShape) : []).map((finding) => {
+    const known = OBSERVED_LIVE_PATHS.find((entry) => entry.path.test(finding.path));
+    if (known && finding.kind === 'FICTIONAL_IN_MOCK') {
+      // Not fictional — production does return this, just not in this sample.
+      return { ...finding, severity: 'low' as const };
+    }
+    return finding;
+  });
 
   // A delivery-mode mismatch means the mock's table is wrong — worth flagging
   // separately, because it breaks a client before any field diff matters.

@@ -1,10 +1,12 @@
 {
+  "name": "food/fetch_food_coupons",
+  "isErrorCase": false,
   "tool": "fetch_food_coupons",
   "domain": "food",
   "recordedAt": "2026-08-09",
   "request": {
     "addressId": "addr_fixture_01",
-    "restaurantId": "35284"
+    "restaurantId": "866575"
   },
   "delivery": "structured",
   "result": {

@@ -1,4 +1,6 @@
 {
+  "name": "food/get_addresses",
+  "isErrorCase": false,
   "tool": "get_addresses",
   "domain": "food",
   "recordedAt": "2026-08-09",

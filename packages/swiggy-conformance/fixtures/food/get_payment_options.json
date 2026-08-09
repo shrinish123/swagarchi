@@ -1,4 +1,6 @@
 {
+  "name": "food/get_payment_options",
+  "isErrorCase": false,
   "tool": "get_payment_options",
   "domain": "food",
   "recordedAt": "2026-08-09",

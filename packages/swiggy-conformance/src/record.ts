@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SWIGGY_BASE } from './oauth.js';
 import type { StoredToken } from './oauth.js';
-import { PROBES, assertProbesSafe } from './probes.js';
+import { ERROR_PROBES, PROBES, assertProbesSafe } from './probes.js';
 import type { Domain, ProbeContext } from './probes.js';
 import { assertListsDisjoint, assertReadOnly } from './safety.js';
 import {
@@ -35,6 +35,10 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 export const FIXTURE_DIR = join(HERE, '..', 'fixtures');
 
 export interface Fixture {
+  /** Probe name — distinguishes `search_restaurants` from its error variant. */
+  name?: string;
+  /** True when this was recorded with deliberately-invalid arguments. */
+  isErrorCase?: boolean;
   tool: string;
   domain: Domain;
   /** ISO date of capture — fixtures go stale as Swiggy changes. */
@@ -82,8 +86,14 @@ export async function recordFixtures(
   assertListsDisjoint();
   assertProbesSafe();
 
-  const raw: Array<{ tool: string; domain: Domain; args: Record<string, unknown>; result: CallToolResult }> =
-    [];
+  const raw: Array<{
+    name: string;
+    tool: string;
+    domain: Domain;
+    args: Record<string, unknown>;
+    result: CallToolResult;
+    isErrorCase: boolean;
+  }> = [];
   const facts: AccountFacts = emptyFacts();
   const skipped: RecordResult['skipped'] = [];
   const ctx: ProbeContext = {
@@ -105,7 +115,15 @@ export async function recordFixtures(
     await client.connect(asTransport(transport));
 
     try {
-      for (const probe of PROBES.filter((p) => p.domain === domain)) {
+      const forDomain = [
+        ...PROBES.filter((p) => p.domain === domain).map((p) => ({ probe: p, isErrorCase: false })),
+        ...ERROR_PROBES.filter((p) => p.domain === domain).map((p) => ({
+          probe: p,
+          isErrorCase: true,
+        })),
+      ];
+
+      for (const { probe, isErrorCase } of forDomain) {
         const args = probe.args(ctx);
         if (args === undefined) {
           log(`  ⊘ ${probe.name} — prerequisite not resolved`);
@@ -120,19 +138,28 @@ export async function recordFixtures(
             arguments: args,
           })) as CallToolResult;
 
-          if (result.isError === true) {
-            log(`  ✗ ${probe.name} — tool error, not recorded`);
+          // An error result is the point for ERROR_PROBES, and a problem for
+          // the rest.
+          if (result.isError === true && !isErrorCase) {
+            log(`  ✗ ${probe.name} — unexpected tool error, not recorded`);
             skipped.push({ probe: probe.name, reason: 'tool returned isError' });
+            continue;
+          }
+          if (result.isError !== true && isErrorCase) {
+            log(`  ✗ ${probe.name} — expected an error, got success; not recorded`);
+            skipped.push({ probe: probe.name, reason: 'expected isError, got success' });
             continue;
           }
 
           harvestFacts(result.structuredContent, facts);
           // Prose carries the same identifiers; harvest from the payload only,
           // then substitute across both so they stay consistent.
-          raw.push({ tool: probe.tool, domain, args, result });
-          if (probe.harvest) probe.harvest(result.structuredContent ?? parseTextPayload(result), ctx);
+          raw.push({ name: probe.name, tool: probe.tool, domain, args, result, isErrorCase });
+          if (!isErrorCase && probe.harvest) {
+            probe.harvest(result.structuredContent ?? parseTextPayload(result), ctx);
+          }
 
-          log(`  ✓ ${probe.name} — captured (${deliveryOf(result)})`);
+          log(`  ✓ ${probe.name} — captured (${isErrorCase ? 'error' : deliveryOf(result)})`);
         } catch (err) {
           const reason = err instanceof Error ? err.message : String(err);
           log(`  ✗ ${probe.name} — ${reason}`);
@@ -156,6 +183,8 @@ export async function recordFixtures(
   }
 
   const fixtures = raw.map<Fixture>((entry) => ({
+    name: entry.name,
+    isErrorCase: entry.isErrorCase,
     tool: entry.tool,
     domain: entry.domain,
     recordedAt: new Date().toISOString().slice(0, 10),
@@ -176,7 +205,9 @@ export async function recordFixtures(
   for (const fixture of fixtures) {
     const dir = join(FIXTURE_DIR, fixture.domain);
     await mkdir(dir, { recursive: true });
-    const path = join(dir, `${fixture.tool}.json`);
+    // Error variants get their own file, so a tool can have both.
+    const base = (fixture.name ?? fixture.tool).split('/').pop() ?? fixture.tool;
+    const path = join(dir, `${base}.json`);
     await writeFile(path, `${JSON.stringify(fixture, null, 2)}\n`);
     written.push(path);
   }

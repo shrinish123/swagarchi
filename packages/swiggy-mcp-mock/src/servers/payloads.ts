@@ -140,6 +140,7 @@ export function serializeSearchMenuItem(
           name: choice.name,
           price: choice.price,
         })),
+        minAddons: 0,
         maxAddons: group.choices.length,
         maxFreeAddons: 0,
       }));

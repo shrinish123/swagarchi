@@ -73,6 +73,7 @@ export function toResult(ctx: ServerContext, tool: string, envelope: SwiggyEnvel
   if (mode === 'envelope' || ctx.envelopeDelivery === 'both') {
     const result: CallToolResult = {
       content: [{ type: 'text', text: JSON.stringify(envelope) }],
+      ...(envelope.success ? {} : { isError: true }),
     };
     if (ctx.envelopeDelivery === 'both') {
       result.structuredContent = envelope as unknown as Record<string, unknown>;
@@ -80,13 +81,33 @@ export function toResult(ctx: ServerContext, tool: string, envelope: SwiggyEnvel
     return result;
   }
 
-  // 'structured': prose for the model, payload in structuredContent.
-  const prose = envelope.success
-    ? (envelope.message ?? 'Done.')
-    : envelope.error.message;
+  // Failures are their own shape entirely, measured against production:
+  // isError set, structuredContent present but EMPTY, and multi-line prose
+  // carrying a Report ID. A client cannot use "structuredContent present" as a
+  // success signal because of this — reproducing it is the whole point.
+  if (!envelope.success) {
+    const reportId = mintReportId(ctx);
+    return {
+      isError: true,
+      structuredContent: {},
+      content: [
+        {
+          type: 'text',
+          text:
+            `${envelope.error.message}\n` +
+            `Report ID: ${reportId}\n` +
+            `Something went wrong. If this persists, quote report ID: ${reportId} ` +
+            'when contacting support at mcp-support@swiggy.in.',
+        },
+      ],
+    };
+  }
+
+  // 'structured' success: prose for the model, payload in structuredContent.
+  const prose = envelope.message ?? 'Done.';
 
   const result: CallToolResult = { content: [{ type: 'text', text: prose }] };
-  if (envelope.success) {
+  {
     // Production returns `data` unwrapped. A scalar or array payload cannot be
     // structuredContent (the spec requires an object), which is itself why real
     // list responses are keyed — `{addresses: [...]}`, never a bare array.
@@ -97,10 +118,17 @@ export function toResult(ctx: ServerContext, tool: string, envelope: SwiggyEnvel
         : { result: data };
   }
 
-  // A domain failure is NOT an MCP protocol error. Only transport-class faults
-  // raise McpError; marking domain failures as isError would erase the
-  // distinction between "the call failed" and "the answer is no".
   return result;
+}
+
+/** Matches production's `ERR-XXXXXXXX-XXXX` diagnostic id format. */
+function mintReportId(ctx: ServerContext): string {
+  const block = (n: number): string =>
+    Array.from({ length: n }, () => {
+      const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+      return alphabet[ctx.world.rng.int(0, alphabet.length - 1)];
+    }).join('');
+  return `ERR-${block(8)}-${block(4)}`;
 }
 
 /**

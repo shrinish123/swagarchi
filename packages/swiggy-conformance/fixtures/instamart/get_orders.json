@@ -1,4 +1,6 @@
 {
+  "name": "instamart/get_orders",
+  "isErrorCase": false,
   "tool": "get_orders",
   "domain": "instamart",
   "recordedAt": "2026-08-09",

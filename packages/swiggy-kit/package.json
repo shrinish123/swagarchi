@@ -1,0 +1,28 @@
+{
+  "name": "@bawarchi/swiggy-kit",
+  "version": "0.1.0",
+  "description": "Typed client for Swiggy's MCP servers — one normalizer over their inconsistent response shapes, an error classifier for a platform with no error codes, and idempotency guards for tools that are not safe to retry.",
+  "keywords": ["swiggy", "mcp", "model-context-protocol", "client", "india"],
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "engines": { "node": ">=20.19" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.13.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@bawarchi/swiggy-conformance": "workspace:*",
+    "@bawarchi/swiggy-mcp-mock": "workspace:*"
+  }
+}

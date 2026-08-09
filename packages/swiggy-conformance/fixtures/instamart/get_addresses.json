@@ -1,4 +1,6 @@
 {
+  "name": "instamart/get_addresses",
+  "isErrorCase": false,
   "tool": "get_addresses",
   "domain": "instamart",
   "recordedAt": "2026-08-09",

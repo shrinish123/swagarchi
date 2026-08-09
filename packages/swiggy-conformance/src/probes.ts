@@ -191,7 +191,38 @@ export const PROBES: Probe[] = [
   },
 ];
 
+/**
+ * Deliberately-invalid arguments on read-only tools, so we capture how Swiggy
+ * really reports a domain failure. Still read-only: a bad addressId cannot
+ * mutate anything. Recorded separately because the error path is where the
+ * classifier lives, and guessing its text would defeat the point.
+ */
+export const ERROR_PROBES: Probe[] = [
+  {
+    name: 'food/search_restaurants__bad_address',
+    domain: 'food',
+    tool: 'search_restaurants',
+    rationale: 'How a domain failure is signalled: isError, structuredContent, and message text.',
+    args: () => ({ addressId: 'not-a-real-address', query: 'biryani' }),
+  },
+  {
+    name: 'food/get_food_cart__bad_address',
+    domain: 'food',
+    tool: 'get_food_cart',
+    rationale: 'Confirms the failure shape is uniform across Food tools.',
+    args: () => ({ addressId: 'not-a-real-address' }),
+  },
+  {
+    name: 'instamart/search_products__bad_address',
+    domain: 'instamart',
+    tool: 'search_products',
+    rationale:
+      'Whether a tool that returns the JSON envelope on success also uses prose on failure.',
+    args: () => ({ addressId: 'not-a-real-address', query: 'milk' }),
+  },
+];
+
 /** Fails loudly at startup if a probe ever names a mutating tool. */
 export function assertProbesSafe(): void {
-  for (const probe of PROBES) assertReadOnly(probe.tool);
+  for (const probe of [...PROBES, ...ERROR_PROBES]) assertReadOnly(probe.tool);
 }

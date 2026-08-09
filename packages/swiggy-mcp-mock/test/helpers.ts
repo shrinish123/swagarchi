@@ -38,12 +38,48 @@ export class ToolCallError extends Error {
   }
 }
 
+interface EnvelopeLike {
+  success?: boolean;
+  data?: unknown;
+  message?: string;
+  error?: { message?: string };
+}
+
+function tryEnvelope(text: string): EnvelopeLike | undefined {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (typeof parsed === 'object' && parsed !== null && 'success' in parsed) {
+      return parsed as EnvelopeLike;
+    }
+  } catch {
+    /* prose */
+  }
+  return undefined;
+}
+
 export function readResponse(result: CallToolResult): ReadResult {
   const first = result.content?.[0];
   const text = first && first.type === 'text' ? first.text : '';
 
   if (result.isError === true) {
-    throw new ToolCallError(text || JSON.stringify(result));
+    // A DOMAIN failure reached the tool and carries a payload slot: either
+    // `structuredContent: {}` (structured mode) or a JSON envelope in the text
+    // (envelope mode). A TRANSPORT fault (401/429/5xx) has neither, because it
+    // never got that far. Only the latter is exceptional.
+    const envelope = tryEnvelope(text);
+    if (envelope !== undefined) {
+      return {
+        success: false,
+        data: undefined,
+        message: envelope.error?.message ?? envelope.message ?? text,
+        raw: result,
+      };
+    }
+    if (result.structuredContent === undefined) {
+      throw new ToolCallError(text || JSON.stringify(result));
+    }
+    // Structured-mode failure: first line is the message, rest is boilerplate.
+    return { success: false, data: undefined, message: text.split('\n')[0] ?? text, raw: result };
   }
 
   // 1. structuredContent wins when present. Production does not wrap it.

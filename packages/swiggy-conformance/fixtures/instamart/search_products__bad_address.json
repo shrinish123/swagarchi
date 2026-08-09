@@ -1,0 +1,22 @@
+{
+  "name": "instamart/search_products__bad_address",
+  "isErrorCase": true,
+  "tool": "search_products",
+  "domain": "instamart",
+  "recordedAt": "2026-08-09",
+  "request": {
+    "addressId": "not-a-real-address",
+    "query": "milk"
+  },
+  "delivery": "structured",
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Address with ID not-a-real-address not found\nReport ID: ERR-MSM1M8HP-QUBN\nSomething went wrong. If this persists, quote report ID: ERR-MSM1M8HP-QUBN when contacting support at mcp-support@swiggy.in."
+      }
+    ],
+    "structuredContent": {},
+    "isError": true
+  }
+}

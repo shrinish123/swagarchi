@@ -66,7 +66,7 @@ describe('recorded fixtures — repo safety', () => {
 
 describe('recorded fixtures — faithful to production', () => {
   it('captures BOTH delivery modes, which is why they exist', async () => {
-    const all = await loadFixtures();
+    const all = (await loadFixtures()).filter((f) => f.isErrorCase !== true);
     const modes = new Set(all.map((f) => f.delivery));
     // If a future Swiggy change collapsed these into one, the whole three-step
     // normalizer rule would need revisiting — so assert both are still real.
@@ -75,7 +75,7 @@ describe('recorded fixtures — faithful to production', () => {
   });
 
   it('keeps Instamart split across both modes within one server', async () => {
-    const instamart = await loadFixtures('instamart');
+    const instamart = (await loadFixtures('instamart')).filter((f) => f.isErrorCase !== true);
     const byTool = new Map(instamart.map((f) => [f.tool, f.delivery]));
     expect(byTool.get('get_addresses')).toBe('structured');
     expect(byTool.get('get_orders')).toBe('structured');
@@ -137,7 +137,7 @@ function read(result: CallToolResult): Reading {
 
 describe('the three-step reader, against real production output', () => {
   it('extracts a payload from every recorded response', async () => {
-    const all = await loadFixtures();
+    const all = (await loadFixtures()).filter((f) => f.isErrorCase !== true);
     for (const fixture of all) {
       const reading = read(fixture.result);
       expect(reading.data, `${fixture.domain}/${fixture.tool} yielded no payload`).toBeDefined();
@@ -146,7 +146,7 @@ describe('the three-step reader, against real production output', () => {
   });
 
   it('picks the source that matches the recorded delivery mode', async () => {
-    for (const fixture of await loadFixtures()) {
+    for (const fixture of (await loadFixtures()).filter((f) => f.isErrorCase !== true)) {
       const reading = read(fixture.result);
       const expected = fixture.delivery === 'structured' ? 'structuredContent' : 'jsonEnvelope';
       expect(reading.source, `${fixture.domain}/${fixture.tool}`).toBe(expected);
@@ -156,21 +156,23 @@ describe('the three-step reader, against real production output', () => {
   it('never returns the envelope wrapper as the payload', async () => {
     // The classic mistake: handing `{success, data}` to the caller as if it were
     // the data. Nothing downstream should ever see a `success` key.
-    for (const fixture of await loadFixtures()) {
+    for (const fixture of (await loadFixtures()).filter((f) => f.isErrorCase !== true)) {
       const reading = read(fixture.result);
       expect(reading.data).not.toHaveProperty('success');
     }
   });
 
   it('always recovers a human-readable message', async () => {
-    for (const fixture of await loadFixtures()) {
+    for (const fixture of (await loadFixtures()).filter((f) => f.isErrorCase !== true)) {
       const reading = read(fixture.result);
       expect(reading.message.length, `${fixture.domain}/${fixture.tool}`).toBeGreaterThan(0);
     }
   });
 
   it('would break if it skipped step 1 — the bug that started all this', async () => {
-    const structured = (await loadFixtures()).filter((f) => f.delivery === 'structured');
+    const structured = (await loadFixtures()).filter(
+      (f) => f.delivery === 'structured' && f.isErrorCase !== true,
+    );
     expect(structured.length).toBeGreaterThan(0);
     for (const fixture of structured) {
       const text = (fixture.result.content?.[0] as { text: string }).text;

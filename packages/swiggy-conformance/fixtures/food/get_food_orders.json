@@ -1,4 +1,6 @@
 {
+  "name": "food/get_food_orders",
+  "isErrorCase": false,
   "tool": "get_food_orders",
   "domain": "food",
   "recordedAt": "2026-08-09",

@@ -42,6 +42,22 @@ importers:
         specifier: ^1.13.0
         version: 1.30.0(zod@3.25.76)
 
+  packages/swiggy-kit:
+    dependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.13.0
+        version: 1.30.0(zod@3.25.76)
+      zod:
+        specifier: ^3.24.1
+        version: 3.25.76
+    devDependencies:
+      '@bawarchi/swiggy-conformance':
+        specifier: workspace:*
+        version: link:../swiggy-conformance
+      '@bawarchi/swiggy-mcp-mock':
+        specifier: workspace:*
+        version: link:../swiggy-mcp-mock
+
   packages/swiggy-mcp-mock:
     dependencies:
       '@modelcontextprotocol/sdk':

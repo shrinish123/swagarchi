@@ -39,7 +39,7 @@ bawarchi/
 ├── packages/
 │   ├── swiggy-mcp-mock/     # OSS #1 — localhost mock of the Swiggy MCP servers  [done]
 │   ├── swiggy-conformance/  # private tooling — diffs the mock vs live Swiggy    [done]
-│   ├── swiggy-kit/          # OSS #2 — typed client, normalizer, guards          [next]
+│   ├── swiggy-kit/          # OSS #2 — typed client, normalizer, guards          [in progress]
 │   └── bawarchi-core/       # the product                                        [after]
 ├── docs/decisions/        # ADRs — every non-obvious choice
 └── docs/vendor/           # verbatim Swiggy docs snapshot + per-page split
@@ -120,7 +120,14 @@ available, not `success:false` · `fetch_food_coupons` requires
 `apply_food_coupon` takes `couponCode` not `code` · `confirm_order` requires only
 `orderId` on both servers · Instamart exposes **14** tools, not 19.
 
-Run `pnpm conformance:run` to re-verify after any Swiggy change.
+**Failures** look different again, and this is the one that catches people:
+`isError: true`, `structuredContent: {}` (present but EMPTY), and prose carrying
+`Report ID: ERR-…` plus two boilerplate lines. So "structuredContent exists ⇒
+success" is wrong, and classifying on the whole text matches "something went
+wrong" on everything. `@bawarchi/swiggy-kit`'s `normalize()` handles all of it.
+
+Run `pnpm conformance:run` to re-verify after any Swiggy change, and
+`pnpm conformance:record` to refresh the golden fixtures.
 
 ### Errors
 
@@ -229,9 +236,10 @@ senders behind an interface now — `SandboxSender` today, `TemplateSender` late
 
 ## Build phases
 
-**Phase 1 — spine.** Mock server ✅ → conformance harness ✅ → `swiggy-kit` (normalizer, classifier,
-session manager, idempotent placer) → core order-by-chat on WhatsApp sandbox →
-headless UPI end-to-end against the mock's payment state machines.
+**Phase 1 — spine.** Mock server ✅ → conformance harness ✅ → golden fixtures ✅ →
+`swiggy-kit`: normalizer ✅, error classifier ✅, then typed tool wrappers,
+SessionManager, IdempotentOrderPlacer, PaymentFlow → core order-by-chat on the
+WhatsApp sandbox → headless UPI end-to-end against the mock's payment machines.
 
 **Phase 2 — triggers.** Pantry manifest CRUD via chat → daily check → low-stock
 proposal → one-tap confirm → Instamart order. Tiffin mode (weekday 12:15, cuisine

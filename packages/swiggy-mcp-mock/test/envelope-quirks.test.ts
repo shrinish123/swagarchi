@@ -203,13 +203,20 @@ describe('business states and failures', () => {
     expect(result.message).toContain('No payment options are available');
   });
 
-  it('surfaces a domain failure as prose with no structured payload', async () => {
+  it('surfaces a domain failure exactly as production does', async () => {
     h = await harness('food');
     const result = await h.raw('search_restaurants', { addressId: 'addr_nope', query: 'x' });
-    // Not an MCP protocol error — the call succeeded, the answer is "no".
-    expect(result.isError).toBeFalsy();
-    expect(result.structuredContent).toBeUndefined();
-    expect((result.content?.[0] as { text: string }).text).toContain('Invalid addressId');
+
+    // Measured against live: isError is set, structuredContent is present but
+    // EMPTY, and the prose carries a Report ID plus boilerplate. The empty-but-
+    // present payload is why "structuredContent exists ⇒ success" is wrong.
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toEqual({});
+
+    const text = (result.content?.[0] as { text: string }).text;
+    expect(text.split('\n')[0]).toContain('Invalid addressId');
+    expect(text).toMatch(/Report ID: ERR-[A-Z0-9]+-[A-Z0-9]+/);
+    expect(text).toContain('mcp-support@swiggy.in');
   });
 
   it('still returns success:true on a FAILED payment — read data.status', async () => {
