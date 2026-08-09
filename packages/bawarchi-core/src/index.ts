@@ -132,3 +132,18 @@ export type {
   MessageRow,
   ToolCallRow,
 } from './db/schema.js';
+
+export { InboundRouter, ExecutorEvents, confirmButtonId, rejectButtonId } from './whatsapp/router.js';
+export type { RouterOptions, RouterStore } from './whatsapp/router.js';
+export { KapsoSender } from './whatsapp/sender.js';
+export type { MessageSender, SendReceipt, WhatsAppButton, KapsoSenderOptions } from './whatsapp/sender.js';
+export {
+  verifySignature,
+  parseInbound,
+  SIGNATURE_HEADER,
+  EVENT_HEADER,
+  MESSAGE_RECEIVED_EVENT,
+} from './whatsapp/webhook.js';
+export type { InboundMessage } from './whatsapp/webhook.js';
+export { COPY } from './whatsapp/copy.js';
+export { startBawarchi } from './whatsapp/serve.js';

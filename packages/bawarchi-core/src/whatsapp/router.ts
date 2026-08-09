@@ -1,0 +1,299 @@
+import type Anthropic from '@anthropic-ai/sdk';
+import type { AgentTurn, TurnInput } from '../agent.js';
+import { readButton, readText, CONFIRM_BUTTON_ID, REJECT_BUTTON_ID } from '../assent.js';
+import type { Assent } from '../assent.js';
+import type { ExecutionOutcome, ExecutorEvent, PaymentChoice } from '../executor.js';
+import type { ConfirmationGate, ConfirmationToken } from '../gate.js';
+import type { ProposalStore } from '../proposal-store.js';
+import type { ProposedAction } from '../proposal.js';
+import { COPY } from './copy.js';
+import type { MessageSender } from './sender.js';
+import type { InboundMessage } from './webhook.js';
+
+/**
+ * The inbound router: the one place a human's message meets the gate.
+ *
+ * Three jobs, in strict order — dedupe, decide, act:
+ *
+ *   1. **Dedupe.** WhatsApp redelivers on any non-2xx, and a redelivered
+ *      "yes" processed twice is a second order. The provider message id is
+ *      checked before anything else runs.
+ *   2. **Decide.** A button tap or a bare "yes"/"no" against a pending
+ *      proposal is assent and goes to the gate. Everything else is
+ *      conversation and goes to the agent. The agent never sees assent; the
+ *      gate never sees conversation.
+ *   3. **Act.** A minted token goes straight to the executor, and the
+ *      outcome — including the mid-flight payment link — is relayed as it
+ *      happens.
+ *
+ * This module is the **only** caller of `gate.confirm()`. That is a load-
+ * bearing property, not a convention: the agent physically cannot confirm its
+ * own proposal because nothing in its reach mints tokens.
+ */
+
+/** Button ids carry the proposal they answer: `bawarchi_confirm:<proposalId>`. */
+export function confirmButtonId(proposalId: string): string {
+  return `${CONFIRM_BUTTON_ID}:${proposalId}`;
+}
+
+export function rejectButtonId(proposalId: string): string {
+  return `${REJECT_BUTTON_ID}:${proposalId}`;
+}
+
+function splitButtonId(buttonId: string): { action: string; proposalId: string } | undefined {
+  const at = buttonId.indexOf(':');
+  if (at <= 0) return undefined;
+  return { action: buttonId.slice(0, at), proposalId: buttonId.slice(at + 1) };
+}
+
+/**
+ * Fan-out for executor events. The executor is built once with a single
+ * `onEvent`; the router registers a handler per execution so mid-flight
+ * events (the payment link) reach the right conversation.
+ */
+export class ExecutorEvents {
+  private readonly handlers = new Map<string, (event: ExecutorEvent) => void>();
+
+  dispatch(event: ExecutorEvent): void {
+    this.handlers.get(event.proposalId)?.(event);
+  }
+
+  on(proposalId: string, handler: (event: ExecutorEvent) => void): () => void {
+    this.handlers.set(proposalId, handler);
+    return () => this.handlers.delete(proposalId);
+  }
+}
+
+/** What the router needs from the store — structural, so tests stay light. */
+export interface RouterStore {
+  rememberUser(phone: string, options?: { inbound?: boolean }): string;
+  seenProviderMessage(providerId: string): boolean;
+  recordMessage(entry: {
+    userId: string;
+    direction: 'in' | 'out';
+    kind: 'text' | 'interactive' | 'template';
+    body: string;
+    providerId?: string | undefined;
+  }): void;
+  recentMessages(userId: string, limit?: number): Array<{ direction: string; body: string }>;
+}
+
+export interface RouterOptions {
+  store: RouterStore;
+  proposals: ProposalStore;
+  gate: ConfirmationGate;
+  agent: { turn(input: TurnInput): Promise<AgentTurn> };
+  executor: {
+    execute(
+      token: ConfirmationToken,
+      proposal: ProposedAction,
+      payment: PaymentChoice,
+    ): Promise<ExecutionOutcome>;
+  };
+  executorEvents: ExecutorEvents;
+  sender: MessageSender;
+  payment?: PaymentChoice;
+  /** Per-turn context for the agent (local time, address). */
+  contextFor?: (userId: string) => string | undefined;
+  onError?: (err: unknown) => void;
+}
+
+export class InboundRouter {
+  /**
+   * Anthropic-format history per user, in memory. The durable text log in the
+   * store is the fallback after a restart — tool-use blocks are lost, the
+   * words are not, and the model rebuilds context from the words.
+   */
+  private readonly conversations = new Map<string, Anthropic.MessageParam[]>();
+  private readonly payment: PaymentChoice;
+
+  constructor(private readonly options: RouterOptions) {
+    this.payment = options.payment ?? { method: 'UPI' };
+  }
+
+  async handle(message: InboundMessage): Promise<void> {
+    const { store } = this.options;
+
+    // 1. Dedupe before anything with a side effect.
+    if (store.seenProviderMessage(message.providerId)) return;
+
+    const userId = store.rememberUser(message.from, { inbound: true });
+    store.recordMessage({
+      userId,
+      direction: 'in',
+      kind: message.kind === 'button' ? 'interactive' : 'text',
+      body: message.kind === 'button' ? message.buttonId : message.text,
+      providerId: message.providerId,
+    });
+
+    try {
+      if (message.kind === 'button') {
+        await this.handleButton(userId, message.from, message.buttonId);
+        return;
+      }
+      await this.handleText(userId, message.from, message.text);
+    } catch (err) {
+      this.options.onError?.(err);
+      await this.say(userId, message.from, 'Something went wrong on my side — nothing was ordered. Try again in a minute.');
+    }
+  }
+
+  // ─── deciding ─────────────────────────────────────────────────────────────
+
+  private async handleButton(userId: string, phone: string, buttonId: string): Promise<void> {
+    const parts = splitButtonId(buttonId);
+    // A button we did not mint is never consent — hand it to the agent as
+    // text so the conversation can recover instead of dying silently.
+    if (!parts) {
+      await this.converse(userId, phone, buttonId);
+      return;
+    }
+    const assent = readButton(parts.action);
+    if (assent.kind === 'unclear') {
+      await this.converse(userId, phone, buttonId);
+      return;
+    }
+    await this.settle(userId, phone, parts.proposalId, assent);
+  }
+
+  private async handleText(userId: string, phone: string, text: string): Promise<void> {
+    // Text is assent only when there is something pending to assent *to* —
+    // "yes" with no card outstanding is conversation, not consent.
+    const pending = this.latestPendingFor(userId);
+    if (pending) {
+      const assent = readText(text);
+      if (assent.kind !== 'unclear') {
+        await this.settle(userId, phone, pending.id, assent);
+        return;
+      }
+      // Ambiguity is a no, but not a rejection: the proposal stays pending
+      // and the agent handles the message. "yes but make it two" lands here.
+    }
+    await this.converse(userId, phone, text);
+  }
+
+  // ─── acting ───────────────────────────────────────────────────────────────
+
+  private async settle(
+    userId: string,
+    phone: string,
+    proposalId: string,
+    assent: Assent,
+  ): Promise<void> {
+    const { gate } = this.options;
+    const result = gate.confirm(proposalId, assent, userId);
+
+    if (!result.ok) {
+      switch (result.reason) {
+        case 'not-affirmative':
+          await this.say(userId, phone, COPY.rejected);
+          return;
+        case 'proposal-expired':
+          await this.say(userId, phone, COPY.proposalExpired);
+          return;
+        case 'already-confirmed':
+        case 'not-pending':
+          await this.say(userId, phone, COPY.alreadyConfirmed);
+          return;
+        case 'wrong-actor':
+          await this.say(userId, phone, COPY.wrongActor);
+          return;
+        case 'unknown-proposal':
+          await this.say(userId, phone, COPY.proposalExpired);
+          return;
+      }
+    }
+
+    const proposal = gate.get(proposalId);
+    if (!proposal) {
+      await this.say(userId, phone, COPY.proposalExpired);
+      return;
+    }
+
+    // Relay mid-flight events — the payment link most of all. A payment the
+    // user never sees is a guaranteed timeout.
+    const off = this.options.executorEvents.on(proposalId, (event) => {
+      if (event.phase.kind === 'payment-link') {
+        const minutes = Math.max(1, Math.round(event.phase.order.maxTimeToPollForInMs / 60_000));
+        void this.say(userId, phone, COPY.paymentLink(event.phase.order.bridgeUrl, minutes));
+      }
+    });
+
+    try {
+      const outcome = await this.options.executor.execute(result.token, proposal, this.payment);
+      await this.say(userId, phone, COPY.outcome(outcome));
+    } finally {
+      off();
+    }
+  }
+
+  private async converse(userId: string, phone: string, text: string): Promise<void> {
+    const history = this.historyFor(userId);
+    const context = this.options.contextFor?.(userId);
+
+    const turn = await this.options.agent.turn({
+      actorId: userId,
+      text,
+      history,
+      ...(context !== undefined ? { context } : {}),
+    });
+    this.conversations.set(userId, turn.messages);
+
+    if (turn.text) {
+      await this.say(userId, phone, turn.text);
+    }
+
+    if (turn.outcome === 'proposal' && turn.proposal) {
+      await this.sendCard(userId, phone, turn.proposal);
+    }
+  }
+
+  private async sendCard(userId: string, phone: string, proposal: ProposedAction): Promise<void> {
+    const body = COPY.confirmCard(proposal);
+    await this.options.sender.sendButtons(phone, body, [
+      { id: confirmButtonId(proposal.id), title: COPY.confirmButton },
+      { id: rejectButtonId(proposal.id), title: COPY.rejectButton },
+    ]);
+    this.options.store.recordMessage({
+      userId,
+      direction: 'out',
+      kind: 'interactive',
+      body,
+    });
+  }
+
+  private async say(userId: string, phone: string, body: string): Promise<void> {
+    await this.options.sender.sendText(phone, body);
+    this.options.store.recordMessage({ userId, direction: 'out', kind: 'text', body });
+  }
+
+  // ─── context ──────────────────────────────────────────────────────────────
+
+  private latestPendingFor(userId: string): ProposedAction | undefined {
+    const mine = this.options.proposals
+      .pending()
+      .filter((p) => p.actorId === userId)
+      .sort((a, b) => b.createdAt - a.createdAt);
+    return mine[0];
+  }
+
+  private historyFor(userId: string): Anthropic.MessageParam[] {
+    const cached = this.conversations.get(userId);
+    if (cached) return cached;
+
+    // Cold start: rebuild from the durable text log. Tool-use blocks are gone,
+    // which the API tolerates — consecutive same-role text turns are legal and
+    // the model re-reads state from the server anyway (carts are never cached).
+    const rebuilt: Anthropic.MessageParam[] = this.options.store
+      .recentMessages(userId, 12)
+      .map((m) => ({
+        role: m.direction === 'in' ? ('user' as const) : ('assistant' as const),
+        content: m.body,
+      }));
+    // The history must not end on the inbound message we are about to append,
+    // and must start with a user turn.
+    while (rebuilt.length > 0 && rebuilt[0]!.role !== 'user') rebuilt.shift();
+    while (rebuilt.length > 0 && rebuilt[rebuilt.length - 1]!.role === 'user') rebuilt.pop();
+    return rebuilt;
+  }
+}

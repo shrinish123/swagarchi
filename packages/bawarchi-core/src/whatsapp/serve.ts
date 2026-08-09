@@ -1,0 +1,198 @@
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { IncomingMessage, Server, ServerResponse } from 'node:http';
+import { join } from 'node:path';
+import Anthropic from '@anthropic-ai/sdk';
+import { SwiggySession } from '@bawarchi/swiggy-kit';
+import { BawarchiAgent } from '../agent.js';
+import type { SwiggyCall } from '../agent.js';
+import { openDatabase } from '../db/client.js';
+import { loadIdentitySecrets } from '../db/identity.js';
+import { BawarchiStore } from '../db/store.js';
+import { OrderExecutor } from '../executor.js';
+import { ConfirmationGate } from '../gate.js';
+import { renderContext } from '../prompt.js';
+import { TrajectoryRecorder, recordGateAudit } from '../trajectory.js';
+import { ExecutorEvents, InboundRouter } from './router.js';
+import { KapsoSender } from './sender.js';
+import { EVENT_HEADER, SIGNATURE_HEADER, parseInbound, verifySignature } from './webhook.js';
+
+/**
+ * The composition root: everything wired once, from env, at startup.
+ *
+ * The wiring *is* the security argument, so it reads top to bottom:
+ * identity secrets → database → durable proposal store → gate (audited into
+ * the trajectory) → agent (which cannot buy) → executor (which can, behind
+ * the gate) → router (the only caller of confirm) → verified webhook.
+ *
+ *   pnpm --filter @bawarchi/core serve
+ */
+
+export interface ServeOptions {
+  env?: NodeJS.ProcessEnv;
+  port?: number;
+  log?: (line: string) => void;
+}
+
+export function startBawarchi(options: ServeOptions = {}): Server {
+  const env = options.env ?? process.env;
+  const log = options.log ?? ((line: string) => console.log(line));
+
+  const need = (name: string): string => {
+    const value = env[name];
+    if (!value) throw new Error(`${name} must be set. See .env.example.`);
+    return value;
+  };
+
+  // ── secrets and state ─────────────────────────────────────────────────────
+  const secrets = loadIdentitySecrets(env);
+  const { db } = openDatabase({ file: env['BAWARCHI_DB_FILE'] ?? './bawarchi.db' });
+  const store = new BawarchiStore({ db, secrets });
+
+  // ── Swiggy ────────────────────────────────────────────────────────────────
+  // The 5-day token, from env or from where `pnpm conformance:login` puts it.
+  const accessToken = env['SWIGGY_ACCESS_TOKEN'] ?? readStoredSwiggyToken(env);
+  if (!accessToken) {
+    throw new Error(
+      'No Swiggy token. Run `pnpm conformance:login`, or set SWIGGY_ACCESS_TOKEN.',
+    );
+  }
+  const session = new SwiggySession({
+    accessToken,
+    onToolCall: (call) => {
+      // The required observability line, produced structurally: metadata only,
+      // hashed identity implicit (the session is per-household), no bodies.
+      log(
+        JSON.stringify({
+          ts: new Date().toISOString(),
+          event: 'mcp_tool_call',
+          tool: call.tool,
+          domain: call.domain,
+          session_id: call.sessionId,
+          duration_ms: call.durationMs,
+          status: call.status,
+          attempts: call.attempts,
+          ...(call.errorCode ? { error_code: call.errorCode } : {}),
+          ...(call.reportId ? { report_id: call.reportId } : {}),
+        }),
+      );
+    },
+  });
+  // The session's `call` is typed per tool; the agent's surface is dynamic
+  // strings it has already validated against the captured catalogue.
+  const call: SwiggyCall = (domain, tool, args) =>
+    session.call(domain, tool as never, args as never);
+
+  // ── the spine ─────────────────────────────────────────────────────────────
+  const recorder = new TrajectoryRecorder(`run-${Date.now()}`);
+  const gate = new ConfirmationGate({
+    store: store.proposals,
+    onAudit: recordGateAudit(recorder),
+  });
+  const agent = new BawarchiAgent({
+    anthropic: new Anthropic({ apiKey: need('ANTHROPIC_API_KEY') }),
+    call,
+    gate,
+    recorder,
+  });
+  const executorEvents = new ExecutorEvents();
+  const executor = new OrderExecutor({
+    call,
+    gate,
+    orders: store,
+    recorder,
+    onEvent: (event) => executorEvents.dispatch(event),
+  });
+  const sender = new KapsoSender({
+    apiKey: need('KAPSO_API_KEY'),
+    phoneNumberId: need('KAPSO_PHONE_NUMBER_ID'),
+  });
+  const router = new InboundRouter({
+    store,
+    proposals: store.proposals,
+    gate,
+    agent,
+    executor,
+    executorEvents,
+    sender,
+    contextFor: () =>
+      renderContext({
+        localTime: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }),
+      }),
+    onError: (err) => log(`router error: ${err instanceof Error ? err.message : String(err)}`),
+  });
+
+  // ── the webhook ───────────────────────────────────────────────────────────
+  const webhookSecret = need('KAPSO_WEBHOOK_SECRET');
+
+  const server = createServer((req, res) => {
+    if (req.method !== 'POST' || req.url !== '/webhook') {
+      res.writeHead(404).end();
+      return;
+    }
+    void readBody(req).then((raw) => {
+      // Signature over the RAW body, before any parsing.
+      if (!verifySignature(raw, headerOf(req, SIGNATURE_HEADER), webhookSecret)) {
+        res.writeHead(401).end();
+        return;
+      }
+
+      let payload: unknown;
+      try {
+        payload = JSON.parse(raw);
+      } catch {
+        res.writeHead(400).end();
+        return;
+      }
+
+      const inbound = parseInbound(headerOf(req, EVENT_HEADER), payload);
+
+      // Ack immediately: WhatsApp redelivers on any non-2xx, and the dedupe
+      // plus durable proposals make at-most-once processing safe even if we
+      // die after this line. Slow handling here would just cause redeliveries.
+      res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}');
+
+      if (inbound) {
+        void router.handle(inbound).catch((err) => {
+          log(`unhandled router failure: ${err instanceof Error ? err.stack : String(err)}`);
+        });
+      }
+    });
+  });
+
+  const port = options.port ?? Number(env['PORT'] ?? 3000);
+  server.listen(port, () => log(`Bawarchi listening on :${port} (POST /webhook)`));
+  return server;
+}
+
+function headerOf(req: IncomingMessage, name: string): string | undefined {
+  const value = req.headers[name];
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function readStoredSwiggyToken(env: NodeJS.ProcessEnv): string | undefined {
+  try {
+    const configHome = env['XDG_CONFIG_HOME'] ?? join(env['HOME'] ?? '', '.config');
+    const raw = readFileSync(join(configHome, 'bawarchi', 'swiggy-token.json'), 'utf8');
+    const parsed = JSON.parse(raw) as { accessToken?: string };
+    return typeof parsed.accessToken === 'string' ? parsed.accessToken : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// Direct invocation: `tsx src/whatsapp/serve.ts` or the built dist equivalent.
+if (process.argv[1]?.endsWith('serve.ts') || process.argv[1]?.endsWith('serve.js')) {
+  startBawarchi();
+}
+
+export type { ServerResponse };

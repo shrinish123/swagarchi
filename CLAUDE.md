@@ -245,8 +245,9 @@ senders behind an interface now — `SandboxSender` today, `TemplateSender` late
 **Phase 1 — spine.** Mock server ✅ → conformance harness ✅ → golden fixtures ✅ →
 `swiggy-kit` ✅ (normalizer, classifier, generated tool types, session/quota/retry,
 `placeOrderSafely`, `runPaymentFlow`) → `bawarchi-core`: confirmation gate ✅,
-trajectory linter ✅, agent loop ✅, state ✅, executor ✅ → **next**: the Kapso
-WhatsApp adapter (order-by-chat on the sandbox), then the trigger engine.
+trajectory linter ✅, agent loop ✅, state ✅, executor ✅, WhatsApp adapter ✅
+(`pnpm --filter @bawarchi/core serve`) → **next**: live sandbox run, then the
+trigger engine.
 
 `OrderExecutor` is the only token-to-order path — gate-wrapped cart re-read,
 payment options, order-history baseline, `placeOrderSafely`, bridgeUrl handoff,
@@ -256,6 +257,16 @@ engine, so there is exactly one placement path. See ADR 0008 — which also
 records the R1 rework: the linter now requires confirmation *before* the order
 call and an execution event *somewhere* in the run, matching how the gate
 really emits.
+
+The WhatsApp edge (`src/whatsapp/`): HMAC-verified webhook (raw body, timing-
+safe) → `InboundRouter`, the **only** caller of `gate.confirm()`. Dedupe by
+provider message id runs before anything else — WhatsApp redelivers on any
+non-2xx, and a replayed "yes" must not order twice. Buttons carry the proposal
+id (`bawarchi_confirm:<id>`); bare text "yes" counts only when a proposal is
+pending; "yes but…" goes back to the agent. Every fixed user-facing string
+lives in `src/whatsapp/copy.ts` (wording = product decision — change it there,
+nowhere else). Senders sit behind `MessageSender` for the 24h-rule split. See
+ADR 0009.
 
 The agent loop runs on `claude-opus-5` with adaptive thinking. **The model has no
 tool that spends money** — reads and cart edits only, plus `propose_order`, which

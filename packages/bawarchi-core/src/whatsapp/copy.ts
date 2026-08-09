@@ -1,0 +1,86 @@
+import { formatPaise } from '../proposal.js';
+import type { CartSnapshot, ProposedAction } from '../proposal.js';
+import type { ExecutionOutcome } from '../executor.js';
+
+/**
+ * Every fixed string the product sends, in one place.
+ *
+ * ── DRAFT WORDING ──────────────────────────────────────────────────────────
+ * Message wording is a product decision (working agreement: ask first). These
+ * are working drafts so the pipeline is testable end to end; the whole file is
+ * the review surface, and nothing outside it puts words in the user's chat.
+ * The agent's conversational replies are the model's own and are not here.
+ * ───────────────────────────────────────────────────────────────────────────
+ *
+ * Tone rules the drafts follow: short lines, no exclamation marks, rupees as
+ * ₹320, the exact order total always visible on the card, and no jargon —
+ * "couldn't check" rather than "indeterminate".
+ */
+export const COPY = {
+  /** Body of the confirmation card. The one message money depends on. */
+  confirmCard(proposal: ProposedAction): string {
+    const lines = proposal.cart.lines.map(
+      (line) =>
+        `• ${line.quantity > 1 ? `${line.quantity}× ` : ''}${line.name} — ${formatPaise(line.linePaise)}`,
+    );
+    return [proposal.summary, '', ...lines, '', `Total: ${formatPaise(proposal.cart.totalPaise)}`].join(
+      '\n',
+    );
+  },
+
+  confirmButton: 'Place order',
+  rejectButton: 'Cancel',
+
+  /** After a rejection. */
+  rejected: 'Cancelled. The cart is still there if you change your mind.',
+
+  /** Tapping yes on a card that has expired. */
+  proposalExpired: 'That one expired — prices may have moved. Ask me again and I’ll redo it.',
+
+  /** Second tap on an already-confirmed card. */
+  alreadyConfirmed: 'Already on it — this order has been confirmed.',
+
+  /** The cart changed between the card and the tap. */
+  cartDrifted(cart: CartSnapshot | undefined): string {
+    const total = cart ? ` It now comes to ${formatPaise(cart.totalPaise)}.` : '';
+    return `Hold on — the cart changed after I sent that card.${total} Want me to send a fresh confirmation?`;
+  },
+
+  /** The payment page, the moment it exists. */
+  paymentLink(bridgeUrl: string, minutes: number): string {
+    return `Pay here to complete the order:\n${bridgeUrl}\nThe link is good for about ${minutes} minutes.`;
+  },
+
+  /** Terminal outcomes of an execution. */
+  outcome(result: ExecutionOutcome): string {
+    switch (result.status) {
+      case 'ordered':
+        return result.paid
+          ? 'Paid and confirmed. I’ll keep an eye on the delivery.'
+          : 'Order placed — pay the delivery partner in cash.';
+      case 'payment-timeout':
+        return 'The payment window closed while the payment was still pending. If the money left your account, the order will confirm on its own; otherwise nothing was charged.';
+      case 'payment-failed':
+        return 'The payment didn’t go through. Nothing to redo on the order — say "retry payment" and I’ll send a fresh link.';
+      case 'refund-initiated':
+        return 'That payment is being refunded — the order was not placed. The money will come back on its own.';
+      case 'cart-changed':
+        return 'Swiggy says the cart changed while paying, so the order was not placed. Ask me again and I’ll redo it.';
+      case 'placed-payment-unknown':
+        return 'The order went through, but I lost the payment link on the way. Open the Swiggy app to finish paying — do not order again, it’s already in.';
+      case 'not-placed':
+        return `Couldn’t place the order: ${result.reason}. Nothing was charged.`;
+      case 'indeterminate':
+        return 'I couldn’t confirm whether the order went through. Please check the Swiggy app before ordering again — I won’t retry on my own, and I’ve flagged it on my side.';
+      case 'cart-drifted':
+        return COPY.cartDrifted(undefined);
+      case 'refused':
+        return result.reason === 'token-expired'
+          ? COPY.proposalExpired
+          : 'That confirmation didn’t go through — ask me again and I’ll send a fresh card.';
+    }
+  },
+
+  /** A stranger's tap on somebody else's card (group threads, later). */
+  wrongActor: 'Only the person who asked for this order can confirm it.',
+} as const;
