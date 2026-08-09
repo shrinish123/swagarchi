@@ -39,7 +39,7 @@ bawarchi/
 ├── packages/
 │   ├── swiggy-mcp-mock/     # OSS #1 — localhost mock of the Swiggy MCP servers  [done]
 │   ├── swiggy-conformance/  # private tooling — diffs the mock vs live Swiggy    [done]
-│   ├── swiggy-kit/          # OSS #2 — typed client, normalizer, guards          [in progress]
+│   ├── swiggy-kit/          # OSS #2 — typed client, normalizer, guards          [done]
 │   └── bawarchi-core/       # the product                                        [after]
 ├── docs/decisions/        # ADRs — every non-obvious choice
 └── docs/vendor/           # verbatim Swiggy docs snapshot + per-page split
@@ -243,9 +243,9 @@ senders behind an interface now — `SandboxSender` today, `TemplateSender` late
 ## Build phases
 
 **Phase 1 — spine.** Mock server ✅ → conformance harness ✅ → golden fixtures ✅ →
-`swiggy-kit`: normalizer ✅, error classifier ✅, then typed tool wrappers,
-SessionManager, IdempotentOrderPlacer, PaymentFlow → core order-by-chat on the
-WhatsApp sandbox → headless UPI end-to-end against the mock's payment machines.
+`swiggy-kit` ✅ (normalizer, classifier, generated tool types, session/quota/retry,
+`placeOrderSafely`, `runPaymentFlow`) → **next**: `bawarchi-core` — the agent loop
+with the confirmation gate, and order-by-chat on the WhatsApp sandbox.
 
 **Phase 2 — triggers.** Pantry manifest CRUD via chat → daily check → low-stock
 proposal → one-tap confirm → Instamart order. Tiffin mode (weekday 12:15, cuisine

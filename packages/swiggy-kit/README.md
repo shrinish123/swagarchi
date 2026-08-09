@@ -91,20 +91,82 @@ Two suites, deliberately:
 Both matter. A normalizer that only worked against one of them would make
 everything downstream untrustworthy.
 
+## Placing an order without double-charging anyone
+
+`place_food_order`, `checkout` and `book_table` are **not idempotent**. The
+failure isn't a bare retry loop — placement clears the cart, so a second
+identical call usually just fails. It's an **agent re-running its plan**:
+rebuild the cart, place again. That's what an LLM does with an error it doesn't
+understand, and it charges a real person twice.
+
+```ts
+const outcome = await placeOrderSafely({
+  place: () => session.call('food', 'place_food_order', { addressId, paymentMethod: 'Cash' }),
+  checkPlaced: async () => extractOrderRefs((await session.call('food','get_food_orders',{addressId})).data),
+  knownOrderIds: before.map((o) => o.orderId),   // else an older order reads as ours
+});
+
+outcome.status;
+// 'placed'                — normal success
+// 'placed-despite-error'  — the 503 lied; the order exists. Do NOT retry.
+// 'not-placed'            — terminal failure, nothing landed
+// 'indeterminate'         — we could not verify. Ask the user; never retry.
+```
+
+That last state is the one most implementations skip. If the *verification*
+call fails you don't know whether an order exists, and retrying then is exactly
+the duplicate this module exists to prevent.
+
+## Headless UPI
+
+```ts
+const order = toPlacedUpiOrder(placed.data);       // undefined for Cash — no payment leg
+const outcome = await runPaymentFlow({ order, domain: 'food', checkStatus, confirmOrder });
+```
+
+Polls within the window the server gave you, at the interval it asked for —
+`check_payment_status` is a ~19s long poll, so hammering it stresses their
+payment cache. On Food it echoes `orderId` + `addressId` + `lat` + `lng` on
+every poll, without which a **paid** order stays `pending` forever. Confirms
+exactly once, and never on `refund-initiated`.
+
+## Session, retry, quota
+
+`SwiggySession` holds one persistent session per user and initialises domains
+**sequentially** — connecting to `/food` and `/im` at once multiplies auth
+events and is, per Swiggy's docs, the top cause of blocks. Once blocked it
+refuses to open new connections until you reset, because continued attempts
+extend the incident.
+
+The client-side quota (70/min, 30/min writes, 2× burst over 10s) *delays* a call
+that would be throttled rather than waiting to be rejected. `Retry-After` is
+honoured as given, never stacked on exponential backoff. Rate-limit headers are
+captured by wrapping `fetch`, since the MCP SDK does not expose them.
+
 ## Status
 
 | Component | State |
 | --- | --- |
-| `normalize` / `SwiggyResult` | ✅ verified against 16 recorded production responses |
-| `classify` / error codes | ✅ 2 rules measured, the rest documented-but-unverified |
-| Typed tool wrappers | ⏳ next — generated from the live `inputSchema` |
-| `SessionManager` | ⏳ one session/user, sequential init, backoff, rate-limit headers |
-| `IdempotentOrderPlacer` | ⏳ check-then-retry for the three non-idempotent tools |
-| `PaymentFlow` | ⏳ headless UPI, capped poll, per-server confirm contracts |
+| `normalize` / `SwiggyResult` | ✅ verified against 17 recorded production responses |
+| `classify` / error codes | ✅ measured on real error text; `classifierCoverage()` shows the gaps |
+| Typed tool inputs | ✅ **generated** from the live `inputSchema` for all 32 tools |
+| `SwiggySession` | ✅ sequential init, quota, backoff, header capture |
+| `placeOrderSafely` | ✅ check-then-retry, tested against the mock's 5xx-but-placed fault |
+| `runPaymentFlow` | ✅ capped poll, per-server confirm contracts |
 
-The read path is verified. The write path — cart mutation, order placement,
-payments — is still docs-derived, because verifying it against production would
-mean spending real money. That closes with staging access.
+**Tool inputs are verified**; `tools/list` needs no arguments, so the input side
+of write tools is checkable read-only. That caught the mock inventing
+`cartItems[].itemId` where live wants `menu_item_id`.
+
+**Write-tool responses are not verified** — checking those against production
+would mean spending real money. They stay docs-derived until staging access.
+
+Regenerate the types after Swiggy changes anything:
+
+```bash
+pnpm conformance:schemas                        # re-capture + diff
+pnpm --filter @bawarchi/swiggy-kit codegen      # regenerate types
+```
 
 ## Licence
 

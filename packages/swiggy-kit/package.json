@@ -1,8 +1,14 @@
 {
   "name": "@bawarchi/swiggy-kit",
   "version": "0.1.0",
-  "description": "Typed client for Swiggy's MCP servers — one normalizer over their inconsistent response shapes, an error classifier for a platform with no error codes, and idempotency guards for tools that are not safe to retry.",
-  "keywords": ["swiggy", "mcp", "model-context-protocol", "client", "india"],
+  "description": "Typed client for Swiggy's MCP servers \u2014 one normalizer over their inconsistent response shapes, an error classifier for a platform with no error codes, and idempotency guards for tools that are not safe to retry.",
+  "keywords": [
+    "swiggy",
+    "mcp",
+    "model-context-protocol",
+    "client",
+    "india"
+  ],
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -11,11 +17,17 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist", "README.md"],
-  "engines": { "node": ">=20.19" },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "codegen": "tsx scripts/codegen.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.13.0",
