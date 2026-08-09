@@ -120,7 +120,7 @@ export function renderReport(report: ConformanceReport): string {
     const allTransport = report.outcomes.every((o) => o.status === 'transport-error');
     if (allTransport) {
       w(c.dim('  Every probe failed at the transport layer. Usually a stale or invalid token:'));
-      w(c.dim('    pnpm --filter @bawarchi/swiggy-conformance login'));
+      w(c.dim('    pnpm conformance:login'));
     }
   } else if (bySeverity.high > 0) {
     w(`  ${c.red('Fix the high-severity rows in the mock before building on it.')}`);

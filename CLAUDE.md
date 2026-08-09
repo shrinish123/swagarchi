@@ -72,7 +72,7 @@ path — real orders, real money). The gated thing is **staging**
 (`mcp-staging.swiggy.com`, seeded data, no real orders), which requires applying
 with a video of a working integration. Swiggy's own guidance for that stage:
 "Wire Swiggy MCP into your agent against a **local dev stub**" — they recommend a
-mock and do not ship one. Run `pnpm --filter @bawarchi/swiggy-conformance login`
+mock and do not ship one. Run `pnpm conformance:login`
 to get a token.
 
 **Tool counts** (documented pages / advertised on index): Food 18/17,

@@ -24,7 +24,7 @@ real food to a real address. So it is not merely careful — it is unable:
 Audit it yourself before running anything:
 
 ```bash
-pnpm --filter @bawarchi/swiggy-conformance dry-run
+pnpm conformance:audit
 ```
 
 That prints both lists and all 12 probes with their rationale, and touches no
@@ -39,10 +39,10 @@ change, `report_error`.
 
 ```bash
 # 1. Authenticate. Opens a browser for phone + OTP. Once per 5 days.
-pnpm --filter @bawarchi/swiggy-conformance login
+pnpm conformance:login
 
 # 2. Compare.
-pnpm --filter @bawarchi/swiggy-conformance run-conformance
+pnpm conformance:run
 ```
 
 Exit codes: `0` clean · `2` high-severity divergence · `3` inconclusive (nothing

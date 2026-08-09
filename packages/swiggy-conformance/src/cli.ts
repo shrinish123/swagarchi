@@ -19,11 +19,10 @@ const log = (msg = ''): void => {
 
 const HELP = `swiggy-conformance — diff the mock against live Swiggy (read-only)
 
-Usage:
-  pnpm --filter @bawarchi/swiggy-conformance login       Authenticate (phone + OTP, once per 5 days)
-  pnpm --filter @bawarchi/swiggy-conformance dry-run     Show exactly what WOULD be called. No network.
-  pnpm --filter @bawarchi/swiggy-conformance run-conformance
-                                                         Run the comparison, write a report
+Usage (from the repo root):
+  pnpm conformance:audit    Show exactly what WOULD be called. No network, no auth.
+  pnpm conformance:login    Authenticate (phone + OTP). Once per 5 days.
+  pnpm conformance:run      Run the comparison and write a report.
 
 Options for run:
   --out <path>   Where to write the JSON report (default reports/conformance-<ts>.json)
@@ -80,7 +79,7 @@ async function cmdLogin(): Promise<void> {
     log('  Note: the docs show a JSON body, but only form encoding worked — a doc bug worth reporting.');
   }
   log();
-  log('  Next: pnpm --filter @bawarchi/swiggy-conformance run-conformance');
+  log('  Next: pnpm conformance:run');
   log();
 }
 
@@ -89,7 +88,7 @@ async function cmdRun(outPath: string | undefined): Promise<void> {
   if (!token) {
     log();
     log('  No token found. Run the login command first:');
-    log('    pnpm --filter @bawarchi/swiggy-conformance login');
+    log('    pnpm conformance:login');
     log();
     process.exitCode = 1;
     return;
@@ -98,7 +97,7 @@ async function cmdRun(outPath: string | undefined): Promise<void> {
     log();
     log(`  Token expired (${describeToken(token)}). Swiggy issues no refresh token in v1.0,`);
     log('  so re-run login to authenticate again:');
-    log('    pnpm --filter @bawarchi/swiggy-conformance login');
+    log('    pnpm conformance:login');
     log();
     process.exitCode = 1;
     return;
