@@ -1,0 +1,21 @@
+{
+  "name": "@bawarchi/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bawarchi's agent core — the confirmation gate, the proposal model, and the trigger engine.",
+  "type": "module",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "engines": { "node": ">=20.19" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@bawarchi/swiggy-kit": "workspace:*",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@bawarchi/swiggy-mcp-mock": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.13.0"
+  }
+}
