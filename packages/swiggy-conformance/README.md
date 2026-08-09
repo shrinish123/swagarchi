@@ -139,6 +139,39 @@ all 13 and asserts it extracts a payload from every one, picks the source
 matching the recorded delivery mode, and never hands the envelope wrapper back
 to the caller.
 
+## Input schemas — the write path, verified
+
+```bash
+pnpm conformance:schemas
+```
+
+`tools/list` is **not** a tool call. It takes no arguments, mutates nothing, and
+costs nothing — which means the *input* half of the write path is verifiable
+read-only, even though its responses never will be.
+
+That turned out to matter. The first capture found the mock had invented
+`cartItems[].itemId` for `update_food_cart`; live wants `menu_item_id`. A caller
+built against the mock would have had **every real call rejected**, and no
+amount of response-shape conformance could have caught it, because that tool can
+never be invoked against production.
+
+Also found: `variants` entries are objects, not id strings; live accepts either
+casing on every nested id (`variation_id` *and* `variationId`); `variantsV2`
+requires both ids; Instamart's `check_payment_status` accepts the Food-style
+`addressId`/`lat`/`lng` echo args too.
+
+Two normalisations the differ needs, both learned the hard way:
+
+- **`integer` is a narrowing of `number`.** Zod emits it for `.int()`. A stricter
+  mock cannot let a caller build something live rejects, so that direction is
+  not a divergence.
+- **`$ref` must be inlined before comparing.** zod-to-json-schema deduplicates
+  identical subschemas into JSON Pointers while Swiggy's are fully inlined, so
+  without resolution every deduplicated field reads as `unknown` and flags high.
+
+Captured schemas are committed to `schemas/` — public API definitions, no
+personal data.
+
 ## Privacy
 
 **Reports** record shapes and error text only. Values are discarded at extraction

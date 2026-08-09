@@ -12,6 +12,7 @@ import { PROBES, assertProbesSafe } from './probes.js';
 import { countHighSeverity, isInconclusive, renderReport, serializeReport } from './report.js';
 import { recordFixtures } from './record.js';
 import { runConformance } from './runner.js';
+import { captureSchemas, diffSchemas } from './schemas.js';
 import { FORBIDDEN_TOOLS, READ_ONLY_TOOLS, assertListsDisjoint } from './safety.js';
 
 const log = (msg = ''): void => {
@@ -25,6 +26,7 @@ Usage (from the repo root):
   pnpm conformance:login    Authenticate (phone + OTP). Once per 5 days.
   pnpm conformance:run      Run the comparison and write a report.
   pnpm conformance:record   Record sanitized fixtures from the live read path.
+  pnpm conformance:schemas  Capture + diff tool INPUT schemas (covers write tools).
 
 Options for run:
   --out <path>   Where to write the JSON report (default reports/conformance-<ts>.json)
@@ -171,6 +173,48 @@ async function cmdRecord(): Promise<void> {
   log();
 }
 
+async function cmdSchemas(): Promise<void> {
+  const token = await loadToken();
+  if (!token || isExpired(token)) {
+    log('\n  No valid token. Run: pnpm conformance:login\n');
+    process.exitCode = 1;
+    return;
+  }
+
+  log();
+  log('  Capturing live tool input schemas.');
+  log('  tools/list is not a tool call — it mutates nothing, so this covers the');
+  log('  INPUT side of write tools we can never invoke against production.');
+  log();
+
+  await captureSchemas(token, log);
+
+  let high = 0;
+  for (const domain of ['food', 'instamart'] as const) {
+    const { findings } = await diffSchemas(domain, token);
+    log('');
+    log(`  ${domain}: ${findings.length} input divergence(s)`);
+    for (const f of findings) {
+      if (f.severity === 'high') high += 1;
+      log(
+        `    [${f.severity}] ${f.kind}  ${f.tool}${f.path.slice(1)}` +
+          `  live=${f.live ?? '∅'} mock=${f.mock ?? '∅'}`,
+      );
+    }
+    if (findings.length === 0) log('    ✓ inputs match exactly');
+  }
+
+  log();
+  if (high > 0) {
+    log(`  ✗ ${high} high-severity input divergence(s) — a caller built on the mock`);
+    log('    would send arguments production rejects. Fix the mock.');
+    process.exitCode = 2;
+  } else {
+    log('  ✓ No high-severity input divergence.');
+  }
+  log();
+}
+
 async function main(): Promise<void> {
   process.stdout.on('error', (err: NodeJS.ErrnoException) => {
     if (err.code === 'EPIPE') process.exit(0);
@@ -194,6 +238,9 @@ async function main(): Promise<void> {
       return;
     case 'record':
       await cmdRecord();
+      return;
+    case 'schemas':
+      await cmdSchemas();
       return;
     default:
       process.stdout.write(HELP);

@@ -180,7 +180,7 @@ async function happyPath(): Promise<void> {
       restaurantId: 'rest_42',
       addressId: HOME,
       cartItems: [
-        { itemId: 'item_101', quantity: 1, variations: ['var_family'], addons: ['ac_raita'] },
+        { menu_item_id: 'item_101', quantity: 1, variants: [{ variation_id: 'var_family' }], addons: [{ choice_id: 'ac_raita' }] },
       ],
     },
     (d: { total: number; items: Array<{ name: string; valid_addons: string[] }> }) =>
@@ -252,7 +252,7 @@ async function buildCart(session: Session): Promise<void> {
   await session.call('update_food_cart', {
     restaurantId: 'rest_42',
     addressId: HOME,
-    cartItems: [{ itemId: 'item_101', quantity: 1 }],
+    cartItems: [{ menu_item_id: 'item_101', quantity: 1 }],
   });
 }
 
@@ -344,7 +344,7 @@ async function otherFailures(): Promise<void> {
         await s.call('update_food_cart', {
           restaurantId: 'rest_42',
           addressId: HOME,
-          cartItems: [{ itemId: 'item_101', quantity: 1 }],
+          cartItems: [{ menu_item_id: 'item_101', quantity: 1 }],
         });
         s.mock.scenario('cart-expired');
         const r = await s.call('get_food_cart', { addressId: HOME });
@@ -389,7 +389,7 @@ async function otherFailures(): Promise<void> {
         await s.call('update_food_cart', {
           restaurantId: 'rest_23',
           addressId: HOME,
-          cartItems: [{ itemId: 'item_301', quantity: 3 }],
+          cartItems: [{ menu_item_id: 'item_301', quantity: 3 }],
         });
         const r = await s.call('place_food_order', { addressId: HOME, paymentMethod: 'Cash' });
         await s.close();
@@ -430,7 +430,7 @@ async function paymentQuirk(): Promise<void> {
   await s.call('update_food_cart', {
     restaurantId: 'rest_42',
     addressId: HOME,
-    cartItems: [{ itemId: 'item_101', quantity: 1 }],
+    cartItems: [{ menu_item_id: 'item_101', quantity: 1 }],
   });
   const placed = await s.call('place_food_order', {
     addressId: HOME,

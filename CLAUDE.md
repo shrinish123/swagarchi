@@ -126,8 +126,14 @@ available, not `success:false` · `fetch_food_coupons` requires
 success" is wrong, and classifying on the whole text matches "something went
 wrong" on everything. `@bawarchi/swiggy-kit`'s `normalize()` handles all of it.
 
-Run `pnpm conformance:run` to re-verify after any Swiggy change, and
-`pnpm conformance:record` to refresh the golden fixtures.
+**Tool inputs are verifiable read-only.** `tools/list` is not a tool call, so
+`pnpm conformance:schemas` covers the input side of write tools we can never
+invoke. It found the mock had invented `cartItems[].itemId` where live wants
+`menu_item_id` — every real call would have been rejected. Live also accepts
+either casing on nested ids (`variation_id` *and* `variationId`).
+
+Run `pnpm conformance:run` (responses), `pnpm conformance:schemas` (inputs), and
+`pnpm conformance:record` (refresh golden fixtures) after any Swiggy change.
 
 ### Errors
 

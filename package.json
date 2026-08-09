@@ -19,7 +19,8 @@
     "conformance:audit": "pnpm --filter @bawarchi/swiggy-conformance dry-run",
     "conformance:login": "pnpm --filter @bawarchi/swiggy-conformance login",
     "conformance:run": "pnpm --filter @bawarchi/swiggy-conformance run-conformance",
-    "conformance:record": "pnpm --filter @bawarchi/swiggy-conformance record"
+    "conformance:record": "pnpm --filter @bawarchi/swiggy-conformance record",
+    "conformance:schemas": "pnpm --filter @bawarchi/swiggy-conformance schemas"
   },
   "devDependencies": {
     "@eslint/js": "^9.18.0",

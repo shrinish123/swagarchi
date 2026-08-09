@@ -83,7 +83,7 @@ describe('the same normalizer, against the mock', () => {
       await session.call('update_food_cart', {
         restaurantId: 'rest_58', // seeded CLOSED
         addressId: HOME,
-        cartItems: [{ itemId: 'item_601', quantity: 1 }],
+        cartItems: [{ menu_item_id: 'item_601', quantity: 1 }],
       }),
     );
     expect(closed.ok).toBe(false);
@@ -135,7 +135,7 @@ describe('the same normalizer, against the mock', () => {
     await session.call('update_food_cart', {
       restaurantId: 'rest_42',
       addressId: HOME,
-      cartItems: [{ itemId: 'item_101', quantity: 1 }],
+      cartItems: [{ menu_item_id: 'item_101', quantity: 1 }],
     });
     session.mock.scenario('cart-expired');
 

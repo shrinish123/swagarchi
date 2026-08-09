@@ -75,14 +75,79 @@ function serializeCartLine(line: FoodCartLine): Record<string, unknown> {
   };
 }
 
-const cartItemSchema = z.object({
-  itemId: z.string(),
-  quantity: z.number().int().min(0),
-  /** Legacy variant ids. Mutually exclusive with variantsV2 per the docs. */
-  variations: z.array(z.string()).optional(),
-  variantsV2: z.array(z.string()).optional(),
-  addons: z.array(z.string()).optional(),
+/**
+ * Live accepts an id in either casing on every nested object — `variation_id`
+ * and `variationId`, `group_id` and `groupId`, `choice_id` and `choiceId`.
+ * Reproduced rather than normalised, because a caller written against one
+ * spelling must keep working.
+ */
+const idish = z.union([z.string(), z.number()]);
+
+const variantRefSchema = z.object({
+  variation_id: idish.optional(),
+  variationId: idish.optional(),
+  group_id: idish.optional(),
+  groupId: idish.optional(),
+  name: z.string().optional(),
+  price: z.union([z.string(), z.number()]).optional(),
 });
+
+/** Unlike `variants`, live requires BOTH ids on every variantsV2 entry. */
+const variantV2RefSchema = z.object({
+  group_id: idish,
+  variation_id: idish,
+});
+
+const addonRefSchema = z.object({
+  choice_id: idish.optional(),
+  choiceId: idish.optional(),
+  group_id: idish.optional(),
+  groupId: idish.optional(),
+  name: z.string().optional(),
+  price: z.union([z.string(), z.number()]).optional(),
+});
+
+/**
+ * Matches the live input schema exactly, captured from `tools/list`. The mock
+ * previously invented `itemId` and string arrays for variants — a caller built
+ * on that would have had every real call rejected, and no response-shape
+ * conformance could have caught it because this tool can never be invoked
+ * against production.
+ */
+const cartItemSchema = z.object({
+  menu_item_id: z.string(),
+  quantity: z.number().min(0),
+  variants: z.array(variantRefSchema).optional(),
+  variantsV2: z.array(variantV2RefSchema).optional(),
+  addons: z.array(addonRefSchema).optional(),
+});
+
+/**
+ * Pull an id out of whichever casing the caller used. Live accepts `string |
+ * number` on every one of these, so both are coerced to the string form the
+ * catalogue uses.
+ */
+function pickId(...candidates: Array<string | number | undefined>): string | undefined {
+  for (const value of candidates) {
+    if (typeof value === 'string') return value;
+    if (typeof value === 'number') return String(value);
+  }
+  return undefined;
+}
+
+function refId(ref: {
+  variation_id?: string | number | undefined;
+  variationId?: string | number | undefined;
+}): string | undefined {
+  return pickId(ref.variation_id, ref.variationId);
+}
+
+function addonId(ref: {
+  choice_id?: string | number | undefined;
+  choiceId?: string | number | undefined;
+}): string | undefined {
+  return pickId(ref.choice_id, ref.choiceId);
+}
 
 export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
   const { world } = ctx;
@@ -326,15 +391,17 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
           world.foodCart.cartId ??= `cart_${restaurantId}_${String(world.rng.int(1000, 9999))}`;
 
           for (const requested of cartItems) {
-            const item = menu.items[requested.itemId];
-            if (!item) return fail(`Invalid itemId: ${requested.itemId}`);
+            const item = menu.items[requested.menu_item_id];
+            if (!item) return fail(`Invalid menu_item_id: ${requested.menu_item_id}`);
             if (!item.inStock) return fail(`${item.name} is currently unavailable`);
 
             const selectedVariationIds = [
-              ...(requested.variations ?? []),
-              ...(requested.variantsV2 ?? []),
-            ];
-            const selectedAddonIds = requested.addons ?? [];
+              ...(requested.variants ?? []).map(refId),
+              ...(requested.variantsV2 ?? []).map(refId),
+            ].filter((id): id is string => id !== undefined);
+            const selectedAddonIds = (requested.addons ?? [])
+              .map(addonId)
+              .filter((id): id is string => id !== undefined);
             const validAddonIds = validAddonIdsFor(item, selectedVariationIds);
 
             const invalidAddon = selectedAddonIds.find((a) => !validAddonIds.includes(a));
@@ -346,9 +413,11 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
 
             // Identity is item + exact customization, so two differently
             // customised biryanis are two lines, not one of quantity 2.
-            const lineId = [requested.itemId, ...selectedVariationIds, ...selectedAddonIds].join(
-              '|',
-            );
+            const lineId = [
+              requested.menu_item_id,
+              ...selectedVariationIds,
+              ...selectedAddonIds,
+            ].join('|');
             const unitPrice =
               item.price +
               variantPriceDelta(item, selectedVariationIds) +

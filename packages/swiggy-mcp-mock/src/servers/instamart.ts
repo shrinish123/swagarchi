@@ -7,10 +7,11 @@ import { buildAddressPayload, serializeInstamartProduct } from './payloads.js';
 import type { ServerContext } from './shared.js';
 import { COD_METHOD, UPI_DESKTOP_METHODS, UPI_MOBILE_METHODS, guard } from './shared.js';
 
+/** Matches the live input schema: required spinId + quantity, optional skuId. */
 const cartItemSchema = z.object({
   spinId: z.string(),
   skuId: z.string().optional(),
-  quantity: z.number().int().min(0),
+  quantity: z.number().min(0),
 });
 
 export function registerInstamartTools(server: McpServer, ctx: ServerContext): void {
@@ -412,6 +413,12 @@ export function registerInstamartTools(server: McpServer, ctx: ServerContext): v
       inputSchema: {
         paasId: z.string(),
         orderId: z.string().optional(),
+        // Live accepts the Food-style echo args here too, even though
+        // Instamart reconciles from paasId alone.
+        addressId: z.string().optional(),
+        cartId: z.string().optional(),
+        lat: z.number().optional(),
+        lng: z.number().optional(),
         finalize: z.boolean().optional(),
       },
     },

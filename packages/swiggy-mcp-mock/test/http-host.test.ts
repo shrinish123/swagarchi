@@ -179,7 +179,7 @@ describe('HTTP host — control plane', () => {
       arguments: {
         restaurantId: 'rest_42',
         addressId: HOME_ADDRESS_ID,
-        cartItems: [{ itemId: 'item_101', quantity: 2 }],
+        cartItems: [{ menu_item_id: 'item_101', quantity: 2 }],
       },
     });
 

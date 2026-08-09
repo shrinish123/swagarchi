@@ -35,7 +35,7 @@ async function placeUpiFoodOrder(
   await harnessRef.call('update_food_cart', {
     restaurantId: MEGHANA_ID,
     addressId: HOME_ADDRESS_ID,
-    cartItems: [{ itemId: CHICKEN_BIRYANI_ID, quantity: 1 }],
+    cartItems: [{ menu_item_id: CHICKEN_BIRYANI_ID, quantity: 1 }],
   });
   return expectOk<UpiOrder>(
     await harnessRef.call('place_food_order', {

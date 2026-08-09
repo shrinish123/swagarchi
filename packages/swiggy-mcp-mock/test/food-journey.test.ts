@@ -69,7 +69,7 @@ describe('Food — the canonical journey', () => {
       await h.call('update_food_cart', {
         restaurantId: MEGHANA_ID,
         addressId: HOME_ADDRESS_ID,
-        cartItems: [{ itemId: CHICKEN_BIRYANI_ID, quantity: 1 }],
+        cartItems: [{ menu_item_id: CHICKEN_BIRYANI_ID, quantity: 1 }],
       }),
     );
     expect(cart.items).toHaveLength(1);
@@ -110,7 +110,7 @@ describe('Food — the canonical journey', () => {
       await h.call('update_food_cart', {
         restaurantId: 'rest_23',
         addressId: HOME_ADDRESS_ID,
-        cartItems: [{ itemId: 'item_301', quantity: 1 }],
+        cartItems: [{ menu_item_id: 'item_301', quantity: 1 }],
       }),
     );
     expect(switched.restaurantId).toBe('rest_23');
@@ -123,7 +123,7 @@ describe('Food — the canonical journey', () => {
     await h.call('update_food_cart', {
       restaurantId: 'rest_23',
       addressId: HOME_ADDRESS_ID,
-      cartItems: [{ itemId: 'item_301', quantity: 3 }],
+      cartItems: [{ menu_item_id: 'item_301', quantity: 3 }],
     });
 
     const message = expectFail(
@@ -139,7 +139,7 @@ describe('Food — the canonical journey', () => {
         // rest_58 is seeded CLOSED.
         restaurantId: 'rest_58',
         addressId: HOME_ADDRESS_ID,
-        cartItems: [{ itemId: 'item_601', quantity: 1 }],
+        cartItems: [{ menu_item_id: 'item_601', quantity: 1 }],
       }),
     );
     expect(message).toContain('closed');
@@ -152,7 +152,7 @@ describe('Food — the canonical journey', () => {
         restaurantId: MEGHANA_ID,
         addressId: HOME_ADDRESS_ID,
         // item_106 (Apollo Fish) is seeded out of stock.
-        cartItems: [{ itemId: 'item_106', quantity: 1 }],
+        cartItems: [{ menu_item_id: 'item_106', quantity: 1 }],
       }),
     );
     expect(message).toContain('unavailable');
@@ -190,7 +190,7 @@ describe('Food — variant and addon formats', () => {
       await h.call('update_food_cart', {
         restaurantId: MEGHANA_ID,
         addressId: HOME_ADDRESS_ID,
-        cartItems: [{ itemId: CHICKEN_BIRYANI_ID, quantity: 1, variations: ['var_single'] }],
+        cartItems: [{ menu_item_id: CHICKEN_BIRYANI_ID, quantity: 1, variants: [{ variation_id: 'var_single' }] }],
       }),
     );
     expect(single.items[0]?.valid_addons).not.toContain('ac_extra_gravy');
@@ -203,7 +203,7 @@ describe('Food — variant and addon formats', () => {
       await h.call('update_food_cart', {
         restaurantId: MEGHANA_ID,
         addressId: HOME_ADDRESS_ID,
-        cartItems: [{ itemId: CHICKEN_BIRYANI_ID, quantity: 1, variations: ['var_family'] }],
+        cartItems: [{ menu_item_id: CHICKEN_BIRYANI_ID, quantity: 1, variants: [{ variation_id: 'var_family' }] }],
       }),
     );
     expect(family.items[0]?.valid_addons).toContain('ac_extra_gravy');
@@ -217,10 +217,10 @@ describe('Food — variant and addon formats', () => {
         addressId: HOME_ADDRESS_ID,
         cartItems: [
           {
-            itemId: CHICKEN_BIRYANI_ID,
+            menu_item_id: CHICKEN_BIRYANI_ID,
             quantity: 1,
-            variations: ['var_single'],
-            addons: ['ac_extra_gravy'],
+            variants: [{ variation_id: 'var_single' }],
+            addons: [{ choice_id: 'ac_extra_gravy' }],
           },
         ],
       }),
@@ -236,10 +236,10 @@ describe('Food — variant and addon formats', () => {
         addressId: HOME_ADDRESS_ID,
         cartItems: [
           {
-            itemId: CHICKEN_BIRYANI_ID,
+            menu_item_id: CHICKEN_BIRYANI_ID,
             quantity: 2,
-            variations: ['var_family'],
-            addons: ['ac_raita'],
+            variants: [{ variation_id: 'var_family' }],
+            addons: [{ choice_id: 'ac_raita' }],
           },
         ],
       }),
@@ -296,6 +296,6 @@ export async function seedCart(h: Harness): Promise<void> {
   await h.call('update_food_cart', {
     restaurantId: MEGHANA_ID,
     addressId: HOME_ADDRESS_ID,
-    cartItems: [{ itemId: CHICKEN_BIRYANI_ID, quantity: 1 }],
+    cartItems: [{ menu_item_id: CHICKEN_BIRYANI_ID, quantity: 1 }],
   });
 }

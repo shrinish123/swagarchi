@@ -13,7 +13,8 @@
     "login": "tsx src/cli.ts login",
     "run-conformance": "tsx src/cli.ts run",
     "dry-run": "tsx src/cli.ts dry-run",
-    "record": "tsx src/cli.ts record"
+    "record": "tsx src/cli.ts record",
+    "schemas": "tsx src/cli.ts schemas"
   },
   "dependencies": {
     "@bawarchi/swiggy-mcp-mock": "workspace:*",
@@ -28,6 +29,7 @@
   "files": [
     "dist",
     "fixtures",
+    "schemas",
     "README.md"
   ]
 }

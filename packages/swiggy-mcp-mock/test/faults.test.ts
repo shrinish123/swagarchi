@@ -21,7 +21,7 @@ async function seedFoodCart(harnessRef: Harness): Promise<void> {
   await harnessRef.call('update_food_cart', {
     restaurantId: MEGHANA_ID,
     addressId: HOME_ADDRESS_ID,
-    cartItems: [{ itemId: CHICKEN_BIRYANI_ID, quantity: 1 }],
+    cartItems: [{ menu_item_id: CHICKEN_BIRYANI_ID, quantity: 1 }],
   });
 }
 
@@ -54,7 +54,7 @@ describe('fault — the 5xx-but-placed trap', () => {
       await h!.call('update_food_cart', {
         restaurantId: MEGHANA_ID,
         addressId: HOME_ADDRESS_ID,
-        cartItems: [{ itemId: CHICKEN_BIRYANI_ID, quantity: 1 }],
+        cartItems: [{ menu_item_id: CHICKEN_BIRYANI_ID, quantity: 1 }],
       });
     };
 
