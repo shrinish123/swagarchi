@@ -82,17 +82,77 @@ sharpest ones:
 - `get_food_orders` / `get_orders` — the exact shape the check-then-retry guard
   reads after a 5xx. Get this wrong and the guard is decorative.
 
+## Golden fixtures
+
+```bash
+pnpm conformance:record
+```
+
+Records real production responses as **sanitized fixtures** in `fixtures/`, so
+`swiggy-kit`'s normalizer can be tested against what Swiggy actually sends
+rather than against our mock. Its correctness then depends on measurement, not
+on anything we guessed.
+
+The full `CallToolResult` is captured — content blocks *and* `structuredContent`
+— because choosing the right delivery mode is part of the normalizer's job.
+
+### How sanitization works
+
+Shape extraction was safe by construction; fixtures cannot be, because a
+normalizer test needs real values. So this is substitution plus verification:
+
+1. Harvest every identifying value from the account's own responses — name,
+   address lines and ids, phone, order ids, order history, and Swiggy's leaked
+   `tid`/`sid`/`deviceId`.
+2. Replace each with an obviously-fake placeholder, across `structuredContent`
+   **and** the prose text, so the two stay consistent with each other.
+3. Scan the finished fixture and **refuse to write** if anything survives.
+
+Two rules that fell out of getting this wrong:
+
+- **Geography is identifying, even in catalogue data.** Fixtures recorded from a
+  real account return nearby restaurants, which discloses the user's city as
+  surely as their address does. Place tokens are substituted everywhere.
+- **A placeholder must not contain a real token.** The first attempt used
+  "Bengaluru" as a fake city; it contains "Bengal" from a real "West Bengal"
+  address, so substitution became self-defeating and the scanner correctly
+  flagged it. Placeholders are now invented words — `Sampleton`, `Testcity`.
+
+The scanner and the substituter share **one** token source, which makes a
+reported leak unambiguous: it can only mean substitution failed, never a false
+positive.
+
+What is *not* redacted: public catalogue data — restaurant names, menu items,
+prices, product listings. Not personal, and the most useful part of a fixture.
+
+### Using them
+
+```ts
+import { loadFixtures, loadFixture } from '@bawarchi/swiggy-conformance';
+
+const all = await loadFixtures();                     // every recording
+const one = await loadFixture('food', 'get_addresses');
+```
+
+`test/fixtures.test.ts` runs a prototype of the three-step normalizer against
+all 13 and asserts it extracts a payload from every one, picks the source
+matching the recorded delivery mode, and never hands the envelope wrapper back
+to the caller.
+
 ## Privacy
 
-Reports record **shapes and error text only**. Values are discarded at extraction
+**Reports** record shapes and error text only. Values are discarded at extraction
 time, so your home address cannot reach a report even by accident — it's a
 property of `shapeOf()`, not a redaction pass. A test asserts it.
 
 The one deliberate exception is `error.message`, which carries no user data and
 which we specifically need.
 
-The access token is stored at `~/.config/bawarchi/swiggy-token.json`, mode `0600`,
-outside the repo. Reports land in `reports/`, which is gitignored.
+**Fixtures** are sanitized as described above and committed deliberately —
+review the diff before every commit; `test/fixtures.test.ts` guards them.
+
+The access token is stored at `~/.config/bawarchi/swiggy-token.json`, mode
+`0600`, outside the repo. Reports land in `reports/`, which is gitignored.
 
 ## Notes on Swiggy's OAuth
 

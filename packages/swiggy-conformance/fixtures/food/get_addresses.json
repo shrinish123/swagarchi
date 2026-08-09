@@ -1,0 +1,41 @@
+{
+  "tool": "get_addresses",
+  "domain": "food",
+  "recordedAt": "2026-08-09",
+  "request": {},
+  "delivery": "structured",
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Found 2 saved addresses (page 1 of 1, showing 2):\n1. [PG] Test User: 1 Fixture Street, Sampleton, Testcity 000001 (ID: addr_fixture_01)\n2. [home] Test User: 2 Fixture Street, Sampleton, Testcity 000002 (ID: addr_fixture_02)\n\nAsk the user which address to use for delivery.\n\n⚠️ A rich UI widget may be shown to the user with this data. Avoid restating everything the widget already displays — instead, provide a brief recommendation or ask what they'd like to do next."
+      }
+    ],
+    "structuredContent": {
+      "addresses": [
+        {
+          "id": "addr_fixture_01",
+          "addressLine": "Test User: 1 Fixture Street, Sampleton, Testcity 000001",
+          "phoneNumber": "****0000",
+          "addressCategory": "Other",
+          "addressTag": "PG"
+        },
+        {
+          "id": "addr_fixture_02",
+          "addressLine": "Test User: 2 Fixture Street, Sampleton, Testcity 000002",
+          "phoneNumber": "****0000",
+          "addressCategory": "Home",
+          "addressTag": "home"
+        }
+      ],
+      "total": 2,
+      "pagination": {
+        "page": 1,
+        "pageSize": 10,
+        "total": 2,
+        "totalPages": 1,
+        "hasMore": false
+      }
+    }
+  }
+}

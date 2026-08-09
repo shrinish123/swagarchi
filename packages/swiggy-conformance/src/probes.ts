@@ -150,6 +150,15 @@ export const PROBES: Probe[] = [
     args: (ctx) => (ctx.addressId ? { addressId: ctx.addressId } : undefined),
   },
   {
+    name: 'instamart/get_addresses',
+    domain: 'instamart',
+    tool: 'get_addresses',
+    rationale:
+      'The same tool on the other server — Instamart adds `imWidgetV2Eligible`, so "shared tool" ' +
+      'does not mean "identical response".',
+    args: () => ({}),
+  },
+  {
     name: 'instamart/search_products',
     domain: 'instamart',
     tool: 'search_products',

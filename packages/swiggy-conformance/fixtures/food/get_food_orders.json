@@ -1,0 +1,169 @@
+{
+  "tool": "get_food_orders",
+  "domain": "food",
+  "recordedAt": "2026-08-09",
+  "request": {
+    "addressId": "addr_fixture_01"
+  },
+  "delivery": "structured",
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Found 2 orders:\n1. Order 9900000000000 — Fixture Kitchen | September 16, 5:29 PM | Delivered | ₹191 [reorderable] — Placeholder Item (1)\n2. Order 9900000000001 — Fixture Kitchen | September 16, 5:25 PM | Delivered | ₹177 [reorderable] — Placeholder Item (1)\n\nFor items, image, delivery address and total paid of any order, call get_food_order_details with its orderId."
+      }
+    ],
+    "structuredContent": {
+      "orders": [
+        {
+          "orderId": "9900000000000",
+          "restaurantId": "97976",
+          "restaurantName": "Fixture Kitchen",
+          "restaurantAreaName": "Sampleton Eatery",
+          "orderTotal": "₹191",
+          "orderStatus": "Delivered",
+          "orderDeliveryStatus": "delivered",
+          "orderType": "regular",
+          "orderedItems": "Placeholder Item (1)",
+          "orderedTime": "September 16, 5:29 PM",
+          "isActiveOrder": false,
+          "actions": [
+            {
+              "type": "PAST_ORDER_CTA_ENUM_REORDER",
+              "priority": 1,
+              "title": "REORDER",
+              "isEnabled": true,
+              "reorderMeta": {
+                "orderItems": [
+                  {
+                    "itemId": "27403556",
+                    "name": "Spicy Heat Veg Pizza",
+                    "isVeg": "1",
+                    "variants": [
+                      {
+                        "variationId": 8385631,
+                        "groupId": 2484758,
+                        "name": "9\" Medium",
+                        "price": 30,
+                        "variantTaxCharges": {
+                          "gst": "0"
+                        },
+                        "variantTaxExpressions": {
+                          "gstInclusive": "false"
+                        },
+                        "gstDetails": {},
+                        "attributes": {}
+                      }
+                    ],
+                    "quantity": "1",
+                    "total": "176",
+                    "subtotal": "169",
+                    "packingCharges": "7",
+                    "categoryDetails": {
+                      "category": "Pizzas",
+                      "subCategory": "nota"
+                    },
+                    "attributes": {}
+                  }
+                ],
+                "restaurantCoverImageId": "rfkzbhtsykceyqdkt4fl"
+              }
+            },
+            {
+              "type": "PAST_ORDER_CTA_ENUM_RATE_ORDER",
+              "priority": 2,
+              "title": "RATE ORDER",
+              "isEnabled": true,
+              "rateDeliveryMeta": {
+                "ratingType": "delivery",
+                "rateAll": true,
+                "ratingTitle": "Not available"
+              }
+            }
+          ]
+        },
+        {
+          "orderId": "9900000000001",
+          "restaurantId": "97976",
+          "restaurantName": "Fixture Kitchen",
+          "restaurantAreaName": "Sampleton Eatery",
+          "orderTotal": "₹177",
+          "orderStatus": "Delivered",
+          "orderDeliveryStatus": "delivered",
+          "orderType": "regular",
+          "orderedItems": "Placeholder Item (1)",
+          "orderedTime": "September 16, 5:25 PM",
+          "isActiveOrder": false,
+          "actions": [
+            {
+              "type": "PAST_ORDER_CTA_ENUM_REORDER",
+              "priority": 1,
+              "title": "REORDER",
+              "isEnabled": true,
+              "reorderMeta": {
+                "orderItems": [
+                  {
+                    "itemId": "27403557",
+                    "name": "Ultimate Veg Pizza ",
+                    "isVeg": "1",
+                    "variants": [
+                      {
+                        "variationId": 8385632,
+                        "groupId": 2484759,
+                        "name": "7\" Regular",
+                        "variantTaxCharges": {
+                          "gst": "0"
+                        },
+                        "variantTaxExpressions": {
+                          "gstInclusive": "false"
+                        },
+                        "gstDetails": {},
+                        "attributes": {}
+                      }
+                    ],
+                    "quantity": "1",
+                    "total": "156",
+                    "subtotal": "149",
+                    "packingCharges": "7",
+                    "categoryDetails": {
+                      "category": "Pizzas",
+                      "subCategory": "nota"
+                    },
+                    "attributes": {}
+                  },
+                  {
+                    "itemId": "27403569",
+                    "name": "Garlic Bread with Cheese (5 Pcs) (Per Plate)",
+                    "isVeg": "1",
+                    "quantity": "1",
+                    "total": "106",
+                    "subtotal": "99",
+                    "packingCharges": "7",
+                    "categoryDetails": {
+                      "category": "Sides",
+                      "subCategory": "nota"
+                    },
+                    "attributes": {}
+                  }
+                ],
+                "restaurantCoverImageId": "rfkzbhtsykceyqdkt4fl"
+              }
+            },
+            {
+              "type": "PAST_ORDER_CTA_ENUM_RATE_ORDER",
+              "priority": 2,
+              "title": "RATE ORDER",
+              "isEnabled": true,
+              "rateDeliveryMeta": {
+                "ratingType": "delivery",
+                "rateAll": true,
+                "ratingTitle": "Not available"
+              }
+            }
+          ]
+        }
+      ],
+      "total": 2
+    }
+  }
+}

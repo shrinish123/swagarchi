@@ -1,0 +1,15 @@
+{
+  "tool": "get_cart",
+  "domain": "instamart",
+  "recordedAt": "2026-08-09",
+  "request": {},
+  "delivery": "envelope",
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"success\": true,\n  \"data\": {\n    \"cartTotalAmount\": \"0\",\n    \"items\": [],\n    \"billBreakdown\": {\n      \"lineItems\": [],\n      \"toPay\": {\n        \"label\": \"To Pay\",\n        \"value\": \"0\"\n      }\n    },\n    \"cartAbsent\": true\n  },\n  \"message\": \"Your Instamart cart is empty. Add items with update_cart using a valid addressId from get_addresses to start an order.\"\n}"
+      }
+    ]
+  }
+}

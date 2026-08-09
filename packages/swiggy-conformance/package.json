@@ -12,10 +12,22 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "login": "tsx src/cli.ts login",
     "run-conformance": "tsx src/cli.ts run",
-    "dry-run": "tsx src/cli.ts dry-run"
+    "dry-run": "tsx src/cli.ts dry-run",
+    "record": "tsx src/cli.ts record"
   },
   "dependencies": {
     "@bawarchi/swiggy-mcp-mock": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.13.0"
-  }
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "fixtures",
+    "README.md"
+  ]
 }

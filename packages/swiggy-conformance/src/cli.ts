@@ -10,6 +10,7 @@ import {
 } from './oauth.js';
 import { PROBES, assertProbesSafe } from './probes.js';
 import { countHighSeverity, isInconclusive, renderReport, serializeReport } from './report.js';
+import { recordFixtures } from './record.js';
 import { runConformance } from './runner.js';
 import { FORBIDDEN_TOOLS, READ_ONLY_TOOLS, assertListsDisjoint } from './safety.js';
 
@@ -23,6 +24,7 @@ Usage (from the repo root):
   pnpm conformance:audit    Show exactly what WOULD be called. No network, no auth.
   pnpm conformance:login    Authenticate (phone + OTP). Once per 5 days.
   pnpm conformance:run      Run the comparison and write a report.
+  pnpm conformance:record   Record sanitized fixtures from the live read path.
 
 Options for run:
   --out <path>   Where to write the JSON report (default reports/conformance-<ts>.json)
@@ -125,6 +127,50 @@ async function cmdRun(outPath: string | undefined): Promise<void> {
   else if (countHighSeverity(report) > 0) process.exitCode = 2;
 }
 
+async function cmdRecord(): Promise<void> {
+  const token = await loadToken();
+  if (!token || isExpired(token)) {
+    log();
+    log('  No valid token. Run: pnpm conformance:login');
+    log();
+    process.exitCode = 1;
+    return;
+  }
+
+  log();
+  log('  Recording sanitized fixtures from live production (read-only).');
+  log('  Real values are replaced with obvious placeholders, then the result is');
+  log('  scanned for leaks. Nothing is written if anything survives.');
+
+  const result = await recordFixtures(token, log);
+
+  if (result.leaks.length > 0) {
+    log();
+    log(`  ✗ REFUSED TO WRITE — ${result.leaks.length} value(s) survived sanitization:`);
+    for (const leak of result.leaks.slice(0, 10)) {
+      log(`      [${leak.label}] "${leak.token}"`);
+      log(`        …${leak.context.replace(/\s+/g, ' ')}…`);
+    }
+    log();
+    log('  Add a rule to src/sanitize.ts for each, then re-run.');
+    log();
+    process.exitCode = 2;
+    return;
+  }
+
+  log();
+  log(`  ✅ ${result.written.length} fixture(s) written, 0 leaks detected.`);
+  for (const path of result.written) log(`      ${path}`);
+  if (result.skipped.length > 0) {
+    log();
+    log('  Skipped:');
+    for (const s of result.skipped) log(`      ${s.probe} — ${s.reason}`);
+  }
+  log();
+  log('  Review the diff before committing — these files go into the repo.');
+  log();
+}
+
 async function main(): Promise<void> {
   process.stdout.on('error', (err: NodeJS.ErrnoException) => {
     if (err.code === 'EPIPE') process.exit(0);
@@ -145,6 +191,9 @@ async function main(): Promise<void> {
       return;
     case 'run':
       await cmdRun(outPath);
+      return;
+    case 'record':
+      await cmdRecord();
       return;
     default:
       process.stdout.write(HELP);

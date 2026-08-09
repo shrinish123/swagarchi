@@ -1,0 +1,1540 @@
+{
+  "tool": "search_menu",
+  "domain": "food",
+  "recordedAt": "2026-08-09",
+  "request": {
+    "addressId": "addr_fixture_01",
+    "query": "Paneer Tikka Roll",
+    "restaurantIdOfAddedItem": "35284"
+  },
+  "delivery": "structured",
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Found 10 menu items for \"Paneer Tikka Roll\":\n1. Paneer Tikka Roll — ₹299 | Veg | 4.0★ (23) (ID: 158654575)\n   Addons (Extras): [Extra Chutney ₹20 (group:236099215, choice:136832160), Extra Onion ₹15 (group:236099215, choice:136828756)]\n   Addons (Meal Essentials): [1 Plate + 1 Spoon ₹19 (group:244899940, choice:139488362), 2 Plate + 2 Spoon ₹29 (group:244899940, choice:139488361)]\n   Addons (Kebabs): [Crispy Corn stick [6 pcs] ₹299 (group:244899941, choice:127249468), Veg Galouti Kebab [6 pcs] ₹329 (group:244899941, choice:127249469), Paneer 65 [250 gms] ₹419 (group:244899941, choice:139888777)]\n   Addons (Dessert & Beverages): [Sweet lassi ₹99 (group:236099217, choice:145803775), Masala Chaas ₹99 (group:236099217, choice:145803776), Pepsi Can [330 ml Can] ₹66.67 (group:236099217, choice:149750202), Pepsi (400 ml) ₹19.05 (group:236099217, choice:149750203), 7Up [330ml can] ₹66.67 (group:236099217, choice:149750201), Gulab Jamun [1pc] ₹70 (group:236099217, choice:97672795), Gulab Jamun [2pc] With Rabri ₹175 (group:236099217, choice:97672792), Matka  Phirni (250 Grams) ₹199 (group:236099217, choice:97672794), Imli Adraki Lemonade. ₹75 (group:236099217, choice:134243740), Bombay Banta Masala ₹84.76 (group:236099217, choice:139279688), Bombay Banta Mint Spritzer ₹84.76 (group:236099217, choice:139281479), Coolberg Ginger Non-Alcoholic Beer ₹94.29 (group:236099217, choice:97672797)]\n2. Paneer Tikka Roll + 1 Pepsi + Gulab Jamun [1 Pc] — ₹359 | Veg (ID: 204706860)\n   Addons (Extras): [Extra Chutney ₹20 (group:307321432, choice:136832160), Extra Onion ₹15 (group:307321432, choice:136828756)]\n   Addons (Meal Essentials): [1 Plate + 1 Spoon ₹19 (group:307321433, choice:139488362), 2 Plate + 2 Spoon ₹29 (group:307321433, choice:139488361)]\n   Addons (Kebabs): [Crispy Corn stick [6 pcs] ₹299 (group:307321434, choice:127249468), Veg Galouti Kebab [6 pcs] ₹329 (group:307321434, choice:127249469), Paneer 65 [250 gms] ₹419 (group:307321434, choice:139888777)]\n   Addons (Dessert & Beverages): [Sweet lassi ₹99 (group:307321435, choice:145803775), Masala Chaas ₹99 (group:307321435, choice:145803776), Pepsi Can [330 ml Can] ₹66.67 (group:307321435, choice:149750202), Pepsi (400 ml) ₹19.05 (group:307321435, choice:149750203), 7Up [330ml can] ₹66.67 (group:307321435, choice:149750201), Gulab Jamun [1pc] ₹70 (group:307321435, choice:97672795), Gulab Jamun [2pc] With Rabri ₹175 (group:307321435, choice:97672792), Matka  Phirni (250 Grams) ₹199 (group:307321435, choice:97672794), Imli Adraki Lemonade. ₹75 (group:307321435, choice:134243740), Bombay Banta Masala ₹84.76 (group:307321435, choice:139279688), Bombay Banta Mint Spritzer ₹84.76 (group:307321435, choice:139281479), Coolberg Ginger Non-Alcoholic Beer ₹94.29 (group:307321435, choice:97672797)]\n3. 2 Paneer Tikka Rolls + 2 Pepsi — ₹599 | Veg (ID: 204706861)\n   Addons (Extras): [Extra Chutney ₹20 (group:307321436, choice:136832160), Extra Onion ₹15 (group:307321436, choice:136828756)]\n   Addons (Meal Essentials): [1 Plate + 1 Spoon ₹19 (group:307321437, choice:139488362), 2 Plate + 2 Spoon ₹29 (group:307321437, choice:139488361)]\n   Addons (Kebabs): [Crispy Corn stick [6 pcs] ₹299 (group:307321438, choice:127249468), Veg Galouti Kebab [6 pcs] ₹329 (group:307321438, choice:127249469), Paneer 65 [250 gms] ₹419 (group:307321438, choice:139888777)]\n   Addons (Dessert & Beverages): [Sweet lassi ₹99 (group:307321439, choice:145803775), Masala Chaas ₹99 (group:307321439, choice:145803776), Pepsi Can [330 ml Can] ₹66.67 (group:307321439, choice:149750202), Pepsi (400 ml) ₹19.05 (group:307321439, choice:149750203), 7Up [330ml can] ₹66.67 (group:307321439, choice:149750201), Gulab Jamun [1pc] ₹70 (group:307321439, choice:97672795), Gulab Jamun [2pc] With Rabri ₹175 (group:307321439, choice:97672792), Matka  Phirni (250 Grams) ₹199 (group:307321439, choice:97672794), Imli Adraki Lemonade. ₹75 (group:307321439, choice:134243740), Bombay Banta Masala ₹84.76 (group:307321439, choice:139279688), Bombay Banta Mint Spritzer ₹84.76 (group:307321439, choice:139281479), Coolberg Ginger Non-Alcoholic Beer ₹94.29 (group:307321439, choice:97672797)]\n4. Paneer 65 Biryani [1/2 Kg] — ₹439 | Veg | 4.2★ (16) (ID: 175066495)\n   Variants (Choose Your Accompaniments.): [Raita ₹439 (group:63964826, var:195313669), Salan ₹444 (group:63964826, var:195313670), No Raita/Salan ₹439 (group:63964826, var:195313671)]\n   Addons (Cutlery and Aanch Box): [Aanch Box - Add Extra Dum for Your Handi ₹10 (group:246126588, choice:140051521), 1 Plate + 1 Spoon ₹19 (group:246126588, choice:140054776), 2 Plate + 2 Spoon ₹29 (group:246126588, choice:140054777)]\n   Addons (Kebabs): [Crispy Corn stick [6 pcs] ₹299 (group:241301643, choice:127249468), Veg Galouti Kebab [6 pcs] ₹329 (group:241301643, choice:127249469), Paneer 65 [250 gms] ₹419 (group:241301643, choice:139888777)]\n   Addons (Extra Accompaniments): [Raita [200ml] ₹69 (group:235746977, choice:110445295), Salan [200ml] ₹69 (group:235746977, choice:110445294), Biryani Masala Curry ₹75 (group:235746977, choice:133967906), Burani Raita ₹99 (group:235746977, choice:133967713), Extra Chutney ₹20 (group:235746977, choice:136832160), Extra Onion ₹15 (group:235746977, choice:136828756)]\n   Addons (Dessert & Beverages): [Sweet lassi ₹99 (group:235746979, choice:145803775), Masala Chaas ₹99 (group:235746979, choice:145803776), Pepsi Can [330 ml Can] ₹66.67 (group:235746979, choice:149750202), Pepsi (400 ml) ₹19.05 (group:235746979, choice:149750203), 7Up [330ml can] ₹66.67 (group:235746979, choice:149750201), Gulab Jamun [1pc] ₹70 (group:235746979, choice:97672795), Gulab Jamun [2pc] With Rabri ₹175 (group:235746979, choice:97672792), Matka  Phirni (250 Grams) ₹199 (group:235746979, choice:97672794), Imli Adraki Lemonade. ₹75 (group:235746979, choice:134243740), Bombay Banta Masala ₹84.76 (group:235746979, choice:139279688), Bombay Banta Mint Spritzer ₹84.76 (group:235746979, choice:139281479), Coolberg Ginger Non-Alcoholic Beer ₹94.29 (group:235746979, choice:97672797)]\n5. Soya  Malai Chaap Tikka — ₹319 | Veg (ID: 184982383)\n   Addons (Extras): [Extra Chutney ₹20 (group:260738730, choice:136832160), Extra Onion ₹15 (group:260738730, choice:136828756)]\n   Addons (Meal Essentials): [1 Plate + 1 Spoon ₹19 (group:260738729, choice:139488362), 2 Plate + 2 Spoon ₹29 (group:260738729, choice:139488361)]\n   Addons (Breads): [Rumali Roti ₹45 (group:260738731, choice:147345614), Tawa Roti ₹29 (group:260738731, choice:143494940), Butter Tawa Roti ₹32 (group:260738731, choice:143494939), Ulta Tawa Paratha ₹75 (group:260738731, choice:147345613), Malabar Paratha ₹59 (group:260738731, choice:142432557)]\n   Addons (Dessert & Beverages): [Sweet lassi ₹99 (group:260738732, choice:145803775), Masala Chaas ₹99 (group:260738732, choice:145803776), Pepsi Can [330 ml Can] ₹66.67 (group:260738732, choice:149750202), Pepsi (400 ml) ₹19.05 (group:260738732, choice:149750203), 7Up [330ml can] ₹66.67 (group:260738732, choice:149750201), Gulab Jamun [1pc] ₹70 (group:260738732, choice:97672795), Gulab Jamun [2pc] With Rabri ₹175 (group:260738732, choice:97672792), Matka  Phirni (250 Grams) ₹199 (group:260738732, choice:97672794), Imli Adraki Lemonade. ₹75 (group:260738732, choice:134243740), Bombay Banta Masala ₹84.76 (group:260738732, choice:139279688), Bombay Banta Mint Spritzer ₹84.76 (group:260738732, choice:139281479), Coolberg Ginger Non-Alcoholic Beer ₹94.29 (group:260738732, choice:97672797)]\n6. Paneer Dum Biryani [1/2 Kg] Serves 1-2 — ₹419 | Veg | 4.3★ (1.2K+) (ID: 41329024)\n   Variants (Choose Your Accompaniments.): [Raita ₹419 (group:59283504, var:183928326), Salan ₹424 (group:59283504, var:183928328), No Raita/Salan ₹419 (group:59283504, var:183928330)]\n   Addons (Cutlery and Aanch Box): [Aanch Box - Add Extra Dum for Your Handi ₹10 (group:246126606, choice:140051521), 1 Plate + 1 Spoon ₹19 (group:246126606, choice:140054776), 2 Plate + 2 Spoon ₹29 (group:246126606, choice:140054777)]\n   Addons (Kebabs): [Crispy Corn stick [6 pcs] ₹299 (group:179532932, choice:127249468), Veg Galouti Kebab [6 pcs] ₹329 (group:179532932, choice:127249469), Paneer 65 [250 gms] ₹419 (group:179532932, choice:139888777)]\n   Addons (Extra Accompaniments): [Raita [200ml] ₹69 (group:179532925, choice:110445295), Salan [200ml] ₹69 (group:179532925, choice:110445294), Biryani Masala Curry ₹75 (group:179532925, choice:133967906), Burani Raita ₹99 (group:179532925, choice:133967713), Extra Chutney ₹20 (group:179532925, choice:136832160), Extra Onion ₹15 (group:179532925, choice:136828756)]\n   Addons (Dessert & Beverages): [Sweet lassi ₹99 (group:179532940, choice:145803775), Masala Chaas ₹99 (group:179532940, choice:145803776), Pepsi Can [330 ml Can] ₹66.67 (group:179532940, choice:149750202), Pepsi (400 ml) ₹19.05 (group:179532940, choice:149750203), 7Up [330ml can] ₹66.67 (group:179532940, choice:149750201), Gulab Jamun [1pc] ₹70 (group:179532940, choice:97672795), Gulab Jamun [2pc] With Rabri ₹175 (group:179532940, choice:97672792), Matka  Phirni (250 Grams) ₹199 (group:179532940, choice:97672794), Imli Adraki Lemonade. ₹75 (group:179532940, choice:134243740), Bombay Banta Masala ₹84.76 (group:179532940, choice:139279688), Bombay Banta Mint Spritzer ₹84.76 (group:179532940, choice:139281479), Coolberg Ginger Non-Alcoholic Beer ₹94.29 (group:179532940, choice:97672797)]\n7. Butter Paneer [500ml] (Chef Special) — ₹449 | Veg | 5.0★ (4) (ID: 138465685)\n   Addons (Meal Essentials): [1 Plate + 1 Spoon ₹19 (group:241873910, choice:139488362), 2 Plate + 2 Spoon ₹29 (group:241873910, choice:139488361)]\n   Addons (Breads & Rice): [Rumali Roti ₹45 (group:244899907, choice:147345614), Butter Tawa Roti ₹32 (group:244899907, choice:143494939), Tawa Roti ₹29 (group:244899907, choice:143494940), Ulta Tawa Paratha ₹75 (group:244899907, choice:147345613), Malabar Paratha ₹59 (group:244899907, choice:142432557), Plain Rice ₹160 (group:244899907, choice:139888775), Jeera Rice ₹170 (group:244899907, choice:139888776)]\n   Addons (Kebabs): [Crispy Corn stick [6 pcs] ₹299 (group:244899908, choice:127249468), Veg Galouti Kebab [6 pcs] ₹329 (group:244899908, choice:127249469), Paneer 65 [250 gms] ₹419 (group:244899908, choice:139888777)]\n   Addons (Extra Accompaniments): [Raita [200ml] ₹69 (group:244899909, choice:110445295), Salan [200ml] ₹69 (group:244899909, choice:110445294), Biryani Masala Curry ₹75 (group:244899909, choice:133967906), Burani Raita ₹99 (group:244899909, choice:133967713), Extra Chutney ₹20 (group:244899909, choice:136832160), Extra Onion ₹15 (group:244899909, choice:136828756)]\n   Addons (Dessert & Beverages): [Sweet lassi ₹99 (group:232258279, choice:145803775), Masala Chaas ₹99 (group:232258279, choice:145803776), Pepsi Can [330 ml Can] ₹66.67 (group:232258279, choice:149750202), Pepsi (400 ml) ₹19.05 (group:232258279, choice:149750203), 7Up [330ml can] ₹66.67 (group:232258279, choice:149750201), Gulab Jamun [1pc] ₹70 (group:232258279, choice:97672795), Gulab Jamun [2pc] With Rabri ₹175 (group:232258279, choice:97672792), Matka  Phirni (250 Grams) ₹199 (group:232258279, choice:97672794), Imli Adraki Lemonade. ₹75 (group:232258279, choice:134243740), Bombay Banta Masala ₹84.76 (group:232258279, choice:139279688), Bombay Banta Mint Spritzer ₹84.76 (group:232258279, choice:139281479), Coolberg Ginger Non-Alcoholic Beer ₹94.29 (group:232258279, choice:97672797)]\n8. Tandoori Soya Chaap Tikka — ₹279 | Veg (ID: 184982382)\n   Addons (Extras): [Extra Chutney ₹20 (group:260738708, choice:136832160), Extra Onion ₹15 (group:260738708, choice:136828756)]\n   Addons (Meal Essentials): [1 Plate + 1 Spoon ₹19 (group:260738707, choice:139488362), 2 Plate + 2 Spoon ₹29 (group:260738707, choice:139488361)]\n   Addons (Breads): [Rumali Roti ₹45 (group:260738709, choice:147345614), Tawa Roti ₹29 (group:260738709, choice:143494940), Butter Tawa Roti ₹32 (group:260738709, choice:143494939), Ulta Tawa Paratha ₹75 (group:260738709, choice:147345613), Malabar Paratha ₹59 (group:260738709, choice:142432557)]\n   Addons (Dessert & Beverages): [Sweet lassi ₹99 (group:260738710, choice:145803775), Masala Chaas ₹99 (group:260738710, choice:145803776), Pepsi Can [330 ml Can] ₹66.67 (group:260738710, choice:149750202), Pepsi (400 ml) ₹19.05 (group:260738710, choice:149750203), 7Up [330ml can] ₹66.67 (group:260738710, choice:149750201), Gulab Jamun [1pc] ₹70 (group:260738710, choice:97672795), Gulab Jamun [2pc] With Rabri ₹175 (group:260738710, choice:97672792), Matka  Phirni (250 Grams) ₹199 (group:260738710, choice:97672794), Imli Adraki Lemonade. ₹75 (group:260738710, choice:134243740), Bombay Banta Masala ₹84.76 (group:260738710, choice:139279688), Bombay Banta Mint Spritzer ₹84.76 (group:260738710, choice:139281479), Coolberg Ginger Non-Alcoholic Beer ₹94.29 (group:260738710, choice:97672797)]\n9. Paneer 65 [250 gms] — ₹419 | Veg | 2.6★ (8) (ID: 117544428)\n   Addons (Extras): [Extra Chutney ₹20 (group:221308455, choice:136832160), Extra Onion ₹15 (group:221308455, choice:136828756)]\n   Addons (Meal Essentials): [1 Plate + 1 Spoon ₹19 (group:241873803, choice:139488362), 2 Plate + 2 Spoon ₹29 (group:241873803, choice:139488361)]\n   Addons (Breads): [Rumali Roti ₹45 (group:260738754, choice:147345614), Tawa Roti ₹29 (group:260738754, choice:143494940), Butter Tawa Roti ₹32 (group:260738754, choice:143494939), Ulta Tawa Paratha ₹75 (group:260738754, choice:147345613), Malabar Paratha ₹59 (group:260738754, choice:142432557)]\n   Addons (Dessert & Beverages): [Sweet lassi ₹99 (group:129925377, choice:145803775), Masala Chaas ₹99 (group:129925377, choice:145803776), Pepsi Can [330 ml Can] ₹66.67 (group:129925377, choice:149750202), Pepsi (400 ml) ₹19.05 (group:129925377, choice:149750203), 7Up [330ml can] ₹66.67 (group:129925377, choice:149750201), Gulab Jamun [1pc] ₹70 (group:129925377, choice:97672795), Gulab Jamun [2pc] With Rabri ₹175 (group:129925377, choice:97672792), Matka  Phirni (250 Grams) ₹199 (group:129925377, choice:97672794), Imli Adraki Lemonade. ₹75 (group:129925377, choice:134243740), Bombay Banta Masala ₹84.76 (group:129925377, choice:139279688), Bombay Banta Mint Spritzer ₹84.76 (group:129925377, choice:139281479), Coolberg Ginger Non-Alcoholic Beer ₹94.29 (group:129925377, choice:97672797)]\n10. Paneer Sattvik Biryani — ₹419 | Veg (ID: 206262461)\n   Variants (Choose your Accomapniment): [Raita ₹419 (group:78502631, var:227788615), I love Biryani without adding anything ₹419 (group:78502631, var:227789934)]\n   Addons (Cutlery and Aanch Box): [Aanch Box - Add Extra Dum for Your Handi ₹10 (group:312865297, choice:140051521), 1 Plate + 1 Spoon ₹19 (group:312865297, choice:140054776), 2 Plate + 2 Spoon ₹29 (group:312865297, choice:140054777)]\n\nSome items have customisation options (variants/add-ons). Briefly ask the user which variant/size they prefer or if they want any add-ons. Keep it concise, e.g. \"Chicken Biryani has size options (Reg/Large) — which do you prefer? Any add-ons?\"\n\n⚠️ A rich UI widget may be shown to the user with this data. Avoid restating everything the widget already displays — instead, provide a brief recommendation or ask what they'd like to do next."
+      }
+    ],
+    "structuredContent": {
+      "items": [
+        {
+          "name": "Paneer Tikka Roll",
+          "price": 299,
+          "isVeg": true,
+          "menu_item_id": "158654575",
+          "inStock": 1,
+          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/1/28/b42fbcd6-6dab-4858-b540-640437fc0e27_d215e7ff-6546-4390-aed1-c28d2c1d6962.jpeg",
+          "rating": "4.0",
+          "totalRatings": "23",
+          "hasVariants": false,
+          "hasAddons": true,
+          "addons": [
+            {
+              "groupId": "236099215",
+              "groupName": "Extras",
+              "choices": [
+                {
+                  "id": "136832160",
+                  "name": "Extra Chutney",
+                  "price": 20
+                },
+                {
+                  "id": "136828756",
+                  "name": "Extra Onion",
+                  "price": 15
+                }
+              ],
+              "maxAddons": 2,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "244899940",
+              "groupName": "Meal Essentials",
+              "choices": [
+                {
+                  "id": "139488362",
+                  "name": "1 Plate + 1 Spoon",
+                  "price": 19
+                },
+                {
+                  "id": "139488361",
+                  "name": "2 Plate + 2 Spoon",
+                  "price": 29
+                }
+              ],
+              "maxAddons": 2,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "244899941",
+              "groupName": "Kebabs",
+              "choices": [
+                {
+                  "id": "127249468",
+                  "name": "Crispy Corn stick [6 pcs]",
+                  "price": 299
+                },
+                {
+                  "id": "127249469",
+                  "name": "Veg Galouti Kebab [6 pcs]",
+                  "price": 329
+                },
+                {
+                  "id": "139888777",
+                  "name": "Paneer 65 [250 gms]",
+                  "price": 419
+                }
+              ],
+              "maxAddons": 3,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "236099217",
+              "groupName": "Dessert & Beverages",
+              "choices": [
+                {
+                  "id": "145803775",
+                  "name": "Sweet lassi",
+                  "price": 99
+                },
+                {
+                  "id": "145803776",
+                  "name": "Masala Chaas",
+                  "price": 99
+                },
+                {
+                  "id": "149750202",
+                  "name": "Pepsi Can [330 ml Can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "149750203",
+                  "name": "Pepsi (400 ml)",
+                  "price": 19.05
+                },
+                {
+                  "id": "149750201",
+                  "name": "7Up [330ml can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "97672795",
+                  "name": "Gulab Jamun [1pc]",
+                  "price": 70
+                },
+                {
+                  "id": "97672792",
+                  "name": "Gulab Jamun [2pc] With Rabri",
+                  "price": 175
+                },
+                {
+                  "id": "97672794",
+                  "name": "Matka  Phirni (250 Grams)",
+                  "price": 199
+                },
+                {
+                  "id": "134243740",
+                  "name": "Imli Adraki Lemonade.",
+                  "price": 75
+                },
+                {
+                  "id": "139279688",
+                  "name": "Bombay Banta Masala",
+                  "price": 84.76
+                },
+                {
+                  "id": "139281479",
+                  "name": "Bombay Banta Mint Spritzer",
+                  "price": 84.76
+                },
+                {
+                  "id": "97672797",
+                  "name": "Coolberg Ginger Non-Alcoholic Beer",
+                  "price": 94.29
+                }
+              ],
+              "maxAddons": 10,
+              "maxFreeAddons": -1
+            }
+          ]
+        },
+        {
+          "name": "Paneer Tikka Roll + 1 Pepsi + Gulab Jamun [1 Pc]",
+          "price": 359,
+          "isVeg": true,
+          "menu_item_id": "204706860",
+          "inStock": 1,
+          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/6/9/f4588292-0560-4e2f-a0da-508c3fd37275_9cd74ea1-f81d-4b0c-959c-f060ed0c05e9.jpg",
+          "hasVariants": false,
+          "hasAddons": true,
+          "addons": [
+            {
+              "groupId": "307321432",
+              "groupName": "Extras",
+              "choices": [
+                {
+                  "id": "136832160",
+                  "name": "Extra Chutney",
+                  "price": 20
+                },
+                {
+                  "id": "136828756",
+                  "name": "Extra Onion",
+                  "price": 15
+                }
+              ],
+              "maxAddons": 2,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "307321433",
+              "groupName": "Meal Essentials",
+              "choices": [
+                {
+                  "id": "139488362",
+                  "name": "1 Plate + 1 Spoon",
+                  "price": 19
+                },
+                {
+                  "id": "139488361",
+                  "name": "2 Plate + 2 Spoon",
+                  "price": 29
+                }
+              ],
+              "maxAddons": 2,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "307321434",
+              "groupName": "Kebabs",
+              "choices": [
+                {
+                  "id": "127249468",
+                  "name": "Crispy Corn stick [6 pcs]",
+                  "price": 299
+                },
+                {
+                  "id": "127249469",
+                  "name": "Veg Galouti Kebab [6 pcs]",
+                  "price": 329
+                },
+                {
+                  "id": "139888777",
+                  "name": "Paneer 65 [250 gms]",
+                  "price": 419
+                }
+              ],
+              "maxAddons": 3,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "307321435",
+              "groupName": "Dessert & Beverages",
+              "choices": [
+                {
+                  "id": "145803775",
+                  "name": "Sweet lassi",
+                  "price": 99
+                },
+                {
+                  "id": "145803776",
+                  "name": "Masala Chaas",
+                  "price": 99
+                },
+                {
+                  "id": "149750202",
+                  "name": "Pepsi Can [330 ml Can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "149750203",
+                  "name": "Pepsi (400 ml)",
+                  "price": 19.05
+                },
+                {
+                  "id": "149750201",
+                  "name": "7Up [330ml can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "97672795",
+                  "name": "Gulab Jamun [1pc]",
+                  "price": 70
+                },
+                {
+                  "id": "97672792",
+                  "name": "Gulab Jamun [2pc] With Rabri",
+                  "price": 175
+                },
+                {
+                  "id": "97672794",
+                  "name": "Matka  Phirni (250 Grams)",
+                  "price": 199
+                },
+                {
+                  "id": "134243740",
+                  "name": "Imli Adraki Lemonade.",
+                  "price": 75
+                },
+                {
+                  "id": "139279688",
+                  "name": "Bombay Banta Masala",
+                  "price": 84.76
+                },
+                {
+                  "id": "139281479",
+                  "name": "Bombay Banta Mint Spritzer",
+                  "price": 84.76
+                },
+                {
+                  "id": "97672797",
+                  "name": "Coolberg Ginger Non-Alcoholic Beer",
+                  "price": 94.29
+                }
+              ],
+              "maxAddons": 10,
+              "maxFreeAddons": -1
+            }
+          ]
+        },
+        {
+          "name": "2 Paneer Tikka Rolls + 2 Pepsi",
+          "price": 599,
+          "isVeg": true,
+          "menu_item_id": "204706861",
+          "inStock": 1,
+          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/6/3/994ce7ee-d4ab-44ce-bd2f-85edbd5587d5_f866acad-bba0-4874-ac2a-03f5d3c98640.jpg",
+          "hasVariants": false,
+          "hasAddons": true,
+          "addons": [
+            {
+              "groupId": "307321436",
+              "groupName": "Extras",
+              "choices": [
+                {
+                  "id": "136832160",
+                  "name": "Extra Chutney",
+                  "price": 20
+                },
+                {
+                  "id": "136828756",
+                  "name": "Extra Onion",
+                  "price": 15
+                }
+              ],
+              "maxAddons": 2,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "307321437",
+              "groupName": "Meal Essentials",
+              "choices": [
+                {
+                  "id": "139488362",
+                  "name": "1 Plate + 1 Spoon",
+                  "price": 19
+                },
+                {
+                  "id": "139488361",
+                  "name": "2 Plate + 2 Spoon",
+                  "price": 29
+                }
+              ],
+              "maxAddons": 2,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "307321438",
+              "groupName": "Kebabs",
+              "choices": [
+                {
+                  "id": "127249468",
+                  "name": "Crispy Corn stick [6 pcs]",
+                  "price": 299
+                },
+                {
+                  "id": "127249469",
+                  "name": "Veg Galouti Kebab [6 pcs]",
+                  "price": 329
+                },
+                {
+                  "id": "139888777",
+                  "name": "Paneer 65 [250 gms]",
+                  "price": 419
+                }
+              ],
+              "maxAddons": 3,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "307321439",
+              "groupName": "Dessert & Beverages",
+              "choices": [
+                {
+                  "id": "145803775",
+                  "name": "Sweet lassi",
+                  "price": 99
+                },
+                {
+                  "id": "145803776",
+                  "name": "Masala Chaas",
+                  "price": 99
+                },
+                {
+                  "id": "149750202",
+                  "name": "Pepsi Can [330 ml Can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "149750203",
+                  "name": "Pepsi (400 ml)",
+                  "price": 19.05
+                },
+                {
+                  "id": "149750201",
+                  "name": "7Up [330ml can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "97672795",
+                  "name": "Gulab Jamun [1pc]",
+                  "price": 70
+                },
+                {
+                  "id": "97672792",
+                  "name": "Gulab Jamun [2pc] With Rabri",
+                  "price": 175
+                },
+                {
+                  "id": "97672794",
+                  "name": "Matka  Phirni (250 Grams)",
+                  "price": 199
+                },
+                {
+                  "id": "134243740",
+                  "name": "Imli Adraki Lemonade.",
+                  "price": 75
+                },
+                {
+                  "id": "139279688",
+                  "name": "Bombay Banta Masala",
+                  "price": 84.76
+                },
+                {
+                  "id": "139281479",
+                  "name": "Bombay Banta Mint Spritzer",
+                  "price": 84.76
+                },
+                {
+                  "id": "97672797",
+                  "name": "Coolberg Ginger Non-Alcoholic Beer",
+                  "price": 94.29
+                }
+              ],
+              "maxAddons": 10,
+              "maxFreeAddons": -1
+            }
+          ]
+        },
+        {
+          "name": "Paneer 65 Biryani [1/2 Kg]",
+          "price": 439,
+          "isVeg": true,
+          "menu_item_id": "175066495",
+          "inStock": 1,
+          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/9/9/51d80f51-8ff9-4968-9ccf-7425fd8dd15b_75942dab-9e88-4b96-a70d-6018caae8db3.jpg_compressed",
+          "rating": "4.2",
+          "totalRatings": "16",
+          "hasVariants": true,
+          "hasAddons": true,
+          "variantsV2": [
+            {
+              "groupId": "63964826",
+              "name": "Choose Your Accompaniments.",
+              "variations": [
+                {
+                  "name": "Raita",
+                  "price": 439,
+                  "id": "195313669",
+                  "inStock": 1,
+                  "default": 1
+                },
+                {
+                  "name": "Salan",
+                  "price": 444,
+                  "id": "195313670",
+                  "inStock": 1
+                },
+                {
+                  "name": "No Raita/Salan",
+                  "price": 439,
+                  "id": "195313671",
+                  "inStock": 1
+                }
+              ]
+            }
+          ],
+          "addons": [
+            {
+              "groupId": "246126588",
+              "groupName": "Cutlery and Aanch Box",
+              "choices": [
+                {
+                  "id": "140051521",
+                  "name": "Aanch Box - Add Extra Dum for Your Handi",
+                  "price": 10
+                },
+                {
+                  "id": "140054776",
+                  "name": "1 Plate + 1 Spoon",
+                  "price": 19
+                },
+                {
+                  "id": "140054777",
+                  "name": "2 Plate + 2 Spoon",
+                  "price": 29
+                }
+              ],
+              "maxAddons": 3,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "241301643",
+              "groupName": "Kebabs",
+              "choices": [
+                {
+                  "id": "127249468",
+                  "name": "Crispy Corn stick [6 pcs]",
+                  "price": 299
+                },
+                {
+                  "id": "127249469",
+                  "name": "Veg Galouti Kebab [6 pcs]",
+                  "price": 329
+                },
+                {
+                  "id": "139888777",
+                  "name": "Paneer 65 [250 gms]",
+                  "price": 419
+                }
+              ],
+              "maxAddons": 3,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "235746977",
+              "groupName": "Extra Accompaniments",
+              "choices": [
+                {
+                  "id": "110445295",
+                  "name": "Raita [200ml]",
+                  "price": 69
+                },
+                {
+                  "id": "110445294",
+                  "name": "Salan [200ml]",
+                  "price": 69
+                },
+                {
+                  "id": "133967906",
+                  "name": "Biryani Masala Curry",
+                  "price": 75
+                },
+                {
+                  "id": "133967713",
+                  "name": "Burani Raita",
+                  "price": 99
+                },
+                {
+                  "id": "136832160",
+                  "name": "Extra Chutney",
+                  "price": 20
+                },
+                {
+                  "id": "136828756",
+                  "name": "Extra Onion",
+                  "price": 15
+                }
+              ],
+              "maxAddons": 6,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "235746979",
+              "groupName": "Dessert & Beverages",
+              "choices": [
+                {
+                  "id": "145803775",
+                  "name": "Sweet lassi",
+                  "price": 99
+                },
+                {
+                  "id": "145803776",
+                  "name": "Masala Chaas",
+                  "price": 99
+                },
+                {
+                  "id": "149750202",
+                  "name": "Pepsi Can [330 ml Can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "149750203",
+                  "name": "Pepsi (400 ml)",
+                  "price": 19.05
+                },
+                {
+                  "id": "149750201",
+                  "name": "7Up [330ml can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "97672795",
+                  "name": "Gulab Jamun [1pc]",
+                  "price": 70
+                },
+                {
+                  "id": "97672792",
+                  "name": "Gulab Jamun [2pc] With Rabri",
+                  "price": 175
+                },
+                {
+                  "id": "97672794",
+                  "name": "Matka  Phirni (250 Grams)",
+                  "price": 199
+                },
+                {
+                  "id": "134243740",
+                  "name": "Imli Adraki Lemonade.",
+                  "price": 75
+                },
+                {
+                  "id": "139279688",
+                  "name": "Bombay Banta Masala",
+                  "price": 84.76
+                },
+                {
+                  "id": "139281479",
+                  "name": "Bombay Banta Mint Spritzer",
+                  "price": 84.76
+                },
+                {
+                  "id": "97672797",
+                  "name": "Coolberg Ginger Non-Alcoholic Beer",
+                  "price": 94.29
+                }
+              ],
+              "maxAddons": 10,
+              "maxFreeAddons": -1
+            }
+          ]
+        },
+        {
+          "name": "Soya  Malai Chaap Tikka",
+          "price": 319,
+          "isVeg": true,
+          "menu_item_id": "184982383",
+          "inStock": 1,
+          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/10/17/777ef922-3154-4fcb-93d4-0958400c2a0a_f72de9f7-ca98-484b-a499-2a1d61d6418f.jpg",
+          "hasVariants": false,
+          "hasAddons": true,
+          "addons": [
+            {
+              "groupId": "260738730",
+              "groupName": "Extras",
+              "choices": [
+                {
+                  "id": "136832160",
+                  "name": "Extra Chutney",
+                  "price": 20
+                },
+                {
+                  "id": "136828756",
+                  "name": "Extra Onion",
+                  "price": 15
+                }
+              ],
+              "maxAddons": 2,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "260738729",
+              "groupName": "Meal Essentials",
+              "choices": [
+                {
+                  "id": "139488362",
+                  "name": "1 Plate + 1 Spoon",
+                  "price": 19
+                },
+                {
+                  "id": "139488361",
+                  "name": "2 Plate + 2 Spoon",
+                  "price": 29
+                }
+              ],
+              "maxAddons": 2,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "260738731",
+              "groupName": "Breads",
+              "choices": [
+                {
+                  "id": "147345614",
+                  "name": "Rumali Roti",
+                  "price": 45
+                },
+                {
+                  "id": "143494940",
+                  "name": "Tawa Roti",
+                  "price": 29
+                },
+                {
+                  "id": "143494939",
+                  "name": "Butter Tawa Roti",
+                  "price": 32
+                },
+                {
+                  "id": "147345613",
+                  "name": "Ulta Tawa Paratha",
+                  "price": 75
+                },
+                {
+                  "id": "142432557",
+                  "name": "Malabar Paratha",
+                  "price": 59
+                }
+              ],
+              "maxAddons": 5,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "260738732",
+              "groupName": "Dessert & Beverages",
+              "choices": [
+                {
+                  "id": "145803775",
+                  "name": "Sweet lassi",
+                  "price": 99
+                },
+                {
+                  "id": "145803776",
+                  "name": "Masala Chaas",
+                  "price": 99
+                },
+                {
+                  "id": "149750202",
+                  "name": "Pepsi Can [330 ml Can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "149750203",
+                  "name": "Pepsi (400 ml)",
+                  "price": 19.05
+                },
+                {
+                  "id": "149750201",
+                  "name": "7Up [330ml can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "97672795",
+                  "name": "Gulab Jamun [1pc]",
+                  "price": 70
+                },
+                {
+                  "id": "97672792",
+                  "name": "Gulab Jamun [2pc] With Rabri",
+                  "price": 175
+                },
+                {
+                  "id": "97672794",
+                  "name": "Matka  Phirni (250 Grams)",
+                  "price": 199
+                },
+                {
+                  "id": "134243740",
+                  "name": "Imli Adraki Lemonade.",
+                  "price": 75
+                },
+                {
+                  "id": "139279688",
+                  "name": "Bombay Banta Masala",
+                  "price": 84.76
+                },
+                {
+                  "id": "139281479",
+                  "name": "Bombay Banta Mint Spritzer",
+                  "price": 84.76
+                },
+                {
+                  "id": "97672797",
+                  "name": "Coolberg Ginger Non-Alcoholic Beer",
+                  "price": 94.29
+                }
+              ],
+              "maxAddons": 10,
+              "maxFreeAddons": -1
+            }
+          ]
+        },
+        {
+          "name": "Paneer Dum Biryani [1/2 Kg] Serves 1-2",
+          "price": 419,
+          "isVeg": true,
+          "menu_item_id": "41329024",
+          "inStock": 1,
+          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/7/17/5bf2997a-1b0b-433e-bb83-6569661fcf72_67ea33a1-4395-401a-9a28-a20383a25d05.jpg_compressed",
+          "rating": "4.3",
+          "totalRatings": "1.2K+",
+          "hasVariants": true,
+          "hasAddons": true,
+          "variantsV2": [
+            {
+              "groupId": "59283504",
+              "name": "Choose Your Accompaniments.",
+              "variations": [
+                {
+                  "name": "Raita",
+                  "price": 419,
+                  "id": "183928326",
+                  "inStock": 1,
+                  "default": 1
+                },
+                {
+                  "name": "Salan",
+                  "price": 424,
+                  "id": "183928328",
+                  "inStock": 1
+                },
+                {
+                  "name": "No Raita/Salan",
+                  "price": 419,
+                  "id": "183928330",
+                  "inStock": 1
+                }
+              ]
+            }
+          ],
+          "addons": [
+            {
+              "groupId": "246126606",
+              "groupName": "Cutlery and Aanch Box",
+              "choices": [
+                {
+                  "id": "140051521",
+                  "name": "Aanch Box - Add Extra Dum for Your Handi",
+                  "price": 10
+                },
+                {
+                  "id": "140054776",
+                  "name": "1 Plate + 1 Spoon",
+                  "price": 19
+                },
+                {
+                  "id": "140054777",
+                  "name": "2 Plate + 2 Spoon",
+                  "price": 29
+                }
+              ],
+              "maxAddons": 3,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "179532932",
+              "groupName": "Kebabs",
+              "choices": [
+                {
+                  "id": "127249468",
+                  "name": "Crispy Corn stick [6 pcs]",
+                  "price": 299
+                },
+                {
+                  "id": "127249469",
+                  "name": "Veg Galouti Kebab [6 pcs]",
+                  "price": 329
+                },
+                {
+                  "id": "139888777",
+                  "name": "Paneer 65 [250 gms]",
+                  "price": 419
+                }
+              ],
+              "maxAddons": 3,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "179532925",
+              "groupName": "Extra Accompaniments",
+              "choices": [
+                {
+                  "id": "110445295",
+                  "name": "Raita [200ml]",
+                  "price": 69
+                },
+                {
+                  "id": "110445294",
+                  "name": "Salan [200ml]",
+                  "price": 69
+                },
+                {
+                  "id": "133967906",
+                  "name": "Biryani Masala Curry",
+                  "price": 75
+                },
+                {
+                  "id": "133967713",
+                  "name": "Burani Raita",
+                  "price": 99
+                },
+                {
+                  "id": "136832160",
+                  "name": "Extra Chutney",
+                  "price": 20
+                },
+                {
+                  "id": "136828756",
+                  "name": "Extra Onion",
+                  "price": 15
+                }
+              ],
+              "maxAddons": 6,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "179532940",
+              "groupName": "Dessert & Beverages",
+              "choices": [
+                {
+                  "id": "145803775",
+                  "name": "Sweet lassi",
+                  "price": 99
+                },
+                {
+                  "id": "145803776",
+                  "name": "Masala Chaas",
+                  "price": 99
+                },
+                {
+                  "id": "149750202",
+                  "name": "Pepsi Can [330 ml Can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "149750203",
+                  "name": "Pepsi (400 ml)",
+                  "price": 19.05
+                },
+                {
+                  "id": "149750201",
+                  "name": "7Up [330ml can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "97672795",
+                  "name": "Gulab Jamun [1pc]",
+                  "price": 70
+                },
+                {
+                  "id": "97672792",
+                  "name": "Gulab Jamun [2pc] With Rabri",
+                  "price": 175
+                },
+                {
+                  "id": "97672794",
+                  "name": "Matka  Phirni (250 Grams)",
+                  "price": 199
+                },
+                {
+                  "id": "134243740",
+                  "name": "Imli Adraki Lemonade.",
+                  "price": 75
+                },
+                {
+                  "id": "139279688",
+                  "name": "Bombay Banta Masala",
+                  "price": 84.76
+                },
+                {
+                  "id": "139281479",
+                  "name": "Bombay Banta Mint Spritzer",
+                  "price": 84.76
+                },
+                {
+                  "id": "97672797",
+                  "name": "Coolberg Ginger Non-Alcoholic Beer",
+                  "price": 94.29
+                }
+              ],
+              "maxAddons": 10,
+              "maxFreeAddons": -1
+            }
+          ]
+        },
+        {
+          "name": "Butter Paneer [500ml] (Chef Special)",
+          "price": 449,
+          "isVeg": true,
+          "menu_item_id": "138465685",
+          "inStock": 1,
+          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/68c10fa72a36f2af6878e7202c591d44",
+          "rating": "5.0",
+          "totalRatings": "4",
+          "hasVariants": false,
+          "hasAddons": true,
+          "addons": [
+            {
+              "groupId": "241873910",
+              "groupName": "Meal Essentials",
+              "choices": [
+                {
+                  "id": "139488362",
+                  "name": "1 Plate + 1 Spoon",
+                  "price": 19
+                },
+                {
+                  "id": "139488361",
+                  "name": "2 Plate + 2 Spoon",
+                  "price": 29
+                }
+              ],
+              "maxAddons": 2,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "244899907",
+              "groupName": "Breads & Rice",
+              "choices": [
+                {
+                  "id": "147345614",
+                  "name": "Rumali Roti",
+                  "price": 45
+                },
+                {
+                  "id": "143494939",
+                  "name": "Butter Tawa Roti",
+                  "price": 32
+                },
+                {
+                  "id": "143494940",
+                  "name": "Tawa Roti",
+                  "price": 29
+                },
+                {
+                  "id": "147345613",
+                  "name": "Ulta Tawa Paratha",
+                  "price": 75
+                },
+                {
+                  "id": "142432557",
+                  "name": "Malabar Paratha",
+                  "price": 59
+                },
+                {
+                  "id": "139888775",
+                  "name": "Plain Rice",
+                  "price": 160
+                },
+                {
+                  "id": "139888776",
+                  "name": "Jeera Rice",
+                  "price": 170
+                }
+              ],
+              "maxAddons": 7,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "244899908",
+              "groupName": "Kebabs",
+              "choices": [
+                {
+                  "id": "127249468",
+                  "name": "Crispy Corn stick [6 pcs]",
+                  "price": 299
+                },
+                {
+                  "id": "127249469",
+                  "name": "Veg Galouti Kebab [6 pcs]",
+                  "price": 329
+                },
+                {
+                  "id": "139888777",
+                  "name": "Paneer 65 [250 gms]",
+                  "price": 419
+                }
+              ],
+              "maxAddons": 3,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "244899909",
+              "groupName": "Extra Accompaniments",
+              "choices": [
+                {
+                  "id": "110445295",
+                  "name": "Raita [200ml]",
+                  "price": 69
+                },
+                {
+                  "id": "110445294",
+                  "name": "Salan [200ml]",
+                  "price": 69
+                },
+                {
+                  "id": "133967906",
+                  "name": "Biryani Masala Curry",
+                  "price": 75
+                },
+                {
+                  "id": "133967713",
+                  "name": "Burani Raita",
+                  "price": 99
+                },
+                {
+                  "id": "136832160",
+                  "name": "Extra Chutney",
+                  "price": 20
+                },
+                {
+                  "id": "136828756",
+                  "name": "Extra Onion",
+                  "price": 15
+                }
+              ],
+              "maxAddons": 6,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "232258279",
+              "groupName": "Dessert & Beverages",
+              "choices": [
+                {
+                  "id": "145803775",
+                  "name": "Sweet lassi",
+                  "price": 99
+                },
+                {
+                  "id": "145803776",
+                  "name": "Masala Chaas",
+                  "price": 99
+                },
+                {
+                  "id": "149750202",
+                  "name": "Pepsi Can [330 ml Can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "149750203",
+                  "name": "Pepsi (400 ml)",
+                  "price": 19.05
+                },
+                {
+                  "id": "149750201",
+                  "name": "7Up [330ml can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "97672795",
+                  "name": "Gulab Jamun [1pc]",
+                  "price": 70
+                },
+                {
+                  "id": "97672792",
+                  "name": "Gulab Jamun [2pc] With Rabri",
+                  "price": 175
+                },
+                {
+                  "id": "97672794",
+                  "name": "Matka  Phirni (250 Grams)",
+                  "price": 199
+                },
+                {
+                  "id": "134243740",
+                  "name": "Imli Adraki Lemonade.",
+                  "price": 75
+                },
+                {
+                  "id": "139279688",
+                  "name": "Bombay Banta Masala",
+                  "price": 84.76
+                },
+                {
+                  "id": "139281479",
+                  "name": "Bombay Banta Mint Spritzer",
+                  "price": 84.76
+                },
+                {
+                  "id": "97672797",
+                  "name": "Coolberg Ginger Non-Alcoholic Beer",
+                  "price": 94.29
+                }
+              ],
+              "maxAddons": 10,
+              "maxFreeAddons": -1
+            }
+          ]
+        },
+        {
+          "name": "Tandoori Soya Chaap Tikka",
+          "price": 279,
+          "isVeg": true,
+          "menu_item_id": "184982382",
+          "inStock": 1,
+          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/10/17/106c7a05-a561-4e4f-acf0-f7bed7dc161a_c113dc09-236a-4450-8218-3306c170a22a.jpg",
+          "hasVariants": false,
+          "hasAddons": true,
+          "addons": [
+            {
+              "groupId": "260738708",
+              "groupName": "Extras",
+              "choices": [
+                {
+                  "id": "136832160",
+                  "name": "Extra Chutney",
+                  "price": 20
+                },
+                {
+                  "id": "136828756",
+                  "name": "Extra Onion",
+                  "price": 15
+                }
+              ],
+              "maxAddons": 2,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "260738707",
+              "groupName": "Meal Essentials",
+              "choices": [
+                {
+                  "id": "139488362",
+                  "name": "1 Plate + 1 Spoon",
+                  "price": 19
+                },
+                {
+                  "id": "139488361",
+                  "name": "2 Plate + 2 Spoon",
+                  "price": 29
+                }
+              ],
+              "maxAddons": 2,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "260738709",
+              "groupName": "Breads",
+              "choices": [
+                {
+                  "id": "147345614",
+                  "name": "Rumali Roti",
+                  "price": 45
+                },
+                {
+                  "id": "143494940",
+                  "name": "Tawa Roti",
+                  "price": 29
+                },
+                {
+                  "id": "143494939",
+                  "name": "Butter Tawa Roti",
+                  "price": 32
+                },
+                {
+                  "id": "147345613",
+                  "name": "Ulta Tawa Paratha",
+                  "price": 75
+                },
+                {
+                  "id": "142432557",
+                  "name": "Malabar Paratha",
+                  "price": 59
+                }
+              ],
+              "maxAddons": 5,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "260738710",
+              "groupName": "Dessert & Beverages",
+              "choices": [
+                {
+                  "id": "145803775",
+                  "name": "Sweet lassi",
+                  "price": 99
+                },
+                {
+                  "id": "145803776",
+                  "name": "Masala Chaas",
+                  "price": 99
+                },
+                {
+                  "id": "149750202",
+                  "name": "Pepsi Can [330 ml Can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "149750203",
+                  "name": "Pepsi (400 ml)",
+                  "price": 19.05
+                },
+                {
+                  "id": "149750201",
+                  "name": "7Up [330ml can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "97672795",
+                  "name": "Gulab Jamun [1pc]",
+                  "price": 70
+                },
+                {
+                  "id": "97672792",
+                  "name": "Gulab Jamun [2pc] With Rabri",
+                  "price": 175
+                },
+                {
+                  "id": "97672794",
+                  "name": "Matka  Phirni (250 Grams)",
+                  "price": 199
+                },
+                {
+                  "id": "134243740",
+                  "name": "Imli Adraki Lemonade.",
+                  "price": 75
+                },
+                {
+                  "id": "139279688",
+                  "name": "Bombay Banta Masala",
+                  "price": 84.76
+                },
+                {
+                  "id": "139281479",
+                  "name": "Bombay Banta Mint Spritzer",
+                  "price": 84.76
+                },
+                {
+                  "id": "97672797",
+                  "name": "Coolberg Ginger Non-Alcoholic Beer",
+                  "price": 94.29
+                }
+              ],
+              "maxAddons": 10,
+              "maxFreeAddons": -1
+            }
+          ]
+        },
+        {
+          "name": "Paneer 65 [250 gms]",
+          "price": 419,
+          "isVeg": true,
+          "menu_item_id": "117544428",
+          "inStock": 1,
+          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/crzhogpjj2o2vy9qfmrh",
+          "rating": "2.6",
+          "totalRatings": "8",
+          "hasVariants": false,
+          "hasAddons": true,
+          "addons": [
+            {
+              "groupId": "221308455",
+              "groupName": "Extras",
+              "choices": [
+                {
+                  "id": "136832160",
+                  "name": "Extra Chutney",
+                  "price": 20
+                },
+                {
+                  "id": "136828756",
+                  "name": "Extra Onion",
+                  "price": 15
+                }
+              ],
+              "maxAddons": 2,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "241873803",
+              "groupName": "Meal Essentials",
+              "choices": [
+                {
+                  "id": "139488362",
+                  "name": "1 Plate + 1 Spoon",
+                  "price": 19
+                },
+                {
+                  "id": "139488361",
+                  "name": "2 Plate + 2 Spoon",
+                  "price": 29
+                }
+              ],
+              "maxAddons": 2,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "260738754",
+              "groupName": "Breads",
+              "choices": [
+                {
+                  "id": "147345614",
+                  "name": "Rumali Roti",
+                  "price": 45
+                },
+                {
+                  "id": "143494940",
+                  "name": "Tawa Roti",
+                  "price": 29
+                },
+                {
+                  "id": "143494939",
+                  "name": "Butter Tawa Roti",
+                  "price": 32
+                },
+                {
+                  "id": "147345613",
+                  "name": "Ulta Tawa Paratha",
+                  "price": 75
+                },
+                {
+                  "id": "142432557",
+                  "name": "Malabar Paratha",
+                  "price": 59
+                }
+              ],
+              "maxAddons": 5,
+              "maxFreeAddons": -1
+            },
+            {
+              "groupId": "129925377",
+              "groupName": "Dessert & Beverages",
+              "choices": [
+                {
+                  "id": "145803775",
+                  "name": "Sweet lassi",
+                  "price": 99
+                },
+                {
+                  "id": "145803776",
+                  "name": "Masala Chaas",
+                  "price": 99
+                },
+                {
+                  "id": "149750202",
+                  "name": "Pepsi Can [330 ml Can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "149750203",
+                  "name": "Pepsi (400 ml)",
+                  "price": 19.05
+                },
+                {
+                  "id": "149750201",
+                  "name": "7Up [330ml can]",
+                  "price": 66.67
+                },
+                {
+                  "id": "97672795",
+                  "name": "Gulab Jamun [1pc]",
+                  "price": 70
+                },
+                {
+                  "id": "97672792",
+                  "name": "Gulab Jamun [2pc] With Rabri",
+                  "price": 175
+                },
+                {
+                  "id": "97672794",
+                  "name": "Matka  Phirni (250 Grams)",
+                  "price": 199
+                },
+                {
+                  "id": "134243740",
+                  "name": "Imli Adraki Lemonade.",
+                  "price": 75
+                },
+                {
+                  "id": "139279688",
+                  "name": "Bombay Banta Masala",
+                  "price": 84.76
+                },
+                {
+                  "id": "139281479",
+                  "name": "Bombay Banta Mint Spritzer",
+                  "price": 84.76
+                },
+                {
+                  "id": "97672797",
+                  "name": "Coolberg Ginger Non-Alcoholic Beer",
+                  "price": 94.29
+                }
+              ],
+              "maxAddons": 10,
+              "maxFreeAddons": -1
+            }
+          ]
+        },
+        {
+          "name": "Paneer Sattvik Biryani",
+          "price": 419,
+          "isVeg": true,
+          "menu_item_id": "206262461",
+          "inStock": 1,
+          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/7/28/67a96b69-d873-46c1-ab92-83e39dc88e94_057d19a1-b752-4f3d-a564-6a3592fd1462.jpeg",
+          "hasVariants": true,
+          "hasAddons": true,
+          "variantsV2": [
+            {
+              "groupId": "78502631",
+              "name": "Choose your Accomapniment",
+              "variations": [
+                {
+                  "name": "Raita",
+                  "price": 419,
+                  "id": "227788615",
+                  "inStock": 1,
+                  "default": 1
+                },
+                {
+                  "name": "I love Biryani without adding anything",
+                  "price": 419,
+                  "id": "227789934",
+                  "inStock": 1
+                }
+              ]
+            }
+          ],
+          "addons": [
+            {
+              "groupId": "312865297",
+              "groupName": "Cutlery and Aanch Box",
+              "choices": [
+                {
+                  "id": "140051521",
+                  "name": "Aanch Box - Add Extra Dum for Your Handi",
+                  "price": 10
+                },
+                {
+                  "id": "140054776",
+                  "name": "1 Plate + 1 Spoon",
+                  "price": 19
+                },
+                {
+                  "id": "140054777",
+                  "name": "2 Plate + 2 Spoon",
+                  "price": 29
+                }
+              ],
+              "maxAddons": 3,
+              "maxFreeAddons": -1
+            }
+          ]
+        }
+      ],
+      "total": 10,
+      "query": "Paneer Tikka Roll",
+      "restaurantIdOfAddedItem": "35284"
+    }
+  }
+}

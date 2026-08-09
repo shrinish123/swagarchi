@@ -1,0 +1,17 @@
+{
+  "tool": "your_go_to_items",
+  "domain": "instamart",
+  "recordedAt": "2026-08-09",
+  "request": {
+    "addressId": "addr_fixture_01"
+  },
+  "delivery": "envelope",
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"success\": true,\n  \"data\": {\n    \"nextOffset\": \"0\",\n    \"products\": []\n  },\n  \"message\": \"Found 0 Your Go To Items.\\n\\nDISPLAY INSTRUCTIONS:\\n- Show each product with: Brand + Display Name\\n- List variations under each product with: quantity, price (MRP vs offer price if discounted)\\n- Products with isPromoted=true are sponsored; display with ⭐ and mention \\\"Featured/Sponsored\\\"\\n- When the user wants to add an item, pass BOTH spinId and skuId from the chosen variation to update_cart.\"\n}"
+      }
+    ]
+  }
+}
