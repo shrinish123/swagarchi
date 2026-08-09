@@ -1,0 +1,261 @@
+================================================================================
+BAWARCHI — CUSTOMER-FACING TOOLS
+What the household actually gets. Everything below is a surface a real person
+touches on WhatsApp; the Swiggy MCP plumbing underneath is an implementation
+detail they never see.
+
+Last updated: 2026-08-09
+Status legend:  [ ] not started   [~] in progress   [x] shipped   [!] blocked
+================================================================================
+
+
+--------------------------------------------------------------------------------
+0. THE RULES THAT APPLY TO EVERY TOOL BELOW
+--------------------------------------------------------------------------------
+
+CONFIRMATION GATE
+  No tool on this list places an order without an explicit user "yes" — a button
+  tap or the words yes/confirm. Enforced in code by a ConfirmationToken the
+  executor cannot bypass, minted only by that yes, and bound to a hash of the
+  cart at proposal time. If the cart changed since the proposal, the token is
+  void and we re-confirm. Never a prompt instruction.
+
+ONE PROPOSAL SHAPE
+  Every trigger, however different, produces the same ProposedAction:
+      what we want to do, what it costs, what it replaces, and one tap to allow.
+  This is the whole product thesis — many triggers, one brain, one confirm loop.
+
+QUIET HOURS
+  No proactive message outside the household's configured waking hours. A
+  trigger that fires at 03:00 queues until morning.
+
+SPEND CAPS
+  Per-order and per-week ceilings, set by the user. A proposal over the cap is
+  shown but cannot be one-tap confirmed; it needs an explicit override.
+
+CONSTRAINTS INHERITED FROM SWIGGY (measured, not assumed)
+  - Food cart: ONE restaurant, ₹1000 hard cap on placement
+  - Instamart cart: bound to one address, ₹99 minimum
+  - Carts expire; always re-read before confirming or placing
+  - Order placement is NOT idempotent — every path goes through
+    placeOrderSafely() from @bawarchi/swiggy-kit
+  - No refresh tokens in v1.0: the access token dies after 5 days and
+    re-auth is interactive (phone + OTP). See BLOCKER-1 below.
+
+WHATSAPP 24-HOUR WINDOW
+  Free-form replies only within 24h of the user's last message. Every proactive
+  tool below needs an approved UTILITY template to open the conversation. All
+  sending goes through one sender interface so templates can land later without
+  touching feature code.
+
+
+--------------------------------------------------------------------------------
+PHASE 1 — THE SPINE
+--------------------------------------------------------------------------------
+
+[~] T1. ORDER BY CHAT
+    Trigger:  user messages "order biryani" / "get me lunch"
+    Does:     resolve address -> search -> show 3-5 options with price, rating,
+              distance, ETA -> user picks -> build cart -> show total ->
+              CONFIRM -> place -> track
+    User sees: a short list, then one confirm card, then live status
+    Swiggy:   get_addresses, search_restaurants, get_restaurant_menu,
+              search_menu, update_food_cart, get_food_cart, place_food_order,
+              track_food_order
+    Notes:    only recommend restaurants with availabilityStatus OPEN; always
+              surface distance for far ones; warn before switching restaurant
+              because that silently flushes the cart
+
+[ ] T2. PAY BY UPI IN CHAT
+    Trigger:  user picks UPI at the confirm step
+    Does:     fetch payment options -> place order (PENDING_PAYMENT) -> send the
+              bridgeUrl as a tap-to-pay link -> poll -> confirm -> track
+    User sees: "Pay ₹669 here" with a link that opens their UPI app
+    Swiggy:   get_payment_options, place_food_order, check_payment_status,
+              confirm_order
+    Notes:    NEVER ask for a UPI ID (NPCI). Cash is the fallback when UPI is
+              unavailable. runPaymentFlow() already handles the poll + confirm.
+
+[ ] T3. ORDER STATUS / "WHERE IS MY FOOD"
+    Trigger:  user asks, or the order reaches a new stage
+    Does:     one status read, phrased for a human
+    Swiggy:   track_food_order, track_order, get_food_orders
+    Notes:    poll no faster than every 10s; cancellation is NOT a tool —
+              tell the user to call 080-67466729
+
+[ ] T4. GROCERY BY CHAT
+    Trigger:  "order milk and bread"
+    Does:     search Instamart -> pick variants (pack size matters) -> cart ->
+              CONFIRM -> checkout -> track
+    Swiggy:   search_products, your_go_to_items, update_cart, get_cart,
+              checkout, track_order
+    Notes:    you add a VARIATION (spinId), never a parent product; ₹99 minimum;
+              suggest substitutions when a SKU is out of stock
+
+
+--------------------------------------------------------------------------------
+PHASE 2 — THE AGENT STARTS INITIATING
+--------------------------------------------------------------------------------
+
+[ ] T5. PANTRY MANIFEST
+    Trigger:  user says "we keep 2L milk, 12 eggs, atta"
+    Does:     conversational CRUD over a per-household list of staples, each
+              with a target quantity and a preferred SKU
+    User sees: "Added milk (2L) to your pantry. I'll watch it."
+    Notes:    this is the state every restock proposal reads from; no Swiggy
+              call at manifest time beyond resolving a preferred spinId
+
+[ ] T6. PANTRY RESTOCK PROPOSAL              <- the flagship "agent initiates"
+    Trigger:  daily cron
+    Does:     read manifest -> check go-to items and recent orders to infer
+              what has run down -> build a proposed cart -> propose
+    User sees: "Milk, eggs and curd are probably low. ₹214, delivered in 15 min.
+               Order? [Yes] [Change] [Not now]"
+    Swiggy:   your_go_to_items, search_products, update_cart, get_cart, checkout
+    Notes:    depends on BLOCKER-1. Consumption is INFERRED, not measured —
+              be honest in copy ("probably low"), and learn from rejections.
+
+[ ] T7. TIFFIN MODE (weekday lunch rotation)
+    Trigger:  weekday clock, e.g. 12:15
+    Does:     pick a lunch that respects a price cap and does not repeat the
+              cuisine from the last N days -> propose
+    User sees: "Lunch: Andhra meals from Nagarjuna, ₹320. [Yes] [Something else]"
+    Swiggy:   search_restaurants, search_menu, update_food_cart, place_food_order
+    Notes:    rotation state is ours; "something else" must produce a genuinely
+              different cuisine, not a reshuffle
+
+[ ] T8. SCHEDULED ORDERING
+    Trigger:  "order dinner at 8"
+    Does:     hold the intent -> wake at the time -> RE-VALIDATE the cart
+              (prices, stock, restaurant still open) -> re-confirm if anything
+              moved -> place
+    User sees: "Ordering your dinner now — still ₹540 from Meghana. [Stop]"
+    Notes:    never place from a stale cart. If anything changed, it becomes a
+              fresh proposal, not a silent adjustment. Depends on BLOCKER-1.
+
+
+--------------------------------------------------------------------------------
+PHASE 3 — THE SHOWPIECES
+--------------------------------------------------------------------------------
+
+[ ] T9. RECIPE / REEL LINK -> CART
+    Trigger:  user pastes a recipe URL or a cooking reel
+    Does:     extract the ingredient list -> subtract what the pantry already
+              has -> cart only the delta
+    User sees: "That paneer butter masala needs 6 things. You have 4.
+               Adding cream and kasuri methi — ₹96. [Yes]"
+    Swiggy:   search_products, update_cart, checkout
+    Notes:    the subtraction is what makes this feel intelligent rather than
+              like a shopping list generator
+
+[ ] T10. COOK-VS-ORDER ARBITRAGE
+    Trigger:  any food request where both are viable
+    Does:     price and time BOTH paths — ingredients via Instamart plus cook
+              time, against a comparable dish delivered — and present the
+              trade-off honestly
+    User sees: "Cook it: ₹180 of ingredients, ~40 min.
+               Order it: ₹340, here in 30. [Cook] [Order]"
+    Notes:    must not be rigged toward ordering. If cooking is genuinely
+              better value, say so — that is the trust-building moment.
+
+[ ] T11. GROUP ORDER
+    Trigger:  several people in a group thread say what they want
+    Does:     merge picks -> split across multiple carts when the ₹1000 cap
+              is hit -> place -> generate a per-person UPI link for their share
+    User sees: per-person "you owe ₹240" with a pay link
+    Swiggy:   update_food_cart, place_food_order x N, get_payment_options
+    Notes:    the ₹1000 cap makes multi-cart splitting mandatory, not optional.
+              Each cart is a separate non-idempotent placement — every one goes
+              through placeOrderSafely().
+
+[ ] T12. ELDER-CARE MODE
+    Trigger:  "add Amma's place" then "order her groceries"
+    Does:     manage a second household's address and pantry remotely; the
+              order goes to them, the confirmation and payment are mine
+    User sees: "Amma's pantry: rice and dal are low. ₹430 to her address,
+               paid by you. [Yes]"
+    Notes:    the confirm gate binds to MY consent, never theirs. Address
+              switching on Instamart requires clear_cart first.
+
+
+--------------------------------------------------------------------------------
+PHASE 4 — DEFERRED (do not build yet)
+--------------------------------------------------------------------------------
+
+[!] T13. DINEOUT CANCELLATION WAITLIST
+    Blocked on: Swiggy's explicit written blessing. Polling their booking
+    endpoints for freed slots is the kind of traffic pattern that gets
+    credentials revoked. Design the polite cadence, ask first, build after.
+
+[ ] T14. CALENDAR-TRIGGERED DINNER TIMING
+    Trigger:  calendar webhook — a late meeting moves dinner
+    Notes:    needs the calendar integration; the ordering half is just T8.
+
+[ ] T15. VOICE SURFACE (Bolna)
+    Notes:    voice needs a different response contract — short, no lists, no
+              markdown. Keep the proposal model, change only the renderer.
+
+
+--------------------------------------------------------------------------------
+CROSS-CUTTING SURFACES (not features, but the user meets them)
+--------------------------------------------------------------------------------
+
+[ ] S1. THE CONFIRM CARD
+    One consistent interactive message: what, how much, where to, and
+    [Yes] [Change] [No]. Every tool above renders into this. Getting it right
+    once is worth more than any individual feature.
+
+[ ] S2. FAILURE MESSAGES THAT ARE HONEST
+    Restaurant closed, item out of stock, payment failed, refund initiated,
+    address not serviceable — each needs plain-English copy and a next step.
+    swiggy-kit's classifier already gives us the code; the copy is ours.
+    Special case: "I'm not sure whether that order went through — please check
+    the Swiggy app" for the indeterminate placement outcome. Never guess here.
+
+[ ] S3. RECONNECT PROMPT
+    "Your Swiggy connection expired. Tap to reconnect." Needed every 5 days
+    because of BLOCKER-1. Should feel routine, not like a failure.
+
+[ ] S4. SPEND + HISTORY SUMMARY
+    "You've spent ₹4,200 on food this week, 60% delivery." Read-only, weekly,
+    and the natural place to surface the cook-vs-order savings from T10.
+
+
+--------------------------------------------------------------------------------
+OPEN BLOCKERS
+--------------------------------------------------------------------------------
+
+BLOCKER-1: NO REFRESH TOKENS IN SWIGGY MCP v1.0
+    The access token lasts 5 days and re-authentication is interactive
+    (phone + OTP in a browser). Every proactive tool — T6, T7, T8, T12, T14 —
+    assumes a valid token exists when a cron fires. It will not, every 5 days.
+
+    This is the single biggest design question in the product, because
+    "the agent initiates" is the entire thesis.
+
+    Options, none chosen yet:
+      a) Treat expiry as a first-class WhatsApp interaction (S3) and accept a
+         reconnect tap every 5 days
+      b) Pursue Swiggy's enterprise delegated-auth path
+      c) Wait for rolling refresh tokens, on their v1.1 roadmap
+
+BLOCKER-2: WRITE-PATH RESPONSES UNVERIFIED
+    Tool INPUTS are verified against production. Cart-mutation and
+    order-placement RESPONSES are still docs-derived, because checking them
+    against production means spending real money. Closes with staging access.
+
+
+--------------------------------------------------------------------------------
+BUILD ORDER
+--------------------------------------------------------------------------------
+
+    T1 -> T3 -> T2 -> T4          get the spine working end to end
+    S1, S2                        the surfaces every later tool reuses
+    T5 -> T6                      first "agent initiates" moment
+    T7 -> T8                      the clock-driven tools
+    T9 -> T10 -> T11 -> T12       the demo-worthy ones
+    T13-T15                       only after the above are solid
+
+Rationale: T1-T4 prove the plumbing. S1/S2 are built once and reused eleven
+times. T6 is the first moment the product does something no app does. T10 and
+T11 are the ones worth putting in a demo video.
