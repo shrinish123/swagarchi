@@ -66,6 +66,12 @@ export interface ProposedAction {
   kind: ProposalKind;
   /** Exactly what the user was shown. Kept so the audit trail is honest. */
   summary: string;
+  /**
+   * Where this order delivers. Part of the proposal, not looked up again at
+   * execution — the address the user approved on the card is the address the
+   * order goes to, even if their default changed in between.
+   */
+  addressId: string;
   cart: CartSnapshot;
   /** The hash the confirmation binds to. */
   cartHash: string;
@@ -116,6 +122,7 @@ export interface CreateProposalArgs {
   actorId: string;
   kind: ProposalKind;
   summary: string;
+  addressId: string;
   cart: CartSnapshot;
   now: number;
   ttlMs?: number;
@@ -127,6 +134,7 @@ export function createProposal(args: CreateProposalArgs): ProposedAction {
     actorId: args.actorId,
     kind: args.kind,
     summary: args.summary,
+    addressId: args.addressId,
     cart: args.cart,
     cartHash: hashCart(args.cart),
     createdAt: args.now,

@@ -245,8 +245,17 @@ senders behind an interface now — `SandboxSender` today, `TemplateSender` late
 **Phase 1 — spine.** Mock server ✅ → conformance harness ✅ → golden fixtures ✅ →
 `swiggy-kit` ✅ (normalizer, classifier, generated tool types, session/quota/retry,
 `placeOrderSafely`, `runPaymentFlow`) → `bawarchi-core`: confirmation gate ✅,
-trajectory linter ✅, agent loop ✅, state ✅ → **next**: the Kapso WhatsApp
-adapter (order-by-chat on the sandbox), then the trigger engine.
+trajectory linter ✅, agent loop ✅, state ✅, executor ✅ → **next**: the Kapso
+WhatsApp adapter (order-by-chat on the sandbox), then the trigger engine.
+
+`OrderExecutor` is the only token-to-order path — gate-wrapped cart re-read,
+payment options, order-history baseline, `placeOrderSafely`, bridgeUrl handoff,
+`runPaymentFlow`, one confirm. It emits structured events/outcomes and holds no
+user-facing wording; surfaces render. Shared by chat and (later) the trigger
+engine, so there is exactly one placement path. See ADR 0008 — which also
+records the R1 rework: the linter now requires confirmation *before* the order
+call and an execution event *somewhere* in the run, matching how the gate
+really emits.
 
 The agent loop runs on `claude-opus-5` with adaptive thinking. **The model has no
 tool that spends money** — reads and cart edits only, plus `propose_order`, which

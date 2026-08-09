@@ -82,6 +82,7 @@ describe('an order reaches Swiggy only through the gate', () => {
     const gate = new ConfirmationGate();
     const proposal = gate.propose(
       createProposal({
+        addressId: 'addr_home',
         id: 'p1',
         actorId: USER,
         kind: 'food_order',
@@ -126,6 +127,7 @@ describe('an order reaches Swiggy only through the gate', () => {
     const gate = new ConfirmationGate();
     gate.propose(
       createProposal({
+        addressId: 'addr_home',
         id: 'p1',
         actorId: USER,
         kind: 'food_order',
@@ -158,6 +160,7 @@ describe('an order reaches Swiggy only through the gate', () => {
     const gate = new ConfirmationGate();
     gate.propose(
       createProposal({
+        addressId: 'addr_home',
         id: 'p1',
         actorId: USER,
         kind: 'food_order',
@@ -190,7 +193,7 @@ describe('an order reaches Swiggy only through the gate', () => {
 
     const gate = new ConfirmationGate();
     gate.propose(
-      createProposal({ id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: snapshot!, now: Date.now() }),
+      createProposal({ addressId: 'addr_home', id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: snapshot!, now: Date.now() }),
     );
     const confirmed = gate.confirm('p1', readButton(CONFIRM_BUTTON_ID), USER);
     if (!confirmed.ok) throw new Error('expected a token');
@@ -226,7 +229,7 @@ describe('an order reaches Swiggy only through the gate', () => {
 
     const gate = new ConfirmationGate();
     gate.propose(
-      createProposal({ id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: snapshot!, now: Date.now() }),
+      createProposal({ addressId: 'addr_home', id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: snapshot!, now: Date.now() }),
     );
     const confirmed = gate.confirm('p1', readButton(CONFIRM_BUTTON_ID), USER);
     if (!confirmed.ok) throw new Error('expected a token');

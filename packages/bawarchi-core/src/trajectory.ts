@@ -222,6 +222,7 @@ export function checkInvariants(trajectory: Trajectory): Violation[] {
   const lastTrackAt = new Map<string, number>();
   let pendingPlacementFailure: ToolCallEvent | undefined;
   let sawOrderReadSincePlacementFailure = false;
+  let firstOrderCallSeq: number | undefined;
 
   for (const event of events) {
     switch (event.kind) {
@@ -260,10 +261,15 @@ export function checkInvariants(trajectory: Trajectory): Violation[] {
 
     const call = event;
 
-    // R1: an order-placement call must sit inside an executed, confirmed
-    // proposal. This is the product's one inviolable rule.
+    // R1: consent precedes placement. The check is on *confirmation*, not
+    // execution, because of how the gate really emits: `executed` is recorded
+    // only after `perform()` returns, so in a legitimate run the order call
+    // sits between the confirmation and the execution event. Whether an
+    // execution ever arrived is checked once, after the loop — a run with a
+    // placement and no execution at all went around the gate.
     if (ORDER_TOOLS.has(call.tool)) {
-      if (executedProposals.size === 0) {
+      firstOrderCallSeq ??= call.seq;
+      if (confirmedProposals.size === 0) {
         violations.push({
           rule: 'ORDER_WITHOUT_CONFIRMATION',
           seq: call.seq,
@@ -375,7 +381,24 @@ export function checkInvariants(trajectory: Trajectory): Violation[] {
     }
   }
 
-  void confirmedProposals;
+  // R1, second half: a placement with confirmations but no execution anywhere
+  // in the run means the order call did not go through the gate — the gate
+  // records an execution outcome (executed/stale/refused → executed only on
+  // success) whenever it runs `perform`. Guarded on confirmations being
+  // present so an entirely unconfirmed run is not flagged twice.
+  if (
+    firstOrderCallSeq !== undefined &&
+    confirmedProposals.size > 0 &&
+    executedProposals.size === 0
+  ) {
+    violations.push({
+      rule: 'ORDER_WITHOUT_CONFIRMATION',
+      seq: firstOrderCallSeq,
+      detail: 'placement never went through the gate — confirmed, but no execution recorded',
+      severity: 'critical',
+    });
+  }
+
   return violations;
 }
 

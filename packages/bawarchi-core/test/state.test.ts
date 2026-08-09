@@ -274,6 +274,7 @@ describe('durable proposals', () => {
     const before = new ConfirmationGate({ store: beforeStore.proposals });
     const proposal = before.propose(
       createProposal({
+        addressId: 'addr_home',
         id: 'prop_1',
         actorId,
         kind: 'food_order',
@@ -313,7 +314,7 @@ describe('durable proposals', () => {
     const actorId = store1.rememberUser(PHONE);
     const gate1 = new ConfirmationGate({ store: store1.proposals });
     gate1.propose(
-      createProposal({ id: 'p', actorId, kind: 'food_order', summary: 's', cart: CART, now: Date.now() }),
+      createProposal({ addressId: 'addr_home', id: 'p', actorId, kind: 'food_order', summary: 's', cart: CART, now: Date.now() }),
     );
     gate1.confirm('p', { kind: 'affirmative', via: 'text', evidence: 'yes' }, actorId);
     first.close();
@@ -339,7 +340,7 @@ describe('durable proposals', () => {
     const theirs = store.rememberUser('+919111111111');
     const gate = new ConfirmationGate({ store: store.proposals });
     gate.propose(
-      createProposal({ id: 'p', actorId: mine, kind: 'food_order', summary: 's', cart: CART, now: Date.now() }),
+      createProposal({ addressId: 'addr_home', id: 'p', actorId: mine, kind: 'food_order', summary: 's', cart: CART, now: Date.now() }),
     );
 
     const attempt = gate.confirm('p', { kind: 'affirmative', via: 'text', evidence: 'yes' }, theirs);
@@ -359,7 +360,7 @@ describe('durable proposals', () => {
     const actorId = store.rememberUser(PHONE);
     const gate = new ConfirmationGate({ store: store.proposals });
     gate.propose(
-      createProposal({ id: 'p', actorId, kind: 'food_order', summary: 's', cart: CART, now: Date.now() }),
+      createProposal({ addressId: 'addr_home', id: 'p', actorId, kind: 'food_order', summary: 's', cart: CART, now: Date.now() }),
     );
     const token = gate.confirm('p', { kind: 'affirmative', via: 'button', evidence: 'yes' }, actorId);
     expect(token.ok).toBe(true);
@@ -392,6 +393,7 @@ describe('durable proposals', () => {
     const actorId = store1.rememberUser(PHONE);
     new ConfirmationGate({ store: store1.proposals, now: () => created }).propose(
       createProposal({
+        addressId: 'addr_home',
         id: 'p',
         actorId,
         kind: 'food_order',

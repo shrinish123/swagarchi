@@ -23,6 +23,7 @@ function setup(overrides: { now?: () => number } = {}) {
   const gate = new ConfirmationGate({ now: overrides.now ?? (() => 1_000) });
   const proposal = gate.propose(
     createProposal({
+        addressId: 'addr_home',
       id: 'p1',
       actorId: USER,
       kind: 'food_order',
@@ -76,7 +77,7 @@ describe('the gate: nothing executes without a real yes', () => {
     let clock = 1_000;
     const gate = new ConfirmationGate({ now: () => clock });
     gate.propose(
-      createProposal({ id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: CART, now: clock }),
+      createProposal({ addressId: 'addr_home', id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: CART, now: clock }),
     );
     // A yes to a tiffin suggestion from hours ago is not consent to order now.
     clock += 20 * 60 * 1000;
@@ -205,7 +206,7 @@ describe('the gate: one yes buys exactly one order', () => {
     let clock = 1_000;
     const gate = new ConfirmationGate({ now: () => clock, tokenTtlMs: 60_000 });
     gate.propose(
-      createProposal({ id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: CART, now: clock }),
+      createProposal({ addressId: 'addr_home', id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: CART, now: clock }),
     );
     const confirmed = gate.confirm('p1', yes, USER);
     if (!confirmed.ok) throw new Error('expected a token');
@@ -257,7 +258,7 @@ describe('the gate: consent is to a specific cart', () => {
     };
     const gate = new ConfirmationGate({ now: () => 1_000 });
     gate.propose(
-      createProposal({ id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: withOption, now: 1_000 }),
+      createProposal({ addressId: 'addr_home', id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: withOption, now: 1_000 }),
     );
     const confirmed = gate.confirm('p1', yes, USER);
     if (!confirmed.ok) throw new Error('expected a token');
@@ -307,7 +308,7 @@ describe('the gate: consent is to a specific cart', () => {
 
     const gate = new ConfirmationGate({ now: () => 1_000 });
     gate.propose(
-      createProposal({ id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: twoLines, now: 1_000 }),
+      createProposal({ addressId: 'addr_home', id: 'p1', actorId: USER, kind: 'food_order', summary: 's', cart: twoLines, now: 1_000 }),
     );
     const confirmed = gate.confirm('p1', yes, USER);
     if (!confirmed.ok) throw new Error('expected a token');

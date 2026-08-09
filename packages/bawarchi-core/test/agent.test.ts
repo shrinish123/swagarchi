@@ -39,7 +39,13 @@ function calls(
   const content: Anthropic.ContentBlock[] = [];
   if (said) content.push({ type: 'text', text: said, citations: null });
   for (const [i, use] of uses.entries()) {
-    content.push({ type: 'tool_use', id: `toolu_${++messageId}_${i}`, name: use.name, input: use.input });
+    content.push({
+      type: 'tool_use',
+      id: `toolu_${++messageId}_${i}`,
+      name: use.name,
+      input: use.input,
+      caller: { type: 'direct' },
+    });
   }
   return message(content, 'tool_use');
 }
@@ -603,7 +609,7 @@ describe('request construction', () => {
       [
         { type: 'thinking', thinking: 'weighing options', signature: 'sig' } as never,
         { type: 'text', text: 'Checking.', citations: null },
-        { type: 'tool_use', id: 'toolu_x', name: 'food__get_food_cart', input: {} },
+        { type: 'tool_use', id: 'toolu_x', name: 'food__get_food_cart', input: {}, caller: { type: 'direct' } },
       ],
       'tool_use',
     );

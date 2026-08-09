@@ -1,0 +1,1 @@
+ALTER TABLE `proposals` ADD `address_id` text NOT NULL;

@@ -47,6 +47,8 @@ export const proposals = sqliteTable(
     kind: text('kind').notNull(),
     /** Exactly what the user was shown. The audit trail depends on it. */
     summary: text('summary').notNull(),
+    /** Delivery address id as approved. An id, never an address. */
+    addressId: text('address_id').notNull(),
     /** `CartSnapshot` as JSON — ids, quantities, and paise. No addresses. */
     cartJson: text('cart_json').notNull(),
     cartHash: text('cart_hash').notNull(),

@@ -96,6 +96,14 @@ export type {
   RuleId,
 } from './trajectory.js';
 
+export { OrderExecutor } from './executor.js';
+export type {
+  ExecutorOptions,
+  ExecutorEvent,
+  ExecutionOutcome,
+  PaymentChoice,
+} from './executor.js';
+
 export { MemoryProposalStore } from './proposal-store.js';
 export type { ProposalStore, ProposalPatch } from './proposal-store.js';
 

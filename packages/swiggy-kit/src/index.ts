@@ -30,7 +30,7 @@ export type { RetryPolicy, QuotaConfig, Attempt, RetryOutcome } from './retry.js
 // The two guards
 export { placeOrderSafely, extractOrderRefs } from './place.js';
 export type { PlaceOptions, PlacementOutcome, PlacementEvent, OrderRef } from './place.js';
-export { runPaymentFlow, confirmArgs, toPlacedUpiOrder } from './payment.js';
+export { runPaymentFlow, confirmArgs, toPlacedUpiOrder, toPaymentStatusRead } from './payment.js';
 export type {
   PaymentFlowOptions,
   PaymentOutcome,

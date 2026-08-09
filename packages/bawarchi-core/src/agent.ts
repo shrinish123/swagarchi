@@ -406,6 +406,7 @@ export class BawarchiAgent {
       actorId,
       kind: domain === 'food' ? 'food_order' : 'instamart_order',
       summary,
+      addressId,
       cart,
       now: this.now(),
       ...(this.options.proposalTtlMs !== undefined ? { ttlMs: this.options.proposalTtlMs } : {}),

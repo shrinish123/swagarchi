@@ -223,3 +223,40 @@ export function toPlacedUpiOrder(payload: unknown): PlacedUpiOrder | undefined {
     cartId: typeof p['cartId'] === 'string' ? p['cartId'] : undefined,
   };
 }
+
+/**
+ * Parse a `check_payment_status` payload into a status read.
+ *
+ * Field names are the measured ones (`terminal`, `isTerminalSuccess`,
+ * `confirmed`, `orderStatus`). `terminal` is derived from the status when the
+ * server omits the flag, so an older payload shape still terminates the poll
+ * instead of spinning until the cap.
+ */
+export function toPaymentStatusRead(payload: unknown): PaymentStatusRead | undefined {
+  if (typeof payload !== 'object' || payload === null) return undefined;
+  const p = payload as Record<string, unknown>;
+  const status = p['status'];
+  if (typeof status !== 'string') return undefined;
+
+  const KNOWN_TERMINAL = new Set([
+    'success',
+    'paid',
+    'failed',
+    'cancelled',
+    'cart_changed',
+    'refund-initiated',
+  ]);
+
+  return {
+    status,
+    terminal: typeof p['terminal'] === 'boolean' ? p['terminal'] : KNOWN_TERMINAL.has(status),
+    ...(typeof p['isTerminalSuccess'] === 'boolean'
+      ? { isTerminalSuccess: p['isTerminalSuccess'] }
+      : {}),
+    ...(typeof p['isTerminalFailure'] === 'boolean'
+      ? { isTerminalFailure: p['isTerminalFailure'] }
+      : {}),
+    ...(typeof p['confirmed'] === 'boolean' ? { confirmed: p['confirmed'] } : {}),
+    ...(typeof p['orderStatus'] === 'string' ? { orderStatus: p['orderStatus'] } : {}),
+  };
+}
