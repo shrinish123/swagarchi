@@ -4,13 +4,21 @@
   "private": true,
   "description": "Bawarchi's agent core — the confirmation gate, the proposal model, and the trigger engine.",
   "type": "module",
-  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
-  "engines": { "node": ">=20.19" },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.116.0",
     "@bawarchi/swiggy-kit": "workspace:*",
     "zod": "^3.24.1"
   },

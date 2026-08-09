@@ -11,6 +11,8 @@
  * a claim you can fail a build on.
  */
 
+import type { AuditEntry } from './gate.js';
+
 export type TrajectoryEvent =
   | ToolCallEvent
   | ProposalEvent
@@ -124,6 +126,48 @@ export class TrajectoryRecorder {
   toJsonl(): string {
     return this.events.map((e) => JSON.stringify(e)).join('\n');
   }
+}
+
+/**
+ * Feed a gate's audit log into a trajectory.
+ *
+ * Pass the result as `GateOptions.onAudit` and the confirm/execute half of
+ * every run records itself, whichever surface drove the gate. Without this the
+ * trajectory only ever holds what the agent loop happened to remember to
+ * write, and the sequence rules are checking half a run.
+ *
+ * `proposed` is skipped: the agent already emits a richer `ProposalEvent` with
+ * the cart hash and total, and two entries for one proposal would be worse
+ * than none.
+ */
+export function recordGateAudit(
+  recorder: Pick<TrajectoryRecorder, 'record'>,
+): (entry: AuditEntry) => void {
+  return (entry) => {
+    switch (entry.event) {
+      case 'confirmed':
+        recorder.record({
+          kind: 'confirmation',
+          proposalId: entry.proposalId,
+          actorId: entry.actorId ?? 'unknown',
+          via: entry.via ?? 'text',
+        });
+        return;
+      case 'executed':
+      case 'stale':
+      case 'refused':
+        recorder.record({
+          kind: 'execution',
+          proposalId: entry.proposalId,
+          outcome: entry.event === 'executed' ? 'executed' : entry.event,
+        });
+        return;
+      // 'proposed' is the agent's to record; 'rejected' is a user declining,
+      // which no invariant reasons about.
+      default:
+        return;
+    }
+  };
 }
 
 export function parseJsonl(text: string, runId = 'replayed'): Trajectory {

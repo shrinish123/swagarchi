@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCHEMA_DIR = join(HERE, '..', '..', 'swiggy-conformance', 'schemas');
 const OUT = join(HERE, '..', 'src', 'generated', 'tools.ts');
+const OUT_SCHEMAS = join(HERE, '..', 'src', 'generated', 'schemas.ts');
 
 interface JsonSchema {
   type?: string | string[];
@@ -181,9 +182,68 @@ async function main(): Promise<void> {
 
   await mkdir(dirname(OUT), { recursive: true });
   await writeFile(OUT, `${out.join('\n')}\n`);
+  await writeFile(OUT_SCHEMAS, renderSchemas(captures));
 
   const total = captures.reduce((n, c) => n + c.tools.length, 0);
   process.stdout.write(`Generated ${total} tool input types → ${OUT}\n`);
+  process.stdout.write(`Generated ${total} tool schemas → ${OUT_SCHEMAS}\n`);
+}
+
+/**
+ * The same capture, emitted as data rather than types.
+ *
+ * Types serve our own call sites; this serves anyone handing Swiggy's tools to
+ * an LLM. Descriptions are passed through **verbatim** — they are the server's
+ * own contract text, and paraphrasing them is how a client ends up believing
+ * something the server does not do.
+ */
+function renderSchemas(captures: Captured[]): string {
+  const out: string[] = [];
+  out.push('/**');
+  out.push(' * GENERATED FILE — do not edit by hand.');
+  out.push(' *');
+  out.push(' * The live tool catalogue as data: name, description, and input schema,');
+  out.push(" * exactly as `tools/list` returned them. Descriptions are Swiggy's own text,");
+  out.push(' * unedited — they document the real contract, including its quirks.');
+  out.push(' *');
+  out.push(` * Source capture dates: ${captures.map((c) => `${c.domain} ${c.capturedAt}`).join(', ')}`);
+  out.push(' */');
+  out.push('');
+  out.push('export interface SwiggyToolSchema {');
+  out.push('  readonly name: string;');
+  out.push('  readonly description: string;');
+  out.push('  /** JSON Schema, refs already inlined at capture time. */');
+  out.push('  readonly inputSchema: Readonly<Record<string, unknown>>;');
+  out.push('}');
+  out.push('');
+
+  for (const capture of captures) {
+    const label = capture.domain.toUpperCase();
+    out.push(`export const ${label}_TOOL_SCHEMAS: readonly SwiggyToolSchema[] = ${JSON.stringify(
+      capture.tools.map((t) => ({
+        name: t.name,
+        description: t.description,
+        inputSchema: t.inputSchema,
+      })),
+      null,
+      2,
+    )};`);
+    out.push('');
+  }
+
+  out.push('export const TOOL_SCHEMAS_BY_DOMAIN = {');
+  out.push('  food: FOOD_TOOL_SCHEMAS,');
+  out.push('  instamart: INSTAMART_TOOL_SCHEMAS,');
+  out.push('} as const;');
+  out.push('');
+  out.push('export function toolSchema(');
+  out.push("  domain: 'food' | 'instamart',");
+  out.push('  name: string,');
+  out.push('): SwiggyToolSchema | undefined {');
+  out.push('  return TOOL_SCHEMAS_BY_DOMAIN[domain].find((tool) => tool.name === name);');
+  out.push('}');
+  out.push('');
+  return out.join('\n');
 }
 
 void main().catch((err: unknown) => {

@@ -75,6 +75,12 @@ export interface AuditEntry {
   event: 'proposed' | 'confirmed' | 'rejected' | 'executed' | 'stale' | 'refused';
   proposalId: string;
   detail?: string;
+  /**
+   * Structured on purpose. `detail` is prose for a human reading the log; a
+   * consumer that needs to know *who* confirmed should not have to parse it.
+   */
+  actorId?: string;
+  via?: 'button' | 'text';
 }
 
 export interface GateOptions {
@@ -186,6 +192,8 @@ export class ConfirmationGate {
       event: 'confirmed',
       proposalId,
       detail: `${actorId} via ${assent.via}: ${assent.evidence}`,
+      actorId,
+      via: assent.via,
     });
     return { ok: true, token };
   }

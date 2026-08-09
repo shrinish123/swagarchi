@@ -244,8 +244,15 @@ senders behind an interface now — `SandboxSender` today, `TemplateSender` late
 
 **Phase 1 — spine.** Mock server ✅ → conformance harness ✅ → golden fixtures ✅ →
 `swiggy-kit` ✅ (normalizer, classifier, generated tool types, session/quota/retry,
-`placeOrderSafely`, `runPaymentFlow`) → **next**: `bawarchi-core` — the agent loop
-with the confirmation gate, and order-by-chat on the WhatsApp sandbox.
+`placeOrderSafely`, `runPaymentFlow`) → `bawarchi-core`: confirmation gate ✅,
+trajectory linter ✅, agent loop ✅ → **next**: state (SQLite/Drizzle), trigger
+engine, and the Kapso WhatsApp adapter — order-by-chat on the sandbox.
+
+The agent loop runs on `claude-opus-5` with adaptive thinking. **The model has no
+tool that spends money** — reads and cart edits only, plus `propose_order`, which
+asks a human and ends the turn. Placement and the whole payment sequence are
+executor-owned and sit behind a runtime denylist, not just an omission from the
+tool list. See ADR 0006.
 
 **Phase 2 — triggers.** Pantry manifest CRUD via chat → daily check → low-stock
 proposal → one-tap confirm → Instamart order. Tiffin mode (weekday 12:15, cuisine

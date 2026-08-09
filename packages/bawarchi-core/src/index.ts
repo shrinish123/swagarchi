@@ -43,6 +43,33 @@ export type { Assent } from './assent.js';
 
 export { foodCartToSnapshot, instamartCartToSnapshot, describeCart } from './cart.js';
 
+export { BawarchiAgent, DEFAULT_MODEL } from './agent.js';
+export type {
+  AgentOptions,
+  AgentTurn,
+  SwiggyCall,
+  TurnInput,
+  TurnOutcome,
+  TurnUsage,
+} from './agent.js';
+
+export {
+  buildToolSurface,
+  assertDispatchable,
+  exposedNameFor,
+  parseExposedName,
+  ForbiddenToolError,
+  FORBIDDEN_TOOLS,
+  READ_TOOLS,
+  CART_TOOLS,
+  PROPOSE_TOOL,
+  PROPOSE_TOOL_NAME,
+} from './tools.js';
+export type { ToolSurface, ToolSurfaceOptions, ExposedTool, ToolAccess } from './tools.js';
+
+export { BAWARCHI_SYSTEM_PROMPT, renderContext } from './prompt.js';
+export type { TurnContext } from './prompt.js';
+
 export {
   TrajectoryRecorder,
   checkInvariants,

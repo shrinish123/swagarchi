@@ -42,3 +42,10 @@ export type {
 
 // Generated from the live tool schemas
 export * from './generated/tools.js';
+export {
+  FOOD_TOOL_SCHEMAS,
+  INSTAMART_TOOL_SCHEMAS,
+  TOOL_SCHEMAS_BY_DOMAIN,
+  toolSchema,
+} from './generated/schemas.js';
+export type { SwiggyToolSchema } from './generated/schemas.js';
