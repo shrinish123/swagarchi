@@ -245,14 +245,25 @@ senders behind an interface now — `SandboxSender` today, `TemplateSender` late
 **Phase 1 — spine.** Mock server ✅ → conformance harness ✅ → golden fixtures ✅ →
 `swiggy-kit` ✅ (normalizer, classifier, generated tool types, session/quota/retry,
 `placeOrderSafely`, `runPaymentFlow`) → `bawarchi-core`: confirmation gate ✅,
-trajectory linter ✅, agent loop ✅ → **next**: state (SQLite/Drizzle), trigger
-engine, and the Kapso WhatsApp adapter — order-by-chat on the sandbox.
+trajectory linter ✅, agent loop ✅, state ✅ → **next**: the Kapso WhatsApp
+adapter (order-by-chat on the sandbox), then the trigger engine.
 
 The agent loop runs on `claude-opus-5` with adaptive thinking. **The model has no
 tool that spends money** — reads and cart edits only, plus `propose_order`, which
 asks a human and ends the turn. Placement and the whole payment sequence are
 executor-owned and sit behind a runtime denylist, not just an omission from the
 tool list. See ADR 0006.
+
+State is SQLite via Drizzle (`openDatabase`, `BawarchiStore`). Two constraints
+shape it: **identity is a peppered hash everywhere except one sealed column** —
+`actorId` is already a digest by the time the agent or gate sees it — and
+**`tool_calls` has no column for a payload**, so the no-bodies-in-logs rule is
+structural. Proposals persist so a confirmation tapped after a restart still
+works; the store is *synchronous* because the gate's single-use token check
+must not contain a suspension point. See ADR 0007.
+
+Set `BAWARCHI_ID_PEPPER` and `BAWARCHI_DB_KEY` (both 32 bytes, base64) — the
+process refuses to start without them, on purpose.
 
 **Phase 2 — triggers.** Pantry manifest CRUD via chat → daily check → low-stock
 proposal → one-tap confirm → Instamart order. Tiffin mode (weekday 12:15, cuisine

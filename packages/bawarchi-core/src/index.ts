@@ -95,3 +95,32 @@ export type {
   Violation,
   RuleId,
 } from './trajectory.js';
+
+export { MemoryProposalStore } from './proposal-store.js';
+export type { ProposalStore, ProposalPatch } from './proposal-store.js';
+
+export { openDatabase } from './db/client.js';
+export type { BawarchiDb, OpenOptions, OpenedDatabase } from './db/client.js';
+export { BawarchiStore, SqliteProposalStore } from './db/store.js';
+export type { StoreOptions, RecordedOrder, RecordedToolCall } from './db/store.js';
+export {
+  loadIdentitySecrets,
+  ephemeralSecrets,
+  normalisePhone,
+  userKey,
+  logKey,
+  sealPhone,
+  openPhone,
+  sameUserKey,
+  PEPPER_ENV,
+  KEY_ENV,
+} from './db/identity.js';
+export type { IdentitySecrets } from './db/identity.js';
+export * as dbSchema from './db/schema.js';
+export type {
+  UserRow,
+  ProposalRow,
+  OrderRow,
+  MessageRow,
+  ToolCallRow,
+} from './db/schema.js';

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { Assent } from './assent.js';
 import { hashCart, isExpired } from './proposal.js';
 import type { CartSnapshot, ProposedAction } from './proposal.js';
+import { MemoryProposalStore } from './proposal-store.js';
+import type { ProposalPatch, ProposalStore } from './proposal-store.js';
 
 /**
  * The confirmation gate.
@@ -91,13 +93,28 @@ export interface GateOptions {
    */
   tokenTtlMs?: number;
   onAudit?: (entry: AuditEntry) => void;
+  /**
+   * Where proposals live. Defaults to memory; pass a `SqliteProposalStore` so a
+   * confirmation tapped after a restart still finds something to confirm.
+   *
+   * Must be synchronous — see the note on `ProposalStore`.
+   */
+  store?: ProposalStore;
 }
 
 const DEFAULT_TOKEN_TTL_MS = 5 * 60 * 1000;
 
 export class ConfirmationGate {
-  private readonly proposals = new Map<string, ProposedAction>();
-  /** Token id → token. Removed on use, which is what makes it single-use. */
+  private readonly proposals: ProposalStore;
+  /**
+   * Token id → token. Removed on use, which is what makes it single-use.
+   *
+   * Deliberately **not** persisted. A token is minted and spent inside one
+   * webhook handler, so durability buys nothing — while a token that outlived
+   * the process would be a bearer credential sitting in a table, and a crash
+   * mid-execute would leave it spendable. In memory it dies with the process,
+   * which is the failure direction we want.
+   */
   private readonly liveTokens = new Map<string, ConfirmationToken>();
   private readonly audit: AuditEntry[] = [];
   private readonly now: () => number;
@@ -108,11 +125,12 @@ export class ConfirmationGate {
     this.now = options.now ?? Date.now;
     this.tokenTtlMs = options.tokenTtlMs ?? DEFAULT_TOKEN_TTL_MS;
     this.onAudit = options.onAudit;
+    this.proposals = options.store ?? new MemoryProposalStore();
   }
 
   /** Register a proposal that has been shown to the user. */
   propose(proposal: ProposedAction): ProposedAction {
-    this.proposals.set(proposal.id, proposal);
+    this.proposals.put(proposal);
     this.record({ at: this.now(), event: 'proposed', proposalId: proposal.id });
     return proposal;
   }
@@ -152,7 +170,7 @@ export class ConfirmationGate {
     }
     if (assent.kind !== 'affirmative') {
       if (assent.kind === 'negative') {
-        proposal.status = 'rejected';
+        this.transition(proposal, { status: 'rejected' });
         this.record({ at: now, event: 'rejected', proposalId, detail: assent.evidence });
       }
       return {
@@ -169,7 +187,7 @@ export class ConfirmationGate {
       return { ok: false, reason: 'not-pending', detail: proposal.status };
     }
     if (isExpired(proposal, now)) {
-      proposal.status = 'expired';
+      this.transition(proposal, { status: 'expired' });
       return { ok: false, reason: 'proposal-expired', detail: proposalId };
     }
 
@@ -185,7 +203,7 @@ export class ConfirmationGate {
       via: assent.via,
     };
 
-    proposal.status = 'confirmed';
+    this.transition(proposal, { status: 'confirmed', confirmedAt: now, confirmedVia: assent.via });
     this.liveTokens.set(token.id, token);
     this.record({
       at: now,
@@ -212,8 +230,13 @@ export class ConfirmationGate {
   ): Promise<ExecuteResult<T>> {
     const now = this.now();
 
-    // Consume synchronously, before any await. Two taps arriving in the same
-    // tick must not both get past this line.
+    // Read-and-delete, with no suspension point between them. That gap is the
+    // whole hazard: two taps in the same tick both reach here, and if either
+    // can read a live token before the other deletes it, both place the order.
+    // (An `await` *before* the read is harmless — the resumptions are ordered,
+    // so the first one still reads and deletes in one uninterrupted slice. It
+    // is specifically the read→delete gap that must stay closed, which is why
+    // `ProposalStore` is a synchronous interface.)
     const live = this.liveTokens.get(token.id);
     if (!live) {
       this.record({
@@ -256,7 +279,7 @@ export class ConfirmationGate {
     if (actualHash !== token.cartHash) {
       // The user edited in the Swiggy app, or stock or price moved. Their yes
       // was to a different cart, so it does not carry.
-      proposal.status = 'stale';
+      this.transition(proposal, { status: 'stale' });
       this.record({
         at: now,
         event: 'stale',
@@ -267,7 +290,7 @@ export class ConfirmationGate {
     }
 
     const value = await perform();
-    proposal.status = 'executed';
+    this.transition(proposal, { status: 'executed', executedAt: this.now() });
     this.record({ at: now, event: 'executed', proposalId: proposal.id });
     return { status: 'executed', value };
   }
@@ -276,9 +299,9 @@ export class ConfirmationGate {
   expireStale(): number {
     const now = this.now();
     let expired = 0;
-    for (const proposal of this.proposals.values()) {
-      if (proposal.status === 'pending' && isExpired(proposal, now)) {
-        proposal.status = 'expired';
+    for (const proposal of this.proposals.pending()) {
+      if (isExpired(proposal, now)) {
+        this.transition(proposal, { status: 'expired' });
         expired += 1;
       }
     }
@@ -286,6 +309,19 @@ export class ConfirmationGate {
       if (now >= token.expiresAt) this.liveTokens.delete(id);
     }
     return expired;
+  }
+
+  /**
+   * Move a proposal's status, in the store and on the caller's copy.
+   *
+   * Both, because a caller holding the object it passed to `propose()` should
+   * see the transition, and a caller that re-reads should see it too. Writing
+   * only the object was the bug this method exists to prevent — with a
+   * persistent store, a bare `proposal.status = ...` updates nothing.
+   */
+  private transition(proposal: ProposedAction, patch: ProposalPatch): void {
+    proposal.status = patch.status;
+    this.proposals.update(proposal.id, patch);
   }
 
   private record(entry: AuditEntry): void {

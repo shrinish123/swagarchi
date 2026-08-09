@@ -9,3 +9,8 @@ coverage/
 .DS_Store
 .vitest-cache/
 reports/
+
+# Local household state. Contains a sealed phone number and conversation history.
+*.db
+*.db-wal
+*.db-shm

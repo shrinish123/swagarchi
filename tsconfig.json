@@ -8,6 +8,7 @@
     "packages/*/test/**/*.ts",
     "packages/*/examples/**/*.ts",
     "packages/*/scripts/**/*.ts",
+    "packages/*/drizzle.config.ts",
     "vitest.config.ts"
   ]
 }
