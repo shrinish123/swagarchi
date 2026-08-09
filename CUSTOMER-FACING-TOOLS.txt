@@ -112,7 +112,8 @@ PHASE 2 — THE AGENT STARTS INITIATING
     User sees: "Milk, eggs and curd are probably low. ₹214, delivered in 15 min.
                Order? [Yes] [Change] [Not now]"
     Swiggy:   your_go_to_items, search_products, update_cart, get_cart, checkout
-    Notes:    depends on BLOCKER-1. Consumption is INFERRED, not measured —
+    Notes:    needs the day-4 reconnect nudge (RISK-1) or it dies weekly.
+              Consumption is INFERRED, not measured —
               be honest in copy ("probably low"), and learn from rejections.
 
 [ ] T7. TIFFIN MODE (weekday lunch rotation)
@@ -131,7 +132,9 @@ PHASE 2 — THE AGENT STARTS INITIATING
               moved -> place
     User sees: "Ordering your dinner now — still ₹540 from Meghana. [Stop]"
     Notes:    never place from a stale cart. If anything changed, it becomes a
-              fresh proposal, not a silent adjustment. Depends on BLOCKER-1.
+              fresh proposal, not a silent adjustment.
+              Refuse to schedule beyond the token's expiry and say why — that
+              case cannot be rescued by a reconnect prompt (RISK-1).
 
 
 --------------------------------------------------------------------------------
@@ -222,22 +225,47 @@ CROSS-CUTTING SURFACES (not features, but the user meets them)
 
 
 --------------------------------------------------------------------------------
-OPEN BLOCKERS
+OPEN RISKS
 --------------------------------------------------------------------------------
 
-BLOCKER-1: NO REFRESH TOKENS IN SWIGGY MCP v1.0
-    The access token lasts 5 days and re-authentication is interactive
-    (phone + OTP in a browser). Every proactive tool — T6, T7, T8, T12, T14 —
-    assumes a valid token exists when a cron fires. It will not, every 5 days.
+RISK-1: 5-DAY TOKEN, NO REFRESH GRANT   (downgraded from blocker, 2026-08-09)
+    MEASURED: the access token lasts exactly 5.00 days. There is no refresh
+    grant in v1.0.
 
-    This is the single biggest design question in the product, because
-    "the agent initiates" is the entire thesis.
+    DOCUMENTED (not yet verified): the user SESSION is 30 days, sliding on use,
+    and Swiggy's troubleshooting table says an expired token needs only
+    "silent re-auth if session still valid". Full phone + OTP is the 419
+    session-revoked case, not the routine 401 one.
 
-    Options, none chosen yet:
-      a) Treat expiry as a first-class WhatsApp interaction (S3) and accept a
-         reconnect tap every 5 days
-      b) Pursue Swiggy's enterprise delegated-auth path
-      c) Wait for rolling refresh tokens, on their v1.1 roadmap
+    So reconnect is ONE TAP for an active user — a browser round-trip that
+    redirects straight back — not an OTP every five days. An earlier draft of
+    this file overstated it.
+
+    Where it does not matter:
+      User-initiated tools (T1-T4). An expired token surfaces inside a live
+      conversation, so we prompt to reconnect right there, inside the 24-hour
+      WhatsApp window. No template needed.
+
+    Where it does:
+      Proactive crons (T6, T7, T8). Five days is exactly one work week, so
+      tiffin mode would fail roughly weekly AT LUNCHTIME, with the user
+      expecting food. A silent failure at mealtime is worse than no feature.
+
+    Mitigation (mostly solves it):
+      Expiry is deterministic — we store expiresAt. On day 4, during any live
+      conversation, prompt for a reconnect (S3). One tap, new 5-day token, and
+      the cron never meets a dead one. Works without a template as long as the
+      user talks to Bawarchi once every 5 days, which a daily food agent gets.
+
+    Residual, genuinely unsolved:
+      a) A user silent for 5+ days: their cron dies and only an approved
+         UTILITY template can reach them to ask for a reconnect.
+      b) T8 scheduled orders further out than the token lives. Cannot be fixed
+         by prompting. Refuse to schedule past expiry and say why, rather than
+         accepting and failing later.
+
+    To verify the silent-re-auth claim: next `pnpm conformance:login` within
+    30 days of the last one — if the browser does not ask for an OTP, confirmed.
 
 BLOCKER-2: WRITE-PATH RESPONSES UNVERIFIED
     Tool INPUTS are verified against production. Cart-mutation and
