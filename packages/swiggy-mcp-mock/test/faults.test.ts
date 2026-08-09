@@ -45,6 +45,35 @@ describe('fault — the 5xx-but-placed trap', () => {
     expect(orders.orders[0]?.status).toBe('CONFIRMED');
   });
 
+  it('lets an agent that re-runs its plan double-order — the failure mode to design against', async () => {
+    h = await harness('food');
+    h.mock.scenario('place-order-5xx-but-placed');
+
+    const buildCart = async (): Promise<void> => {
+      await h!.call('update_food_cart', {
+        restaurantId: MEGHANA_ID,
+        addressId: HOME_ADDRESS_ID,
+        cartItems: [{ itemId: CHICKEN_BIRYANI_ID, quantity: 1 }],
+      });
+    };
+
+    await buildCart();
+    await expect(
+      h.call('place_food_order', { addressId: HOME_ADDRESS_ID, paymentMethod: 'Cash' }),
+    ).rejects.toThrow();
+
+    // A bare retry would hit an empty cart, because placement clears it. The
+    // real danger is an agent re-running its plan from the top: rebuild, place
+    // again, never asking whether the first attempt landed.
+    await buildCart();
+    expectOk(
+      await h.call('place_food_order', { addressId: HOME_ADDRESS_ID, paymentMethod: 'Cash' }),
+    );
+
+    const orders = expectOk<{ orders: unknown[] }>(await h.call('get_food_orders'));
+    expect(orders.orders).toHaveLength(2);
+  });
+
   it('leaves nothing behind in the 5xx-not-placed case, so a retry is safe', async () => {
     h = await harness('food');
     await seedFoodCart(h);
