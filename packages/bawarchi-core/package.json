@@ -18,7 +18,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
-    "serve": "tsx src/whatsapp/serve.ts"
+    "serve": "node --env-file=../../.env --import tsx src/whatsapp/serve.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.116.0",

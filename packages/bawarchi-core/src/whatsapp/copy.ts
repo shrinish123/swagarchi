@@ -5,12 +5,10 @@ import type { ExecutionOutcome } from '../executor.js';
 /**
  * Every fixed string the product sends, in one place.
  *
- * ── DRAFT WORDING ──────────────────────────────────────────────────────────
- * Message wording is a product decision (working agreement: ask first). These
- * are working drafts so the pipeline is testable end to end; the whole file is
- * the review surface, and nothing outside it puts words in the user's chat.
- * The agent's conversational replies are the model's own and are not here.
- * ───────────────────────────────────────────────────────────────────────────
+ * Wording approved 2026-08-10. Changes go through product review; this file
+ * is the whole review surface — nothing outside it puts words in the user's
+ * chat. The agent's conversational replies are the model's own and are not
+ * here.
  *
  * Tone rules the drafts follow: short lines, no exclamation marks, rupees as
  * ₹320, the exact order total always visible on the card, and no jargon —

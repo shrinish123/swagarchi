@@ -1,0 +1,76 @@
+BAWARCHI — LIVE SANDBOX RUN: MANUAL SETUP STEPS
+================================================
+Updated 2026-08-10. These are the account actions only a human can do.
+Everything else (env scaffolding, tunnel, server) is scripted or already done.
+
+STATE ALREADY PREPARED
+----------------------
+- .env exists at the repo root (mode 600) with fresh identity secrets
+  (BAWARCHI_ID_PEPPER, BAWARCHI_DB_KEY) already generated. Never commit it.
+- Swiggy token: written by `pnpm conformance:login` to
+  ~/.config/bawarchi/swiggy-token.json. Tokens live 5 DAYS — if the server
+  says "No Swiggy token" or calls start failing 401, re-run the login.
+- Tunnel: cloudflared quick tunnel (no account needed) forwarding to :3000.
+  Started with:  ~/.local/bin/cloudflared tunnel --url http://localhost:3000
+  The public URL is printed in its log. It CHANGES every time the tunnel
+  restarts — when it does, update the webhook URL in Kapso (step 5).
+
+YOUR STEPS
+----------
+1. ANTHROPIC API KEY
+   console.anthropic.com → API keys → create.
+   Paste into .env:  ANTHROPIC_API_KEY=sk-ant-...
+
+2. KAPSO ACCOUNT (free tier — includes sandbox, API, webhooks, starter
+   message volume; Meta conversation charges don't apply to sandbox testing)
+   kapso.com → sign up → create a project.
+
+3. KAPSO API KEY
+   Dashboard → project Settings → API Keys → create.
+   Paste into .env:  KAPSO_API_KEY=...
+
+4. SANDBOX NUMBER
+   Dashboard → WhatsApp → Sandbox → "Add Test Number"
+   → enter YOUR WhatsApp number → Create.
+   You get back: a sandbox WhatsApp number + a 6-character code.
+   From your own WhatsApp, SEND THAT CODE to the sandbox number.
+   Wait for the confirmation reply.
+
+5. WEBHOOK
+   Sandbox WhatsApp configuration → "Manage Webhooks" → add:
+     URL:   <tunnel-url>/webhook
+            (current: https://documents-downloaded-federation-anymore.trycloudflare.com/webhook)
+     Event: whatsapp.message.received
+   Copy the webhook signing secret.
+   Paste into .env:  KAPSO_WEBHOOK_SECRET=...
+
+6. PHONE NUMBER ID
+   Shown on the sandbox configuration page.
+   Paste into .env:  KAPSO_PHONE_NUMBER_ID=...
+   (Can't find it? Once KAPSO_API_KEY is set it can be listed via the API —
+   the SDK's phoneNumbers resource.)
+
+RUN
+---
+   pnpm serve          # from the repo root; loads .env, listens on :3000
+
+   Then WhatsApp the sandbox number. Good first message: "kya khaau aaj?"
+
+SAFETY NOTES FOR THE LIVE RUN
+-----------------------------
+- This is PRODUCTION Swiggy. A confirmed order is a real order, real money.
+  Keep the first order small.
+- No order is placed without tapping "Place order" on the confirmation card —
+  the gate enforces this in code, and the model has no tool that can spend.
+- The ₹1000 Food cap is enforced before you're ever asked to confirm.
+- If the bot ever reports "couldn't confirm whether the order went through",
+  CHECK THE SWIGGY APP before ordering again. It will not auto-retry.
+
+TROUBLESHOOTING
+---------------
+- Webhook 401 in Kapso's delivery log → KAPSO_WEBHOOK_SECRET doesn't match.
+- Bot replies with "Something went wrong on my side" → check server log;
+  usually the Anthropic key or an expired Swiggy token.
+- No reply at all → is the tunnel up? Did its URL change? (step 5)
+- Payment link never arrives → check the server log for the payment-link
+  event; the UPI bridge page comes from Swiggy, we only relay it.
