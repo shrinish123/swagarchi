@@ -1,9 +1,23 @@
-import { and, asc, desc, eq, isNull, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { CartSnapshot, ProposalStatus, ProposedAction } from '../proposal.js';
 import type { ProposalPatch, ProposalStore } from '../proposal-store.js';
 import type { BawarchiDb } from './client.js';
-import { messages, orders, proposals, toolCalls, users } from './schema.js';
-import type { MessageRow, OrderRow, ToolCallRow } from './schema.js';
+import {
+  jobs,
+  messages,
+  orders,
+  pantryItems,
+  proposals,
+  toolCalls,
+  users,
+} from './schema.js';
+import type {
+  JobRow,
+  MessageRow,
+  OrderRow,
+  PantryItemRow,
+  ToolCallRow,
+} from './schema.js';
 import { sealPhone, userKey } from './identity.js';
 import type { IdentitySecrets } from './identity.js';
 
@@ -328,4 +342,248 @@ export class BawarchiStore {
       .limit(limit)
       .all();
   }
+
+  // ─── pantry ───────────────────────────────────────────────────────────────
+
+  /**
+   * Add an item or update the one already there.
+   *
+   * Names are lowercased and trimmed on the way in, so "Milk" and "milk " are
+   * the same shelf. Without that the unique index does nothing useful and a
+   * household ends up restocking milk twice.
+   */
+  upsertPantryItem(userId: string, item: PantryItemInput): void {
+    const name = canonicalItemName(item.name);
+    const at = this.now();
+    this.db
+      .insert(pantryItems)
+      .values({
+        id: `${userId.slice(0, 12)}:${name}`,
+        userId,
+        name,
+        ...(item.category !== undefined ? { category: item.category } : {}),
+        unit: item.unit,
+        quantityTenths: item.quantityTenths,
+        thresholdTenths: item.thresholdTenths,
+        restockTenths: item.restockTenths,
+        ...(item.lastSpinId !== undefined ? { lastSpinId: item.lastSpinId } : {}),
+        updatedAt: at,
+      })
+      .onConflictDoUpdate({
+        target: [pantryItems.userId, pantryItems.name],
+        set: {
+          ...(item.category !== undefined ? { category: item.category } : {}),
+          unit: item.unit,
+          quantityTenths: item.quantityTenths,
+          thresholdTenths: item.thresholdTenths,
+          restockTenths: item.restockTenths,
+          ...(item.lastSpinId !== undefined ? { lastSpinId: item.lastSpinId } : {}),
+          updatedAt: at,
+        },
+      })
+      .run();
+  }
+
+  pantryFor(userId: string): PantryItemRow[] {
+    return this.db
+      .select()
+      .from(pantryItems)
+      .where(eq(pantryItems.userId, userId))
+      .orderBy(asc(pantryItems.category), asc(pantryItems.name))
+      .all();
+  }
+
+  pantryItem(userId: string, name: string): PantryItemRow | undefined {
+    return this.db
+      .select()
+      .from(pantryItems)
+      .where(and(eq(pantryItems.userId, userId), eq(pantryItems.name, canonicalItemName(name))))
+      .get();
+  }
+
+  /** Everything at or below its own threshold — the restock list. */
+  lowStock(userId: string): PantryItemRow[] {
+    return this.db
+      .select()
+      .from(pantryItems)
+      .where(
+        and(
+          eq(pantryItems.userId, userId),
+          lte(pantryItems.quantityTenths, pantryItems.thresholdTenths),
+        ),
+      )
+      .orderBy(asc(pantryItems.name))
+      .all();
+  }
+
+  /**
+   * Move a level by a delta, clamped at zero.
+   *
+   * Clamped rather than allowed negative: "we used two more litres than we had"
+   * is a data-entry slip, and storing it would make the restock quantity wrong
+   * in the direction of over-ordering.
+   */
+  adjustPantryQuantity(userId: string, name: string, deltaTenths: number): PantryItemRow | undefined {
+    const canonical = canonicalItemName(name);
+    this.db
+      .update(pantryItems)
+      .set({
+        quantityTenths: sql`max(0, ${pantryItems.quantityTenths} + ${deltaTenths})`,
+        updatedAt: this.now(),
+      })
+      .where(and(eq(pantryItems.userId, userId), eq(pantryItems.name, canonical)))
+      .run();
+    return this.pantryItem(userId, canonical);
+  }
+
+  /** Remember which Instamart product actually worked, for next time. */
+  notePantrySpin(userId: string, name: string, spinId: string): void {
+    this.db
+      .update(pantryItems)
+      .set({ lastSpinId: spinId, updatedAt: this.now() })
+      .where(and(eq(pantryItems.userId, userId), eq(pantryItems.name, canonicalItemName(name))))
+      .run();
+  }
+
+  removePantryItem(userId: string, name: string): boolean {
+    return (
+      this.db
+        .delete(pantryItems)
+        .where(and(eq(pantryItems.userId, userId), eq(pantryItems.name, canonicalItemName(name))))
+        .run().changes > 0
+    );
+  }
+
+  // ─── jobs ─────────────────────────────────────────────────────────────────
+
+  putJob(job: NewJob): void {
+    this.db
+      .insert(jobs)
+      .values({
+        id: job.id,
+        userId: job.userId,
+        kind: job.kind,
+        runAtMinute: job.runAtMinute,
+        weekdayMask: job.weekdayMask,
+        enabled: job.enabled === false ? 0 : 1,
+        ...(job.config !== undefined ? { configJson: JSON.stringify(job.config) } : {}),
+        nextRunAt: job.nextRunAt,
+        createdAt: this.now(),
+      })
+      .onConflictDoUpdate({
+        target: jobs.id,
+        set: {
+          runAtMinute: job.runAtMinute,
+          weekdayMask: job.weekdayMask,
+          enabled: job.enabled === false ? 0 : 1,
+          ...(job.config !== undefined ? { configJson: JSON.stringify(job.config) } : {}),
+          nextRunAt: job.nextRunAt,
+        },
+      })
+      .run();
+  }
+
+  jobsFor(userId: string): JobRow[] {
+    return this.db.select().from(jobs).where(eq(jobs.userId, userId)).orderBy(asc(jobs.kind)).all();
+  }
+
+  job(id: string): JobRow | undefined {
+    return this.db.select().from(jobs).where(eq(jobs.id, id)).get();
+  }
+
+  setJobEnabled(id: string, enabled: boolean): void {
+    this.db
+      .update(jobs)
+      .set({ enabled: enabled ? 1 : 0 })
+      .where(eq(jobs.id, id))
+      .run();
+  }
+
+  /** Enabled jobs whose slot has arrived. Claiming is separate and atomic. */
+  dueJobs(now: number): JobRow[] {
+    return this.db
+      .select()
+      .from(jobs)
+      .where(and(eq(jobs.enabled, 1), lte(jobs.nextRunAt, now)))
+      .orderBy(asc(jobs.nextRunAt))
+      .all();
+  }
+
+  /**
+   * Take exclusive ownership of a job run. True only for the winner.
+   *
+   * The whole double-fire defence is that this is one statement: SQLite applies
+   * it atomically, so a second caller sees zero changed rows. A read-then-write
+   * would leave a window in which both callers believe they own the run, and a
+   * double-fired trigger is a second confirmation card for an order the
+   * household already has coming.
+   *
+   * A claim older than `staleAfterMs` is reclaimable — otherwise a process that
+   * dies mid-run leaves the job permanently stuck.
+   */
+  claimJob(id: string, now: number, staleAfterMs = 10 * 60 * 1000): boolean {
+    return (
+      this.db
+        .update(jobs)
+        .set({ claimedAt: now })
+        .where(
+          and(
+            eq(jobs.id, id),
+            or(isNull(jobs.claimedAt), lt(jobs.claimedAt, now - staleAfterMs)),
+          ),
+        )
+        .run().changes === 1
+    );
+  }
+
+  /** Finish a run: clear the claim, record what happened, arm the next slot. */
+  releaseJob(id: string, result: { nextRunAt: number; outcome: string; ranAt?: number }): void {
+    this.db
+      .update(jobs)
+      .set({
+        claimedAt: null,
+        lastRunAt: result.ranAt ?? this.now(),
+        lastOutcome: result.outcome,
+        nextRunAt: result.nextRunAt,
+      })
+      .where(eq(jobs.id, id))
+      .run();
+  }
+
+  /** Jobs armed for the future — what a "what's scheduled" reply reads. */
+  upcomingJobs(userId: string, now: number): JobRow[] {
+    return this.db
+      .select()
+      .from(jobs)
+      .where(and(eq(jobs.userId, userId), eq(jobs.enabled, 1), gt(jobs.nextRunAt, now)))
+      .orderBy(asc(jobs.nextRunAt))
+      .all();
+  }
+
+}
+
+export interface PantryItemInput {
+  name: string;
+  category?: string | undefined;
+  unit: string;
+  quantityTenths: number;
+  thresholdTenths: number;
+  restockTenths: number;
+  lastSpinId?: string | undefined;
+}
+
+export interface NewJob {
+  id: string;
+  userId: string;
+  kind: string;
+  runAtMinute: number;
+  weekdayMask: number;
+  nextRunAt: number;
+  enabled?: boolean;
+  config?: unknown;
+}
+
+/** One shelf per name per household — see `upsertPantryItem`. */
+export function canonicalItemName(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, ' ');
 }

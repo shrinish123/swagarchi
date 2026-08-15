@@ -13,7 +13,7 @@ import {
   buildToolSurface,
   parseExposedName,
 } from './tools.js';
-import type { ToolSurface } from './tools.js';
+import type { LocalTool, ToolSurface } from './tools.js';
 import { FOOD_CART_CAP_PAISE, INSTAMART_MINIMUM_PAISE } from './trajectory.js';
 import type { TrajectoryRecorder } from './trajectory.js';
 
@@ -77,6 +77,8 @@ export interface AgentOptions {
   effort?: NonNullable<Anthropic.OutputConfig['effort']>;
   maxIterations?: number;
   domains?: readonly SwiggyDomain[];
+  /** Tools served from our own state — the pantry. See `LocalTool`. */
+  localTools?: readonly LocalTool[];
   systemPrompt?: string;
   recorder?: TrajectoryRecorder;
   now?: () => number;
@@ -155,9 +157,10 @@ export class BawarchiAgent {
   private readonly midTurnSystem: boolean;
 
   constructor(private readonly options: AgentOptions) {
-    this.surface = buildToolSurface(
-      options.domains ? { domains: options.domains } : {},
-    );
+    this.surface = buildToolSurface({
+      ...(options.domains ? { domains: options.domains } : {}),
+      ...(options.localTools ? { localTools: options.localTools } : {}),
+    });
     this.model = options.model ?? DEFAULT_MODEL;
     this.maxTokens = options.maxTokens ?? DEFAULT_MAX_TOKENS;
     this.effort = options.effort ?? DEFAULT_EFFORT;
@@ -300,6 +303,37 @@ export class BawarchiAgent {
   // ─── tool dispatch ────────────────────────────────────────────────────────
 
   private async dispatch(use: Anthropic.ToolUseBlock): Promise<Anthropic.ToolResultBlockParam> {
+    // Local tools first. They never reach Swiggy, so the domain/denylist
+    // machinery below has nothing to say about them — and `buildToolSurface`
+    // has already refused any local name that collides with a Swiggy tool or
+    // sits on the denylist.
+    const local = this.surface.resolveLocal(use.name);
+    if (local) {
+      try {
+        const text = await local.run(use.input);
+        this.options.recorder?.record({
+          kind: 'tool_call',
+          tool: use.name,
+          domain: 'food',
+          args: {},
+          status: 'ok',
+        });
+        return toolResult(use.id, text, false);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        this.options.recorder?.record({
+          kind: 'tool_call',
+          tool: use.name,
+          domain: 'food',
+          args: {},
+          status: 'error',
+          errorCode: 'LOCAL_TOOL_FAILED',
+          retriable: false,
+        });
+        return toolResult(use.id, message, true);
+      }
+    }
+
     const parsed = parseExposedName(use.name);
 
     // The denylist is consulted on the raw name, before resolution. A tool that

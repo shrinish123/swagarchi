@@ -29,6 +29,17 @@ export interface MessageSender {
   sendButtons(toPhone: string, body: string, buttons: readonly WhatsAppButton[]): Promise<SendReceipt>;
 }
 
+/**
+ * A template send. Separate from `MessageSender` because the two are not
+ * interchangeable: a template is a pre-approved skeleton with slots, not text.
+ */
+export interface TemplateSender {
+  sendTemplate(
+    toPhone: string,
+    template: { name: string; languageCode: string; bodyParams?: readonly string[] },
+  ): Promise<SendReceipt>;
+}
+
 export interface KapsoSenderOptions {
   apiKey: string;
   phoneNumberId: string;
@@ -72,6 +83,120 @@ export class KapsoSender implements MessageSender {
       buttons: buttons.map((b) => ({ id: b.id, title: b.title.slice(0, 20) })),
     });
     return receipt(response);
+  }
+}
+
+/** Kapso's template send. Same client, different Meta endpoint semantics. */
+export class KapsoTemplateSender implements TemplateSender {
+  private readonly client: WhatsAppClient;
+  private readonly phoneNumberId: string;
+
+  constructor(options: KapsoSenderOptions) {
+    this.phoneNumberId = options.phoneNumberId;
+    this.client = new WhatsAppClient({
+      kapsoApiKey: options.apiKey,
+      baseUrl: options.baseUrl ?? 'https://app.kapso.ai/api/meta/',
+      ...(options.fetch ? { fetch: options.fetch } : {}),
+    });
+  }
+
+  async sendTemplate(
+    toPhone: string,
+    template: { name: string; languageCode: string; bodyParams?: readonly string[] },
+  ): Promise<SendReceipt> {
+    const response = await this.client.messages.sendTemplate({
+      phoneNumberId: this.phoneNumberId,
+      to: bare(toPhone),
+      template: {
+        name: template.name,
+        language: { code: template.languageCode },
+        ...(template.bodyParams && template.bodyParams.length > 0
+          ? {
+              components: [
+                {
+                  type: 'body',
+                  parameters: template.bodyParams.map((text) => ({ type: 'text', text })),
+                },
+              ],
+            }
+          : {}),
+      },
+    });
+    return receipt(response);
+  }
+}
+
+/**
+ * How a proactive message gets out, given Meta's 24-hour rule.
+ *
+ * Inside the service window — within 24h of the household's last inbound
+ * message — we may say anything, including a confirmation card with buttons.
+ * Outside it, only an approved UTILITY template may be sent, and **a template
+ * cannot carry reply buttons unless the approved template itself declares
+ * them**. That constraint is the reason this class exists rather than a
+ * `sendText` that quietly swaps transports.
+ *
+ * So outside the window a trigger does not propose. It sends a template that
+ * invites a reply, and the reply reopens the window — at which point the
+ * ordinary card path runs with fresh prices. That is not a workaround; a
+ * proposal minted at 6am and tapped at noon would have expired anyway, and
+ * re-reading the cart at the moment of interest is what the gate wants.
+ */
+export type NotifyOutcome =
+  /** Card sent with buttons. The user can confirm right now. */
+  | { kind: 'delivered'; receipt: SendReceipt }
+  /** Template sent. No proposal exists; the user must reply first. */
+  | { kind: 'nudged'; receipt: SendReceipt }
+  /** Outside the window and no template configured. Nothing was sent. */
+  | { kind: 'suppressed'; reason: string };
+
+export interface ServiceWindowSenderOptions {
+  sender: MessageSender;
+  templates?: TemplateSender | undefined;
+  /**
+   * The approved UTILITY template used to reopen a conversation. Absent until
+   * one is approved — in which case out-of-window triggers are suppressed
+   * rather than sent as free-form text, which Meta would reject anyway.
+   */
+  nudgeTemplate?: { name: string; languageCode: string } | undefined;
+}
+
+export class ServiceWindowSender {
+  constructor(private readonly options: ServiceWindowSenderOptions) {}
+
+  /**
+   * @param inWindow whether the household has messaged us in the last 24h.
+   *   Passed in rather than looked up so this stays free of the store.
+   */
+  async notify(
+    toPhone: string,
+    inWindow: boolean,
+    message: { body: string; buttons?: readonly WhatsAppButton[]; templateParams?: readonly string[] },
+  ): Promise<NotifyOutcome> {
+    if (inWindow) {
+      const receipt =
+        message.buttons && message.buttons.length > 0
+          ? await this.options.sender.sendButtons(toPhone, message.body, message.buttons)
+          : await this.options.sender.sendText(toPhone, message.body);
+      return { kind: 'delivered', receipt };
+    }
+
+    const { templates, nudgeTemplate } = this.options;
+    if (!templates || !nudgeTemplate) {
+      return {
+        kind: 'suppressed',
+        reason:
+          'outside the 24-hour window and no approved UTILITY template is configured; ' +
+          'a free-form send here would be rejected by Meta',
+      };
+    }
+
+    const receipt = await templates.sendTemplate(toPhone, {
+      name: nudgeTemplate.name,
+      languageCode: nudgeTemplate.languageCode,
+      ...(message.templateParams ? { bodyParams: message.templateParams } : {}),
+    });
+    return { kind: 'nudged', receipt };
   }
 }
 

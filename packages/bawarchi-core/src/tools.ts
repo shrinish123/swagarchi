@@ -116,18 +116,37 @@ export class ForbiddenToolError extends Error {
   }
 }
 
+/**
+ * A tool that runs here rather than at Swiggy.
+ *
+ * The pantry is the first of these: it is our own state, it costs nothing, and
+ * it is not reachable through any Swiggy server. Local tools sit outside the
+ * domain namespace entirely, which keeps `parseExposedName` and the denylist
+ * meaning exactly what they meant before — a name with no `__` in it was never
+ * dispatchable to Swiggy and still is not.
+ */
+export interface LocalTool {
+  definition: Anthropic.Tool;
+  /** Returns the tool result text. Throwing is reported to the model as an error. */
+  run(args: unknown): Promise<string> | string;
+}
+
 export interface ToolSurfaceOptions {
   /**
    * Which servers this run may touch. A tiffin trigger has no business
    * holding Instamart tools, and every unused schema is prompt weight.
    */
   domains?: readonly SwiggyDomain[];
+  /** Tools served from our own state. See `LocalTool`. */
+  localTools?: readonly LocalTool[];
 }
 
 export interface ToolSurface {
   /** Ready to hand to `messages.create`. */
   definitions: Anthropic.Tool[];
   resolve(exposedName: string): ExposedTool | undefined;
+  /** A local tool by name, or undefined. Checked before Swiggy resolution. */
+  resolveLocal(name: string): LocalTool | undefined;
   readonly domains: readonly SwiggyDomain[];
 }
 
@@ -213,6 +232,18 @@ export function buildToolSurface(options: ToolSurfaceOptions = {}): ToolSurface 
     }
   }
 
+  const locals = new Map<string, LocalTool>();
+  for (const local of options.localTools ?? []) {
+    // A local tool must not be able to shadow a Swiggy one, or a rename on
+    // either side silently reroutes calls.
+    if (index.has(local.definition.name)) {
+      throw new Error(`Local tool ${local.definition.name} collides with a Swiggy tool.`);
+    }
+    assertDispatchable(local.definition.name);
+    locals.set(local.definition.name, local);
+    definitions.push(local.definition);
+  }
+
   definitions.push(PROPOSE_TOOL);
 
   // Tools render first in the prompt and never change between requests, so one
@@ -223,6 +254,7 @@ export function buildToolSurface(options: ToolSurfaceOptions = {}): ToolSurface 
   return {
     definitions,
     resolve: (exposedName) => index.get(exposedName),
+    resolveLocal: (name) => locals.get(name),
     domains,
   };
 }

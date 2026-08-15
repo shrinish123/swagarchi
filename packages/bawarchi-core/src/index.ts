@@ -65,7 +65,13 @@ export {
   PROPOSE_TOOL,
   PROPOSE_TOOL_NAME,
 } from './tools.js';
-export type { ToolSurface, ToolSurfaceOptions, ExposedTool, ToolAccess } from './tools.js';
+export type {
+  ToolSurface,
+  ToolSurfaceOptions,
+  ExposedTool,
+  ToolAccess,
+  LocalTool,
+} from './tools.js';
 
 export { BAWARCHI_SYSTEM_PROMPT, renderContext } from './prompt.js';
 export type { TurnContext } from './prompt.js';
@@ -109,8 +115,14 @@ export type { ProposalStore, ProposalPatch } from './proposal-store.js';
 
 export { openDatabase } from './db/client.js';
 export type { BawarchiDb, OpenOptions, OpenedDatabase } from './db/client.js';
-export { BawarchiStore, SqliteProposalStore } from './db/store.js';
-export type { StoreOptions, RecordedOrder, RecordedToolCall } from './db/store.js';
+export { BawarchiStore, SqliteProposalStore, canonicalItemName } from './db/store.js';
+export type {
+  StoreOptions,
+  RecordedOrder,
+  RecordedToolCall,
+  PantryItemInput,
+  NewJob,
+} from './db/store.js';
 export {
   loadIdentitySecrets,
   ephemeralSecrets,
@@ -131,6 +143,8 @@ export type {
   OrderRow,
   MessageRow,
   ToolCallRow,
+  PantryItemRow,
+  JobRow,
 } from './db/schema.js';
 
 export { InboundRouter, ExecutorEvents, confirmButtonId, rejectButtonId } from './whatsapp/router.js';
@@ -147,3 +161,45 @@ export {
 export type { InboundMessage } from './whatsapp/webhook.js';
 export { COPY } from './whatsapp/copy.js';
 export { startBawarchi } from './whatsapp/serve.js';
+export { KapsoTemplateSender, ServiceWindowSender } from './whatsapp/sender.js';
+export type {
+  TemplateSender,
+  NotifyOutcome,
+  ServiceWindowSenderOptions,
+} from './whatsapp/sender.js';
+
+export { withActor, currentActor, actorOrSystem, SYSTEM_ACTOR } from './actor-scope.js';
+
+export { fileSink } from './trajectory-sink.js';
+export type { FileSinkOptions } from './trajectory-sink.js';
+
+export {
+  nextRunAfter,
+  fitsSchedule,
+  formatMinute,
+  parseMinute,
+  localDateKey,
+  WEEKDAYS_MASK,
+  EVERY_DAY_MASK,
+  IST_OFFSET_MINUTES,
+} from './schedule.js';
+export type { Schedule } from './schedule.js';
+
+export { TriggerEngine } from './triggers/engine.js';
+export type { TriggerEngineOptions, TriggerStore, RunOutcome } from './triggers/engine.js';
+export { jobConfig, formatTenths } from './triggers/plan.js';
+export type { TriggerPlan, TriggerContext, TriggerHandler } from './triggers/plan.js';
+export { pantryTrigger, summarise, PANTRY_TRIGGER_KIND } from './triggers/pantry.js';
+export {
+  tiffinTrigger,
+  nextCuisine,
+  advanceRotation,
+  DEFAULT_CUISINES,
+  DEFAULT_TIFFIN_CAP_PAISE,
+  TIFFIN_TRIGGER_KIND,
+} from './triggers/tiffin.js';
+export { pantryTools, toTenths } from './triggers/pantry-tools.js';
+export type { PantryStore } from './triggers/pantry-tools.js';
+export { scheduleTools } from './triggers/schedule-tools.js';
+export type { ScheduleStore } from './triggers/schedule-tools.js';
+export { runReconcile } from './cli/reconcile.js';

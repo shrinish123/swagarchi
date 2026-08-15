@@ -4,17 +4,24 @@ import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import { SwiggySession } from '@bawarchi/swiggy-kit';
+import { actorOrSystem } from '../actor-scope.js';
 import { BawarchiAgent } from '../agent.js';
 import type { SwiggyCall } from '../agent.js';
 import { openDatabase } from '../db/client.js';
-import { loadIdentitySecrets } from '../db/identity.js';
+import { loadIdentitySecrets, logKey } from '../db/identity.js';
 import { BawarchiStore } from '../db/store.js';
 import { OrderExecutor } from '../executor.js';
 import { ConfirmationGate } from '../gate.js';
 import { renderContext } from '../prompt.js';
 import { TrajectoryRecorder, recordGateAudit } from '../trajectory.js';
+import { fileSink } from '../trajectory-sink.js';
+import { TriggerEngine } from '../triggers/engine.js';
+import { pantryTrigger } from '../triggers/pantry.js';
+import { pantryTools } from '../triggers/pantry-tools.js';
+import { scheduleTools } from '../triggers/schedule-tools.js';
+import { tiffinTrigger } from '../triggers/tiffin.js';
 import { ExecutorEvents, InboundRouter } from './router.js';
-import { KapsoSender } from './sender.js';
+import { KapsoSender, KapsoTemplateSender, ServiceWindowSender } from './sender.js';
 import { EVENT_HEADER, SIGNATURE_HEADER, parseInbound, verifySignature } from './webhook.js';
 
 /**
@@ -61,13 +68,26 @@ export function startBawarchi(options: ServeOptions = {}): Server {
     accessToken,
     onToolCall: (call) => {
       // The required observability line, produced structurally: metadata only,
-      // hashed identity implicit (the session is per-household), no bodies.
+      // no bodies, and the identity is the peppered digest the async scope
+      // carries — never a phone number, and never absent from the row.
+      const userId = actorOrSystem();
+      store.recordToolCall(userId, {
+        tool: call.tool,
+        domain: call.domain,
+        status: call.status,
+        durationMs: call.durationMs,
+        attempts: call.attempts,
+        sessionId: call.sessionId,
+        errorCode: call.errorCode,
+        reportId: call.reportId,
+      });
       log(
         JSON.stringify({
           ts: new Date().toISOString(),
           event: 'mcp_tool_call',
           tool: call.tool,
           domain: call.domain,
+          user_id_hash: logKey(userId),
           session_id: call.sessionId,
           duration_ms: call.durationMs,
           status: call.status,
@@ -84,7 +104,11 @@ export function startBawarchi(options: ServeOptions = {}): Server {
     session.call(domain, tool as never, args as never);
 
   // ── the spine ─────────────────────────────────────────────────────────────
-  const recorder = new TrajectoryRecorder(`run-${Date.now()}`);
+  const recorder = new TrajectoryRecorder(`run-${Date.now()}`, {
+    // Durable and redacted; the in-memory window stays bounded so a long-lived
+    // process does not grow an array with traffic.
+    sink: fileSink({ file: env['BAWARCHI_TRAJECTORY_FILE'] ?? './trajectories/run.jsonl' }),
+  });
   const gate = new ConfirmationGate({
     store: store.proposals,
     onAudit: recordGateAudit(recorder),
@@ -94,6 +118,9 @@ export function startBawarchi(options: ServeOptions = {}): Server {
     call,
     gate,
     recorder,
+    // Local tools — our own state, no Swiggy call, no money. They read the
+    // household from the async actor scope rather than an argument.
+    localTools: [...pantryTools(store), ...scheduleTools(store)],
   });
   const executorEvents = new ExecutorEvents();
   const executor = new OrderExecutor({
@@ -103,9 +130,26 @@ export function startBawarchi(options: ServeOptions = {}): Server {
     recorder,
     onEvent: (event) => executorEvents.dispatch(event),
   });
-  const sender = new KapsoSender({
+  const kapso = {
     apiKey: need('KAPSO_API_KEY'),
     phoneNumberId: need('KAPSO_PHONE_NUMBER_ID'),
+  };
+  const sender = new KapsoSender(kapso);
+  // The 24-hour rule, made structural: proactive sends go through this and it
+  // will not emit free-form text outside the window. Until a UTILITY template
+  // is approved, `nudgeTemplate` stays unset and out-of-window triggers are
+  // suppressed rather than sent and rejected.
+  const proactive = new ServiceWindowSender({
+    sender,
+    templates: new KapsoTemplateSender(kapso),
+    ...(env['KAPSO_NUDGE_TEMPLATE']
+      ? {
+          nudgeTemplate: {
+            name: env['KAPSO_NUDGE_TEMPLATE'],
+            languageCode: env['KAPSO_NUDGE_TEMPLATE_LANG'] ?? 'en',
+          },
+        }
+      : {}),
   });
   const router = new InboundRouter({
     store,
@@ -121,6 +165,25 @@ export function startBawarchi(options: ServeOptions = {}): Server {
       }),
     onError: (err) => log(`router error: ${err instanceof Error ? err.message : String(err)}`),
   });
+
+  // ── triggers ──────────────────────────────────────────────────────────────
+  // The clock as an input. Note what it is given: an agent that cannot buy and
+  // a sender that respects the 24-hour rule. It is given no executor, because a
+  // trigger's job ends at the confirmation card — the tap comes back through
+  // the webhook and runs the one placement path everything else runs.
+  const triggers = new TriggerEngine({
+    store,
+    agent,
+    sender: proactive,
+    secrets,
+    handlers: [pantryTrigger, tiffinTrigger],
+    recorder,
+    log,
+    onError: (err) => log(`trigger error: ${err instanceof Error ? err.message : String(err)}`),
+  });
+  if (env['BAWARCHI_TRIGGERS'] !== 'off') {
+    triggers.start(Number(env['BAWARCHI_TRIGGER_POLL_MS'] ?? 60_000));
+  }
 
   // ── the webhook ───────────────────────────────────────────────────────────
   const webhookSecret = need('KAPSO_WEBHOOK_SECRET');
@@ -160,10 +223,65 @@ export function startBawarchi(options: ServeOptions = {}): Server {
     });
   });
 
+  // ── housekeeping ──────────────────────────────────────────────────────────
+  // Two things rot if nobody sweeps them: proposals that nobody answered stay
+  // `pending` forever and keep matching "is there something to confirm?", and
+  // the message log grows without limit. Both are cheap; neither is urgent,
+  // which is exactly why they need a timer rather than a good intention.
+  const housekeeping = setInterval(
+    () => {
+      try {
+        const expired = gate.expireStale();
+        const purged = store.purgeMessagesBefore(Date.now() - MESSAGE_RETENTION_MS);
+        if (expired > 0 || purged > 0) {
+          log(
+            JSON.stringify({
+              ts: new Date().toISOString(),
+              event: 'housekeeping',
+              proposals_expired: expired,
+              messages_purged: purged,
+            }),
+          );
+        }
+        const stuck = store.unreconciledOrders();
+        if (stuck.length > 0) {
+          // Loud on purpose. Every row is a household that may or may not have
+          // dinner coming, and the only way to close one is for a person to look.
+          log(
+            JSON.stringify({
+              ts: new Date().toISOString(),
+              event: 'orders_awaiting_reconciliation',
+              count: stuck.length,
+              oldest_at: stuck[0]?.createdAt,
+            }),
+          );
+        }
+      } catch (err) {
+        log(`housekeeping failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    },
+    Number(env['BAWARCHI_HOUSEKEEPING_MS'] ?? HOUSEKEEPING_INTERVAL_MS),
+  );
+  // Never hold the process open for a sweep.
+  housekeeping.unref();
+  server.on('close', () => clearInterval(housekeeping));
+
   const port = options.port ?? Number(env['PORT'] ?? 3000);
   server.listen(port, () => log(`Bawarchi listening on :${port} (POST /webhook)`));
   return server;
 }
+
+/** Hourly. The work is trivial and nothing here is time-critical. */
+const HOUSEKEEPING_INTERVAL_MS = 60 * 60 * 1000;
+
+/**
+ * How long conversation history is kept.
+ *
+ * Thirty days matches the WhatsApp session lifetime, so we hold context for
+ * exactly as long as the platform considers the conversation live. Retention is
+ * a product decision as much as a technical one; this is the number to change.
+ */
+const MESSAGE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 function headerOf(req: IncomingMessage, name: string): string | undefined {
   const value = req.headers[name];

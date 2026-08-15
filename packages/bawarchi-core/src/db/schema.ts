@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 /**
  * What Bawarchi keeps.
@@ -16,10 +16,8 @@ import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
  * history and addresses.
  *
  * Money is paise everywhere, as integers. SQLite has no decimal type and
- * floats have no business in a payment path.
- *
- * Pantry manifests and scheduler jobs land with the triggers that need them
- * (Phase 2). An empty table nobody writes to is a schema that drifts.
+ * floats have no business in a payment path. Pantry quantities follow the same
+ * rule in tenths of a unit — half a litre is 5, not 0.5.
  */
 
 export const users = sqliteTable('users', {
@@ -144,8 +142,98 @@ export const toolCalls = sqliteTable(
   ],
 );
 
+/**
+ * The pantry manifest — what the household keeps, and how low is too low.
+ *
+ * Quantities are **tenths of a unit**, as integers, for the same reason money
+ * is paise: "half a litre of milk" is 5, and no float ever enters a comparison
+ * that decides whether to spend someone's money.
+ *
+ * No unit conversion is attempted anywhere. `unit` is a display string the user
+ * chose, and a threshold is only ever compared against a quantity in the same
+ * row. Converting packets to kilograms is a guess, and a guess here silently
+ * reorders the wrong amount.
+ */
+export const pantryItems = sqliteTable(
+  'pantry_items',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    /** Lowercased on write. The dedupe key within a household. */
+    name: text('name').notNull(),
+    /** Free text — 'dairy', 'staples'. Groups the restock list for reading. */
+    category: text('category'),
+    /** 'l', 'kg', 'packet', 'dozen'. Display only. */
+    unit: text('unit').notNull(),
+    quantityTenths: integer('quantity_tenths').notNull(),
+    /** At or below this, the item joins the restock proposal. */
+    thresholdTenths: integer('threshold_tenths').notNull(),
+    /** How much to buy back up to. Kept separate so a top-up isn't a guess. */
+    restockTenths: integer('restock_tenths').notNull(),
+    /**
+     * Instamart product id from the last successful restock. A hint for search,
+     * never a substitute for it — stock and price move, and the id may have
+     * stopped being orderable since.
+     */
+    lastSpinId: text('last_spin_id'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('pantry_user_idx').on(table.userId),
+    // One row per item per household. Two "milk" rows would each restock.
+    uniqueIndex('pantry_user_name_idx').on(table.userId, table.name),
+  ],
+);
+
+/**
+ * Scheduled triggers.
+ *
+ * Schedules are stored as a local wall-clock minute plus a weekday bitmask
+ * rather than a cron string: every trigger this product has is "weekdays at
+ * 12:15" shaped, and a parsed cron expression would be a dependency and a
+ * parser for expressiveness nobody needs. `nextRunAt` is computed from the two
+ * and stored, so the due query stays a single indexed comparison.
+ *
+ * `claimedAt` is what stops a job firing twice. Claiming is an atomic
+ * `UPDATE … WHERE id = ? AND claimed_at IS NULL`; a second claimant sees zero
+ * changed rows and moves on. That matters more here than anywhere else in the
+ * schema, because a double-fired trigger is a second confirmation card for an
+ * order the household already has coming.
+ */
+export const jobs = sqliteTable(
+  'jobs',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    /** 'pantry_check' | 'tiffin' */
+    kind: text('kind').notNull(),
+    /** Minutes past local midnight, Asia/Kolkata. 12:15 is 735. */
+    runAtMinute: integer('run_at_minute').notNull(),
+    /** Bitmask, Sunday = bit 0. Weekdays are 0b0111110 = 62. */
+    weekdayMask: integer('weekday_mask').notNull(),
+    /** 0 or 1. A disabled job keeps its config so it can be switched back on. */
+    enabled: integer('enabled').notNull(),
+    /** Per-kind settings as JSON — price cap, address id, cuisine rotation. */
+    configJson: text('config_json'),
+    nextRunAt: integer('next_run_at').notNull(),
+    lastRunAt: integer('last_run_at'),
+    /** Non-null while a run is in flight. See the note above. */
+    claimedAt: integer('claimed_at'),
+    /** Why the last run produced nothing, when it produced nothing. */
+    lastOutcome: text('last_outcome'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('jobs_user_idx').on(table.userId),
+    // The scheduler's only hot query: what is due and not already running.
+    index('jobs_due_idx').on(table.enabled, table.nextRunAt),
+  ],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type ProposalRow = typeof proposals.$inferSelect;
 export type OrderRow = typeof orders.$inferSelect;
 export type MessageRow = typeof messages.$inferSelect;
 export type ToolCallRow = typeof toolCalls.$inferSelect;
+export type PantryItemRow = typeof pantryItems.$inferSelect;
+export type JobRow = typeof jobs.$inferSelect;

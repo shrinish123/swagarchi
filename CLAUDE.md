@@ -246,8 +246,18 @@ senders behind an interface now — `SandboxSender` today, `TemplateSender` late
 `swiggy-kit` ✅ (normalizer, classifier, generated tool types, session/quota/retry,
 `placeOrderSafely`, `runPaymentFlow`) → `bawarchi-core`: confirmation gate ✅,
 trajectory linter ✅, agent loop ✅, state ✅, executor ✅, WhatsApp adapter ✅
-(`pnpm --filter @bawarchi/core serve`) → **next**: live sandbox run, then the
-trigger engine.
+(`pnpm --filter @bawarchi/core serve`) → trigger engine ✅ → **next**: the live
+sandbox run (needs account actions only a human can do — see
+`SANDBOX-SETUP.txt`), then Phase 3.
+
+Observability is now structural rather than aspirational: every Swiggy call
+writes a `tool_calls` row carrying the hashed household id, taken from an
+`AsyncLocalStorage` actor scope so `SwiggyCall` never had to grow a logging
+parameter. Trajectories append to redacted JSONL (`BAWARCHI_TRAJECTORY_FILE`);
+the in-memory window is bounded so a long-lived process does not leak. CI
+(`.github/workflows/ci.yml`) runs build → typecheck → lint → test on every push.
+`pnpm --filter @bawarchi/core reconcile` works the indeterminate-order queue —
+the one thing in this system only a person can close.
 
 `OrderExecutor` is the only token-to-order path — gate-wrapped cart re-read,
 payment options, order-history baseline, `placeOrderSafely`, bridgeUrl handoff,
@@ -285,10 +295,24 @@ must not contain a suspension point. See ADR 0007.
 Set `BAWARCHI_ID_PEPPER` and `BAWARCHI_DB_KEY` (both 32 bytes, base64) — the
 process refuses to start without them, on purpose.
 
-**Phase 2 — triggers.** Pantry manifest CRUD via chat → daily check → low-stock
-proposal → one-tap confirm → Instamart order. Tiffin mode (weekday 12:15, cuisine
-rotation, price cap). Scheduled ordering (sleep → wake → re-validate → re-confirm
-→ place).
+**Phase 2 — triggers.** ✅ Pantry manifest CRUD via chat (`pantry_*` local
+tools) → daily check → low-stock proposal → one-tap confirm → Instamart order.
+Tiffin mode (weekday 12:15, cuisine rotation on the job row, price cap).
+Scheduling from chat via `trigger_*` + `address_remember`. See ADR 0010.
+
+`TriggerEngine` holds **no executor and no gate** — a trigger's job ends at the
+confirmation card, and the tap comes back through the ordinary webhook to the
+one placement path. The trigger decides *whether* (an integer comparison, before
+any token is spent); the model decides *what*. Job claiming is a single atomic
+`UPDATE`, and the next slot is armed even when a run fails.
+
+Outside Meta's 24-hour window a trigger does **not** propose: a template cannot
+carry reply buttons, so `ServiceWindowSender` sends a nudge, the reply reopens
+the window, and the card is built then with fresh prices. With no approved
+template configured the send is suppressed, never downgraded to free-form text.
+
+Pantry quantities are **tenths of a unit as integers** — same rule as paise —
+and no unit conversion is ever attempted.
 
 **Phase 3 — showpieces.** Recipe-to-cart. Cook-vs-order arbitrage. Group order
 with cart splitting across the ₹1000 cap and per-person UPI. Elder-care profile.

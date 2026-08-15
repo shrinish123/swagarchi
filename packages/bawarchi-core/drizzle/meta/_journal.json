@@ -15,6 +15,13 @@
       "when": 1786312467906,
       "tag": "0001_proposal_address",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1786764036132,
+      "tag": "0002_pantry_and_jobs",
+      "breakpoints": true
     }
   ]
 }
