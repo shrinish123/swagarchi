@@ -43,7 +43,7 @@ export type { Assent } from './assent.js';
 
 export { foodCartToSnapshot, instamartCartToSnapshot, describeCart } from './cart.js';
 
-export { BawarchiAgent, DEFAULT_MODEL } from './agent.js';
+export { BawarchiAgent } from './agent.js';
 export type {
   AgentOptions,
   AgentTurn,
@@ -170,6 +170,26 @@ export type {
 } from './whatsapp/sender.js';
 
 export { withActor, currentActor, actorOrSystem, SYSTEM_ACTOR } from './actor-scope.js';
+
+// ── model providers ─────────────────────────────────────────────────────────
+export { ProviderError } from './provider/types.js';
+export type {
+  ModelProvider,
+  CompletionRequest,
+  ProviderResponse,
+  ProviderMessage,
+  ProviderUsage,
+  StopReason,
+  ToolSpec,
+  ToolCall,
+  ToolResult,
+} from './provider/types.js';
+export { OpenAiProvider, groqProvider } from './provider/openai.js';
+export type { OpenAiProviderOptions } from './provider/openai.js';
+export { AnthropicProvider } from './provider/anthropic.js';
+export type { AnthropicProviderOptions } from './provider/anthropic.js';
+export { providerFromEnv } from './provider/from-env.js';
+export type { ProviderName } from './provider/from-env.js';
 
 export { fileSink } from './trajectory-sink.js';
 export type { FileSinkOptions } from './trajectory-sink.js';

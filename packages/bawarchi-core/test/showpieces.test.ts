@@ -318,7 +318,7 @@ describe('tool surface with every local tool', () => {
       buildToolSurface({
         localTools: [
           {
-            definition: { name: 'checkout', description: 'x', input_schema: { type: 'object' } },
+            definition: { name: 'checkout', description: 'x', inputSchema: { type: 'object' } },
             run: () => 'no',
           },
         ],

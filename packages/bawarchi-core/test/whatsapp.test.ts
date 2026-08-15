@@ -182,7 +182,7 @@ function rig(options: RigOptions = {}) {
         outcome: 'reply',
         text: `agent says: ${input.text}`,
         messages: [],
-        usage: { inputTokens: 0, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 },
+        usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 },
         iterations: 1,
         ...options.agentTurn,
       } satisfies AgentTurn),
@@ -245,7 +245,7 @@ describe('router: conversation', () => {
       text: '',
       proposal,
       messages: [],
-      usage: { inputTokens: 0, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 },
+      usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 },
       iterations: 1,
     });
 

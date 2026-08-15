@@ -56,7 +56,7 @@ export function careTools(store: CareStore): LocalTool[] {
           'living away. Give it the name they use for it. The address must be one of ' +
           "their OWN saved addresses from get_addresses; add it in the Swiggy app first " +
           'if it is not there. They stay the one who confirms and pays.',
-        input_schema: {
+        inputSchema: {
           type: 'object',
           properties: {
             label: { type: 'string', description: 'What they call it: "amma", "mum and dad".' },
@@ -90,7 +90,7 @@ export function careTools(store: CareStore): LocalTool[] {
           'List the other households this person orders for, with the address id and any ' +
           'standing instructions. Read this before ordering "for amma" so you use the ' +
           'right address rather than their own.',
-        input_schema: { type: 'object', properties: {}, additionalProperties: false },
+        inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       },
       run: () => {
         const rows = store.managedHouseholds(actor());
@@ -110,7 +110,7 @@ export function careTools(store: CareStore): LocalTool[] {
       definition: {
         name: 'household_unlink',
         description: 'Stop tracking another household.',
-        input_schema: {
+        inputSchema: {
           type: 'object',
           properties: { label: { type: 'string' } },
           required: ['label'],

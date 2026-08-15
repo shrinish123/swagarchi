@@ -68,7 +68,7 @@ export function scheduleTools(store: ScheduleStore, now: () => number = Date.now
         description:
           'Show which scheduled routines the household has — the daily pantry check and ' +
           'the weekday tiffin suggestion — with their times and whether each is on.',
-        input_schema: { type: 'object', properties: {}, additionalProperties: false },
+        inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       },
       run: () => {
         const userId = actor();
@@ -89,7 +89,7 @@ export function scheduleTools(store: ScheduleStore, now: () => number = Date.now
           'Create or update a scheduled routine. "pantry_check" looks at the pantry and ' +
           'proposes an Instamart restock; "tiffin" suggests lunch. Setting one that ' +
           'already exists replaces its schedule rather than adding a second.',
-        input_schema: {
+        inputSchema: {
           type: 'object',
           properties: {
             kind: { type: 'string', enum: [...KINDS], description: 'Which routine.' },
@@ -158,7 +158,7 @@ export function scheduleTools(store: ScheduleStore, now: () => number = Date.now
       definition: {
         name: 'trigger_disable',
         description: 'Switch off a scheduled routine without losing its settings.',
-        input_schema: {
+        inputSchema: {
           type: 'object',
           properties: { kind: { type: 'string', enum: [...KINDS] } },
           required: ['kind'],
@@ -183,7 +183,7 @@ export function scheduleTools(store: ScheduleStore, now: () => number = Date.now
           'Record which of the household\'s Swiggy addresses proactive orders should ' +
           'deliver to. Call get_addresses first and use an id from it — scheduled ' +
           'routines cannot run until this is set.',
-        input_schema: {
+        inputSchema: {
           type: 'object',
           properties: {
             addressId: { type: 'string', description: 'An id from get_addresses. Never invent one.' },

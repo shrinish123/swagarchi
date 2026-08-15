@@ -81,7 +81,7 @@ export function pantryTools(store: PantryStore): LocalTool[] {
           'List what the household keeps in the pantry, with current levels and the ' +
           'level at which each item should be restocked. Use this before suggesting a ' +
           'grocery order, and to answer questions about what is in stock.',
-        input_schema: { type: 'object', properties: {}, additionalProperties: false },
+        inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       },
       run: () => {
         const rows = store.pantryFor(actor());
@@ -98,7 +98,7 @@ export function pantryTools(store: PantryStore): LocalTool[] {
         description:
           'List only the pantry items at or below their restock threshold. Cheaper and ' +
           'clearer than filtering pantry_list yourself.',
-        input_schema: { type: 'object', properties: {}, additionalProperties: false },
+        inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       },
       run: () => {
         const rows = store.lowStock(actor());
@@ -117,7 +117,7 @@ export function pantryTools(store: PantryStore): LocalTool[] {
           'me when we are down to half a litre". Quantities are decimals in the unit you ' +
           'give, e.g. "0.5". Re-using an existing name updates that item rather than ' +
           'creating a second one.',
-        input_schema: {
+        inputSchema: {
           type: 'object',
           properties: {
             name: { type: 'string', description: 'Item name as the household says it, e.g. "milk".' },
@@ -166,7 +166,7 @@ export function pantryTools(store: PantryStore): LocalTool[] {
           'Move a pantry level up or down by an amount, without touching its thresholds. ' +
           'Use for "we finished the milk" (a negative delta) or "picked up 2kg of atta" ' +
           '(positive). Levels never go below zero.',
-        input_schema: {
+        inputSchema: {
           type: 'object',
           properties: {
             name: { type: 'string', description: 'Existing item name.' },
@@ -211,7 +211,7 @@ export function pantryTools(store: PantryStore): LocalTool[] {
       definition: {
         name: 'pantry_remove',
         description: 'Stop tracking a pantry item. Use when the household says they no longer keep it.',
-        input_schema: {
+        inputSchema: {
           type: 'object',
           properties: { name: { type: 'string', description: 'Existing item name.' } },
           required: ['name'],

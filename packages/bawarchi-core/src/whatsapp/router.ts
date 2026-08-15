@@ -1,4 +1,3 @@
-import type Anthropic from '@anthropic-ai/sdk';
 import { withActor } from '../actor-scope.js';
 import type { AgentTurn, TurnInput } from '../agent.js';
 import { readButton, readText, CONFIRM_BUTTON_ID, REJECT_BUTTON_ID } from '../assent.js';
@@ -7,6 +6,7 @@ import type { ExecutionOutcome, ExecutorEvent, PaymentChoice } from '../executor
 import type { ConfirmationGate, ConfirmationToken } from '../gate.js';
 import type { ProposalStore } from '../proposal-store.js';
 import type { ProposedAction } from '../proposal.js';
+import type { ProviderMessage } from '../provider/types.js';
 import { COPY } from './copy.js';
 import type { MessageSender } from './sender.js';
 import type { InboundMessage } from './webhook.js';
@@ -101,11 +101,11 @@ export interface RouterOptions {
 
 export class InboundRouter {
   /**
-   * Anthropic-format history per user, in memory. The durable text log in the
-   * store is the fallback after a restart — tool-use blocks are lost, the
-   * words are not, and the model rebuilds context from the words.
+   * Provider-neutral history per user, in memory. The durable text log in the
+   * store is the fallback after a restart — tool calls are lost, the words are
+   * not, and the model rebuilds context from the words.
    */
-  private readonly conversations = new Map<string, Anthropic.MessageParam[]>();
+  private readonly conversations = new Map<string, ProviderMessage[]>();
   private readonly payment: PaymentChoice;
 
   constructor(private readonly options: RouterOptions) {
@@ -283,19 +283,21 @@ export class InboundRouter {
     return mine[0];
   }
 
-  private historyFor(userId: string): Anthropic.MessageParam[] {
+  private historyFor(userId: string): ProviderMessage[] {
     const cached = this.conversations.get(userId);
     if (cached) return cached;
 
-    // Cold start: rebuild from the durable text log. Tool-use blocks are gone,
-    // which the API tolerates — consecutive same-role text turns are legal and
-    // the model re-reads state from the server anyway (carts are never cached).
-    const rebuilt: Anthropic.MessageParam[] = this.options.store
+    // Cold start: rebuild from the durable text log. Tool calls are gone, which
+    // is fine — a rebuilt assistant turn carries no `raw`, so adapters fall
+    // back to plain text, and the model re-reads state from the server anyway
+    // (carts are never cached).
+    const rebuilt: ProviderMessage[] = this.options.store
       .recentMessages(userId, 12)
-      .map((m) => ({
-        role: m.direction === 'in' ? ('user' as const) : ('assistant' as const),
-        content: m.body,
-      }));
+      .map((m): ProviderMessage =>
+        m.direction === 'in'
+          ? { role: 'user', text: m.body }
+          : { role: 'assistant', text: m.body, toolCalls: [], raw: null },
+      );
     // The history must not end on the inbound message we are about to append,
     // and must start with a user turn.
     while (rebuilt.length > 0 && rebuilt[0]!.role !== 'user') rebuilt.shift();

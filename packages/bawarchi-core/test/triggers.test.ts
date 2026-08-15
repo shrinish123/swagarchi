@@ -89,7 +89,7 @@ function proposalTurn(actorId: string, id = 'prop_1'): AgentTurn {
       now: NOW,
     }),
     messages: [],
-    usage: { inputTokens: 0, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 },
+    usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 },
     iterations: 1,
   };
 }
@@ -455,7 +455,7 @@ describe('TriggerEngine', () => {
         outcome: 'reply',
         text: 'Nothing in stock worth ordering.',
         messages: [],
-        usage: { inputTokens: 0, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 },
+        usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 },
         iterations: 1,
       })),
       sender: new ServiceWindowSender({ sender: wire, templates: wire }),

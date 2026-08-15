@@ -1,9 +1,13 @@
-import type Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import type { SwiggyResult } from '@bawarchi/swiggy-kit';
 import { BawarchiAgent } from '../src/agent.js';
 import type { SwiggyCall } from '../src/agent.js';
 import { ConfirmationGate } from '../src/gate.js';
+import type {
+  CompletionRequest,
+  ModelProvider,
+  ProviderResponse,
+} from '../src/provider/types.js';
 import {
   CART_TOOLS,
   FORBIDDEN_TOOLS,
@@ -22,76 +26,70 @@ import { TrajectoryRecorder, recordGateAudit } from '../src/trajectory.js';
  * are the ones a real model produces rarely — a forged tool name, a lying
  * summary, a proposal on an over-cap cart. Waiting for those to occur
  * naturally is not a test strategy.
+ *
+ * The script is written against `ModelProvider`, not against any vendor's JSON.
+ * That is deliberate: every property asserted here — the denylist, the
+ * turn-ending propose, results going back for calls we refused — belongs to the
+ * loop, and a test that could only be written in Anthropic message shapes would
+ * be claiming otherwise.
  */
 
 // ─── scripted model ─────────────────────────────────────────────────────────
 
-let messageId = 0;
+let callId = 0;
 
-function reply(text: string): Anthropic.Message {
-  return message([{ type: 'text', text, citations: null }], 'end_turn');
+function reply(text: string): ProviderResponse {
+  return response({ text, stop: 'end' });
 }
 
 function calls(
   uses: Array<{ name: string; input: unknown }>,
   said = '',
-): Anthropic.Message {
-  const content: Anthropic.ContentBlock[] = [];
-  if (said) content.push({ type: 'text', text: said, citations: null });
-  for (const [i, use] of uses.entries()) {
-    content.push({
-      type: 'tool_use',
-      id: `toolu_${++messageId}_${i}`,
+): ProviderResponse {
+  return response({
+    text: said,
+    stop: 'tools',
+    toolCalls: uses.map((use, i) => ({
+      id: `call_${++callId}_${i}`,
       name: use.name,
       input: use.input,
-      caller: { type: 'direct' },
-    });
-  }
-  return message(content, 'tool_use');
+    })),
+  });
 }
 
-function message(
-  content: Anthropic.ContentBlock[],
-  stop_reason: Anthropic.Message['stop_reason'],
-  extra: Partial<Anthropic.Message> = {},
-): Anthropic.Message {
+function response(partial: Partial<ProviderResponse> & { stop: ProviderResponse['stop'] }): ProviderResponse {
   return {
-    id: `msg_${++messageId}`,
-    type: 'message',
-    role: 'assistant',
-    model: 'claude-opus-5',
-    content,
-    stop_reason,
-    stop_sequence: null,
-    usage: {
-      input_tokens: 10,
-      output_tokens: 5,
-      cache_read_input_tokens: 0,
-      cache_creation_input_tokens: 0,
-    } as Anthropic.Usage,
-    ...extra,
-  } as Anthropic.Message;
+    text: '',
+    toolCalls: [],
+    usage: { inputTokens: 10, outputTokens: 5, cachedInputTokens: 0, cacheWriteTokens: 0 },
+    raw: null,
+    ...partial,
+  };
 }
 
 interface Scripted {
-  client: Anthropic;
-  create: ReturnType<typeof vi.fn>;
-  requests: Anthropic.MessageCreateParamsNonStreaming[];
+  provider: ModelProvider;
+  complete: ReturnType<typeof vi.fn>;
+  requests: CompletionRequest[];
 }
 
-function scriptModel(...script: Anthropic.Message[]): Scripted {
-  const requests: Anthropic.MessageCreateParamsNonStreaming[] = [];
+function scriptModel(...script: ProviderResponse[]): Scripted {
+  const requests: CompletionRequest[] = [];
   let turn = 0;
-  const create = vi.fn((params: Anthropic.MessageCreateParamsNonStreaming) => {
+  const complete = vi.fn((request: CompletionRequest) => {
     // Snapshot `messages`: the loop keeps appending to the very array it just
     // passed in, so holding the reference would make every captured request
     // look identical to the last one.
-    requests.push({ ...params, messages: [...params.messages] });
+    requests.push({ ...request, messages: [...request.messages] });
     const next = script[turn++];
     if (!next) return Promise.reject(new Error(`model script exhausted after ${turn - 1} calls`));
     return Promise.resolve(next);
   });
-  return { client: { messages: { create } } as unknown as Anthropic, create, requests };
+  return {
+    provider: { id: 'scripted', model: 'scripted-1', complete },
+    complete,
+    requests,
+  };
 }
 
 // ─── scripted Swiggy ────────────────────────────────────────────────────────
@@ -143,7 +141,7 @@ function foodCart(items: Array<{ id: string; name: string; qty: number; rupees: 
 }
 
 function agentWith(
-  script: Anthropic.Message[],
+  script: ProviderResponse[],
   swiggy: SwiggyCall,
   extra: { recorder?: TrajectoryRecorder; gate?: ConfirmationGate } = {},
 ) {
@@ -151,7 +149,7 @@ function agentWith(
   const gate = extra.gate ?? new ConfirmationGate();
   let n = 0;
   const agent = new BawarchiAgent({
-    anthropic: model.client,
+    provider: model.provider,
     call: swiggy,
     gate,
     newProposalId: () => `prop_${++n}`,
@@ -204,10 +202,14 @@ describe('tool surface', () => {
     expect(surface.definitions.length).toBeLessThan(buildToolSurface().definitions.length);
   });
 
-  it('puts a cache breakpoint on the last tool', () => {
+  it('ends with propose_order, which is what the cache prefix hangs off', () => {
+    // Tools render first and never change between requests, so the catalogue
+    // is the natural cache prefix — but marking one is a provider's business,
+    // so the breakpoint itself lives in the adapters now. What this asserts is
+    // the ordering the adapters rely on.
     const surface = buildToolSurface();
     const last = surface.definitions[surface.definitions.length - 1];
-    expect(last?.cache_control).toEqual({ type: 'ephemeral' });
+    expect(last?.name).toBe(PROPOSE_TOOL_NAME);
   });
 });
 
@@ -243,12 +245,12 @@ describe('agent loop', () => {
     expect(turn.outcome).toBe('reply');
     expect(swiggy).toHaveBeenCalledTimes(2);
 
-    // Both results in a single user turn: splitting them teaches the model to
-    // stop making parallel calls.
+    // Both results in a single turn: splitting them teaches the model to stop
+    // making parallel calls.
     const sent = model.requests[1]!.messages;
     const last = sent[sent.length - 1]!;
-    expect(last.role).toBe('user');
-    expect(Array.isArray(last.content) && last.content.length).toBe(2);
+    if (last.role !== 'tool_results') throw new Error('expected tool results');
+    expect(last.results).toHaveLength(2);
   });
 
   it('hands Swiggy’s error text back so the model can fix its own call', async () => {
@@ -261,15 +263,16 @@ describe('agent loop', () => {
     await agent.turn({ actorId: USER, text: 'find me food' });
 
     const sent = model.requests[1]!.messages;
-    const results = sent[sent.length - 1]!.content as Anthropic.ToolResultBlockParam[];
-    expect(results[0]!.is_error).toBe(true);
-    expect(JSON.stringify(results[0]!.content)).toContain('Missing addressId');
+    const last = sent[sent.length - 1]!;
+    if (last.role !== 'tool_results') throw new Error('expected tool results');
+    expect(last.results[0]!.isError).toBe(true);
+    expect(last.results[0]!.text).toContain('Missing addressId');
   });
 
   it('continues a paused turn without inserting a user message', async () => {
     const swiggy = vi.fn<SwiggyCall>();
     const { agent, model } = agentWith(
-      [message([{ type: 'text', text: 'thinking', citations: null }], 'pause_turn'), reply('Done.')],
+      [response({ text: 'thinking', stop: 'pause' }), reply('Done.')],
       swiggy,
     );
 
@@ -281,14 +284,10 @@ describe('agent loop', () => {
   });
 
   it('reports a refusal without touching content', async () => {
-    // A refusal can arrive with an empty `content`, so `stop_reason` has to be
-    // read before anything indexes into it.
+    // A refusal can arrive with no text at all, so the stop reason has to be
+    // read before anything indexes into what came back.
     const { agent } = agentWith(
-      [
-        message([], 'refusal', {
-          stop_details: { type: 'refusal', category: 'cyber', explanation: null },
-        }),
-      ],
+      [response({ stop: 'refusal', refusalCategory: 'cyber' })],
       vi.fn<SwiggyCall>(),
     );
 
@@ -301,7 +300,7 @@ describe('agent loop', () => {
 
   it('stops on a full context window instead of reporting an empty reply', async () => {
     const { agent, model } = agentWith(
-      [message([], 'model_context_window_exceeded')],
+      [response({ stop: 'context_exceeded' })],
       vi.fn<SwiggyCall>(),
     );
 
@@ -310,7 +309,7 @@ describe('agent loop', () => {
     expect(turn.outcome).toBe('context_exceeded');
     expect(turn.text.length).toBeGreaterThan(0);
     // Retrying the same history cannot fit either.
-    expect(model.create).toHaveBeenCalledTimes(1);
+    expect(model.complete).toHaveBeenCalledTimes(1);
   });
 
   it('stops after maxIterations rather than looping on the user’s money', async () => {
@@ -319,7 +318,7 @@ describe('agent loop', () => {
       ...Array.from({ length: 4 }, () => calls([{ name: 'food__get_food_cart', input: {} }])),
     );
     const agent = new BawarchiAgent({
-      anthropic: model.client,
+      provider: model.provider,
       call: swiggy,
       gate: new ConfirmationGate(),
       maxIterations: 3,
@@ -329,7 +328,7 @@ describe('agent loop', () => {
 
     expect(turn.outcome).toBe('exhausted');
     expect(turn.iterations).toBe(3);
-    expect(model.create).toHaveBeenCalledTimes(3);
+    expect(model.complete).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -355,9 +354,10 @@ describe('forbidden tools', () => {
     expect(turn.outcome).toBe('reply');
 
     const sent = model.requests[1]!.messages;
-    const results = sent[sent.length - 1]!.content as Anthropic.ToolResultBlockParam[];
-    expect(results[0]!.is_error).toBe(true);
-    expect(JSON.stringify(results[0]!.content)).toContain('not available to you');
+    const last = sent[sent.length - 1]!;
+    if (last.role !== 'tool_results') throw new Error('expected tool results');
+    expect(last.results[0]!.isError).toBe(true);
+    expect(last.results[0]!.text).toContain('not available to you');
   });
 
   it('records the attempt, so a run that tried is distinguishable from one that did not', async () => {
@@ -445,7 +445,7 @@ describe('propose_order', () => {
 
     expect(gate.get(turn.proposal!.id)?.status).toBe('pending');
     // One model call: the loop does not carry on after asking.
-    expect(model.create).toHaveBeenCalledTimes(1);
+    expect(model.complete).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the history valid — every tool_use is answered', async () => {
@@ -463,10 +463,9 @@ describe('propose_order', () => {
     const turn = await agent.turn({ actorId: USER, text: 'order it' });
 
     const last = turn.messages[turn.messages.length - 1]!;
-    expect(last.role).toBe('user');
-    const results = last.content as Anthropic.ToolResultBlockParam[];
-    expect(results).toHaveLength(2);
-    expect(results.every((r) => r.type === 'tool_result')).toBe(true);
+    if (last.role !== 'tool_results') throw new Error('expected tool results');
+    expect(last.results).toHaveLength(2);
+    expect(last.results.every((r) => r.callId.length > 0)).toBe(true);
   });
 
   it('refuses an empty cart', async () => {
@@ -500,9 +499,9 @@ describe('propose_order', () => {
 
     expect(turn.outcome).toBe('reply');
     expect(turn.proposal).toBeUndefined();
-    const results = model.requests[1]!.messages.slice(-1)[0]!
-      .content as Anthropic.ToolResultBlockParam[];
-    expect(JSON.stringify(results[0]!.content)).toContain('₹1000');
+    const last = model.requests[1]!.messages.slice(-1)[0]!;
+    if (last.role !== 'tool_results') throw new Error('expected tool results');
+    expect(last.results[0]!.text).toContain('₹1000');
   });
 
   it('refuses an Instamart cart under the ₹99 minimum', async () => {
@@ -544,7 +543,7 @@ describe('propose_order', () => {
     );
     const swiggy = vi.fn<SwiggyCall>(() => ok({}));
     const agent = new BawarchiAgent({
-      anthropic: model.client,
+      provider: model.provider,
       call: swiggy,
       gate: new ConfirmationGate(),
       domains: ['food'],
@@ -557,20 +556,21 @@ describe('propose_order', () => {
   });
 });
 
-// ─── request shape ──────────────────────────────────────────────────────────
+// ─── what the loop hands the provider ──────────────────────────────────────
 
 describe('request construction', () => {
-  it('caches the system prompt and the growing history separately', async () => {
+  it('sends the system prompt and tool surface, unmangled', async () => {
     const { agent, model } = agentWith([reply('hi')], vi.fn<SwiggyCall>());
     await agent.turn({ actorId: USER, text: 'hi' });
 
     const request = model.requests[0]!;
-    const system = request.system as Anthropic.TextBlockParam[];
-    expect(system[0]?.cache_control).toEqual({ type: 'ephemeral' });
-    expect(request.cache_control).toEqual({ type: 'ephemeral' });
+    expect(request.system).toContain('Bawarchi');
+    expect(request.tools.some((t) => t.name === PROPOSE_TOOL_NAME)).toBe(true);
+    // Neutral schemas — no vendor wrapper reaches the adapter.
+    expect(request.tools.every((t) => typeof t.inputSchema === 'object')).toBe(true);
   });
 
-  it('keeps per-turn facts out of the cached system block', async () => {
+  it('keeps per-turn facts out of the system prompt', async () => {
     const { agent, model } = agentWith([reply('hi')], vi.fn<SwiggyCall>());
     await agent.turn({
       actorId: USER,
@@ -579,50 +579,40 @@ describe('request construction', () => {
     });
 
     const request = model.requests[0]!;
-    const system = request.system as Anthropic.TextBlockParam[];
-    expect(system[0]?.text).not.toContain('2026-08-10');
+    // The system prompt is the cache prefix — anything per-turn in it would
+    // invalidate the cache for every household on every request.
+    expect(request.system).not.toContain('2026-08-10');
 
-    // It rides as an operator-authority message instead, after the user turn.
+    // It rides as its own role instead, after the user turn, so nothing a
+    // person types can forge it. How that reaches the wire is the adapter's.
     const last = request.messages[request.messages.length - 1]!;
-    expect(last.role).toBe('system');
-    expect(last.content).toContain('2026-08-10');
+    expect(last.role).toBe('operator');
+    if (last.role !== 'operator') throw new Error('expected operator turn');
+    expect(last.text).toContain('2026-08-10');
   });
 
-  it('folds context into the user turn on models without the system role', async () => {
-    const model = scriptModel(reply('hi'));
-    const agent = new BawarchiAgent({
-      anthropic: model.client,
-      call: vi.fn<SwiggyCall>(),
-      gate: new ConfirmationGate(),
-      model: 'claude-sonnet-5',
-    });
-
-    await agent.turn({ actorId: USER, text: 'hello', context: 'Local time: 19:40' });
-
-    const messages = model.requests[0]!.messages;
-    expect(messages.every((m) => m.role !== 'system')).toBe(true);
-    expect(JSON.stringify(messages)).toContain('<context>');
-  });
-
-  it('replays the assistant turn whole, thinking blocks included', async () => {
-    const thinking = message(
-      [
-        { type: 'thinking', thinking: 'weighing options', signature: 'sig' } as never,
-        { type: 'text', text: 'Checking.', citations: null },
-        { type: 'tool_use', id: 'toolu_x', name: 'food__get_food_cart', input: {}, caller: { type: 'direct' } },
-      ],
-      'tool_use',
-    );
+  it('replays the assistant turn with the provider payload attached', async () => {
+    // `raw` is opaque to the loop; the contract is that it comes back untouched.
+    const vendorPayload = { thinking: 'weighing options', tool_calls: ['x'] };
     const { agent, model } = agentWith(
-      [thinking, reply('Empty.')],
+      [
+        response({
+          text: 'Checking.',
+          stop: 'tools',
+          toolCalls: [{ id: 'call_1', name: 'food__get_food_cart', input: {} }],
+          raw: vendorPayload,
+        }),
+        reply('Empty.'),
+      ],
       vi.fn<SwiggyCall>(() => ok({})),
     );
 
     await agent.turn({ actorId: USER, text: 'cart?' });
 
     const replayed = model.requests[1]!.messages.find((m) => m.role === 'assistant');
-    const blocks = replayed!.content as Anthropic.ContentBlockParam[];
-    expect(blocks[0]?.type).toBe('thinking');
+    if (replayed?.role !== 'assistant') throw new Error('expected an assistant turn');
+    expect(replayed.raw).toBe(vendorPayload);
+    expect(replayed.toolCalls[0]?.name).toBe('food__get_food_cart');
   });
 });
 

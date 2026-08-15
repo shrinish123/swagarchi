@@ -1,6 +1,6 @@
-import type Anthropic from '@anthropic-ai/sdk';
 import { FOOD_TOOL_SCHEMAS, INSTAMART_TOOL_SCHEMAS } from '@bawarchi/swiggy-kit';
 import type { SwiggyDomain, SwiggyToolSchema } from '@bawarchi/swiggy-kit';
+import type { ToolSpec } from './provider/types.js';
 
 /**
  * What the model is allowed to touch.
@@ -126,7 +126,7 @@ export class ForbiddenToolError extends Error {
  * dispatchable to Swiggy and still is not.
  */
 export interface LocalTool {
-  definition: Anthropic.Tool;
+  definition: ToolSpec;
   /** Returns the tool result text. Throwing is reported to the model as an error. */
   run(args: unknown): Promise<string> | string;
 }
@@ -142,8 +142,8 @@ export interface ToolSurfaceOptions {
 }
 
 export interface ToolSurface {
-  /** Ready to hand to `messages.create`. */
-  definitions: Anthropic.Tool[];
+  /** Vendor-neutral. Each provider adapter maps these to its own wire shape. */
+  definitions: ToolSpec[];
   resolve(exposedName: string): ExposedTool | undefined;
   /** A local tool by name, or undefined. Checked before Swiggy resolution. */
   resolveLocal(name: string): LocalTool | undefined;
@@ -158,7 +158,7 @@ export interface ToolSurface {
  * prices it. Consent has to be to what the server holds, not to what the model
  * believes it holds.
  */
-export const PROPOSE_TOOL: Anthropic.Tool = {
+export const PROPOSE_TOOL: ToolSpec = {
   name: PROPOSE_TOOL_NAME,
   description: [
     "Ask the user to approve the order currently in their cart, and end your turn.",
@@ -173,7 +173,7 @@ export const PROPOSE_TOOL: Anthropic.Tool = {
     'Stop after calling this. The user has to answer before anything else',
     'happens.',
   ].join('\n'),
-  input_schema: {
+  inputSchema: {
     type: 'object',
     properties: {
       domain: {
@@ -199,7 +199,7 @@ export const PROPOSE_TOOL: Anthropic.Tool = {
 
 export function buildToolSurface(options: ToolSurfaceOptions = {}): ToolSurface {
   const domains = options.domains ?? (['food', 'instamart'] as const);
-  const definitions: Anthropic.Tool[] = [];
+  const definitions: ToolSpec[] = [];
   const index = new Map<string, ExposedTool>();
 
   for (const domain of domains) {
@@ -225,7 +225,7 @@ export function buildToolSurface(options: ToolSurfaceOptions = {}): ToolSurface 
           // Swiggy's own text, verbatim. It documents the real contract,
           // including the parts we would get wrong by paraphrasing.
           description: schema.description,
-          input_schema: schema.inputSchema as Anthropic.Tool.InputSchema,
+          inputSchema: schema.inputSchema,
         });
         index.set(exposedName, { exposedName, domain, tool, access });
       }
@@ -246,10 +246,11 @@ export function buildToolSurface(options: ToolSurfaceOptions = {}): ToolSurface 
 
   definitions.push(PROPOSE_TOOL);
 
-  // Tools render first in the prompt and never change between requests, so one
-  // breakpoint here keeps the whole catalogue warm across every user.
-  const last = definitions[definitions.length - 1];
-  if (last) last.cache_control = { type: 'ephemeral' };
+  // Note what is NOT here any more: the prompt-cache breakpoint. Tools render
+  // first and never change between requests, so they are the natural cache
+  // prefix — but how you mark one is a provider's business, so that moved into
+  // the adapters. (Anthropic marks it explicitly; OpenAI caches long prefixes
+  // on its own.)
 
   return {
     definitions,

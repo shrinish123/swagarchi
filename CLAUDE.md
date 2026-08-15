@@ -278,11 +278,23 @@ lives in `src/whatsapp/copy.ts` (wording = product decision — change it there,
 nowhere else). Senders sit behind `MessageSender` for the 24h-rule split. See
 ADR 0009.
 
-The agent loop runs on `claude-opus-5` with adaptive thinking. **The model has no
-tool that spends money** — reads and cart edits only, plus `propose_order`, which
-asks a human and ends the turn. Placement and the whole payment sequence are
-executor-owned and sit behind a runtime denylist, not just an omission from the
-tool list. See ADR 0006.
+The agent loop runs behind a **provider port** (`src/provider/`) and imports no
+vendor SDK. `BAWARCHI_PROVIDER` selects: **OpenAI by default**, Groq (the same
+adapter at a different host — it speaks Chat Completions), or Anthropic (still
+wired, no longer default). See ADR 0012.
+
+**The model has no tool that spends money** — reads and cart edits only, plus
+`propose_order`, which asks a human and ends the turn. Placement and the whole
+payment sequence are executor-owned and sit behind a runtime denylist consulted
+at dispatch, not just an omission from the tool list. That property is
+provider-independent and the tests now assert it against the port. See ADR 0006.
+
+Three mappings in the OpenAI adapter carry real risk and are handled explicitly:
+tool arguments arrive as a **JSON string** (malformed JSON is surfaced as the
+call's input, never thrown — an attempted call on a forbidden tool is what the
+denylist exists to catch); context exhaustion is an **HTTP 400, not a finish
+reason**; and tool calls can arrive with `finish_reason: "stop"`, so the
+presence of calls decides, not the reason.
 
 State is SQLite via Drizzle (`openDatabase`, `BawarchiStore`). Two constraints
 shape it: **identity is a peppered hash everywhere except one sealed column** —

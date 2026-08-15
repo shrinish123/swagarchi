@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import type { SwiggyDomain, SwiggyResult } from '@bawarchi/swiggy-kit';
 import { foodCartToSnapshot, instamartCartToSnapshot } from './cart.js';
@@ -14,6 +13,13 @@ import {
   parseExposedName,
 } from './tools.js';
 import type { LocalTool, ToolSurface } from './tools.js';
+import type {
+  ModelProvider,
+  ProviderMessage,
+  ProviderUsage,
+  ToolCall,
+  ToolResult,
+} from './provider/types.js';
 import { FOOD_CART_CAP_PAISE, INSTAMART_MINIMUM_PAISE } from './trajectory.js';
 import type { TrajectoryRecorder } from './trajectory.js';
 
@@ -28,8 +34,13 @@ import type { TrajectoryRecorder } from './trajectory.js';
  * right here.
  *
  * The shape is otherwise conventional: call, append the assistant turn whole
- * (thinking blocks included, so multi-turn continuity holds), run every
- * requested tool, send all results back in a single user message, repeat.
+ * (with the provider's own payload attached, so multi-turn continuity holds),
+ * run every requested tool, send all results back together, repeat.
+ *
+ * It talks to `ModelProvider`, not to a vendor SDK. That is what lets the
+ * provider change without touching any of the properties above — the denylist,
+ * the turn-ending propose, and the trajectory are all enforced here, and none
+ * of them are about whose model is answering.
  */
 
 export type SwiggyCall = (
@@ -38,19 +49,9 @@ export type SwiggyCall = (
   args: Record<string, unknown>,
 ) => Promise<SwiggyResult<unknown>>;
 
-/** Models that accept a mid-conversation `role: "system"` message. */
-const MID_TURN_SYSTEM_MODELS = [
-  'claude-opus-5',
-  'claude-opus-4-8',
-  'claude-fable-5',
-  'claude-mythos-5',
-];
-
-export const DEFAULT_MODEL = 'claude-opus-5';
-
 /**
- * `max_tokens` caps thinking and reply together, and thinking is on by default
- * on Opus 5 — a tight cap here truncates mid-sentence rather than saving money.
+ * The output cap. On reasoning models this covers reasoning and reply together,
+ * so a tight value truncates mid-sentence rather than saving money.
  */
 const DEFAULT_MAX_TOKENS = 16_000;
 
@@ -69,12 +70,12 @@ const DEFAULT_EFFORT = 'medium' as const;
 const DEFAULT_MAX_ITERATIONS = 12;
 
 export interface AgentOptions {
-  anthropic: Anthropic;
+  /** Whoever is answering. See `ModelProvider`. */
+  provider: ModelProvider;
   call: SwiggyCall;
   gate: ConfirmationGate;
-  model?: string;
   maxTokens?: number;
-  effort?: NonNullable<Anthropic.OutputConfig['effort']>;
+  effort?: 'low' | 'medium' | 'high';
   maxIterations?: number;
   domains?: readonly SwiggyDomain[];
   /** Tools served from our own state — the pantry. See `LocalTool`. */
@@ -84,12 +85,6 @@ export interface AgentOptions {
   now?: () => number;
   newProposalId?: () => string;
   proposalTtlMs?: number;
-  /**
-   * Override the mid-conversation-system-message decision. Defaults to whether
-   * `model` is known to support it; when false, per-turn context is folded
-   * into the user message instead.
-   */
-  midTurnSystemMessages?: boolean;
 }
 
 export interface TurnInput {
@@ -97,7 +92,7 @@ export interface TurnInput {
   actorId: string;
   text: string;
   /** Prior turns, as returned by the last `AgentTurn`. */
-  history?: readonly Anthropic.MessageParam[];
+  history?: readonly ProviderMessage[];
   /** Per-turn facts — see `renderContext`. */
   context?: string;
 }
@@ -118,12 +113,8 @@ export type TurnOutcome =
   /** Hit `maxIterations` still calling tools. */
   | 'exhausted';
 
-export interface TurnUsage {
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadInputTokens: number;
-  cacheCreationInputTokens: number;
-}
+/** Re-exported under the loop's own name; the shape is the provider's. */
+export type TurnUsage = ProviderUsage;
 
 export interface AgentTurn {
   outcome: TurnOutcome;
@@ -132,7 +123,7 @@ export interface AgentTurn {
   /** Present iff `outcome === 'proposal'`. Already registered with the gate. */
   proposal?: ProposedAction;
   /** Full history including this turn. Persist it; pass it back next time. */
-  messages: Anthropic.MessageParam[];
+  messages: ProviderMessage[];
   usage: TurnUsage;
   iterations: number;
   /** Set on refusal, when the API reports one. */
@@ -147,30 +138,29 @@ const proposeArgsSchema = z.object({
 
 export class BawarchiAgent {
   private readonly surface: ToolSurface;
-  private readonly model: string;
   private readonly maxTokens: number;
-  private readonly effort: NonNullable<Anthropic.OutputConfig['effort']>;
+  private readonly effort: 'low' | 'medium' | 'high';
   private readonly maxIterations: number;
   private readonly systemPrompt: string;
   private readonly now: () => number;
   private readonly newProposalId: () => string;
-  private readonly midTurnSystem: boolean;
 
   constructor(private readonly options: AgentOptions) {
     this.surface = buildToolSurface({
       ...(options.domains ? { domains: options.domains } : {}),
       ...(options.localTools ? { localTools: options.localTools } : {}),
     });
-    this.model = options.model ?? DEFAULT_MODEL;
     this.maxTokens = options.maxTokens ?? DEFAULT_MAX_TOKENS;
     this.effort = options.effort ?? DEFAULT_EFFORT;
     this.maxIterations = options.maxIterations ?? DEFAULT_MAX_ITERATIONS;
     this.systemPrompt = options.systemPrompt ?? BAWARCHI_SYSTEM_PROMPT;
     this.now = options.now ?? Date.now;
     this.newProposalId = options.newProposalId ?? randomUUID;
-    this.midTurnSystem =
-      options.midTurnSystemMessages ??
-      MID_TURN_SYSTEM_MODELS.some((known) => this.model.startsWith(known));
+  }
+
+  /** Which model answered. Recorded so a run is reproducible. */
+  get model(): string {
+    return `${this.options.provider.id}/${this.options.provider.model}`;
   }
 
   get toolSurface(): ToolSurface {
@@ -178,50 +168,42 @@ export class BawarchiAgent {
   }
 
   async turn(input: TurnInput): Promise<AgentTurn> {
-    const messages: Anthropic.MessageParam[] = [...(input.history ?? [])];
+    const messages: ProviderMessage[] = [...(input.history ?? [])];
     this.appendUserTurn(messages, input);
 
     const usage: TurnUsage = {
       inputTokens: 0,
       outputTokens: 0,
-      cacheReadInputTokens: 0,
-      cacheCreationInputTokens: 0,
+      cachedInputTokens: 0,
+      cacheWriteTokens: 0,
     };
 
     for (let iteration = 1; iteration <= this.maxIterations; iteration += 1) {
-      const response = await this.options.anthropic.messages.create({
-        model: this.model,
-        max_tokens: this.maxTokens,
-        system: [
-          {
-            type: 'text',
-            text: this.systemPrompt,
-            // Frozen for the life of the process, and identical across users —
-            // so this breakpoint caches the tool catalogue plus the prompt for
-            // everyone, not just this conversation.
-            cache_control: { type: 'ephemeral' },
-          },
-        ],
+      const response = await this.options.provider.complete({
+        system: this.systemPrompt,
         tools: this.surface.definitions,
         messages,
-        thinking: { type: 'adaptive' },
-        output_config: { effort: this.effort },
-        // A second breakpoint at the end of the growing history, so each
-        // iteration reads back what the previous one wrote.
-        cache_control: { type: 'ephemeral' },
+        maxTokens: this.maxTokens,
+        effort: this.effort,
       });
 
-      usage.inputTokens += response.usage.input_tokens;
-      usage.outputTokens += response.usage.output_tokens;
-      usage.cacheReadInputTokens += response.usage.cache_read_input_tokens ?? 0;
-      usage.cacheCreationInputTokens += response.usage.cache_creation_input_tokens ?? 0;
+      usage.inputTokens += response.usage.inputTokens;
+      usage.outputTokens += response.usage.outputTokens;
+      usage.cachedInputTokens += response.usage.cachedInputTokens;
+      usage.cacheWriteTokens += response.usage.cacheWriteTokens;
 
-      // Append whole, before inspecting anything. Thinking blocks have to go
-      // back unmodified for the next request to be valid.
-      messages.push({ role: 'assistant', content: response.content });
+      // Append whole, before inspecting anything. `raw` carries whatever the
+      // provider needs replayed — Anthropic's thinking blocks, OpenAI's
+      // tool_calls — and the loop never looks inside it.
+      messages.push({
+        role: 'assistant',
+        text: response.text,
+        toolCalls: response.toolCalls,
+        raw: response.raw,
+      });
 
-      // Checked before reading content: on a refusal there may be none.
-      if (response.stop_reason === 'refusal') {
+      // Checked before reading text: on a refusal there may be none.
+      if (response.stop === 'refusal') {
         const text = 'I can’t help with that one.';
         this.recordOutbound(text);
         return {
@@ -230,24 +212,22 @@ export class BawarchiAgent {
           messages,
           usage,
           iterations: iteration,
-          ...(response.stop_details?.type === 'refusal' && response.stop_details.category
-            ? { refusalCategory: response.stop_details.category }
-            : {}),
+          ...(response.refusalCategory ? { refusalCategory: response.refusalCategory } : {}),
         };
       }
 
-      // A server-side tool hit its iteration limit. Re-send as-is; adding a
-      // user message here would be read as a new instruction.
-      if (response.stop_reason === 'pause_turn') continue;
+      // A provider-side tool loop paused. Re-send as-is; adding a user message
+      // here would be read as a new instruction.
+      if (response.stop === 'pause') continue;
 
-      const said = textOf(response.content);
+      const said = response.text.trim();
 
-      if (response.stop_reason === 'max_tokens') {
+      if (response.stop === 'truncated') {
         this.recordOutbound(said);
         return { outcome: 'truncated', text: said, messages, usage, iterations: iteration };
       }
 
-      if (response.stop_reason === 'model_context_window_exceeded') {
+      if (response.stop === 'context_exceeded') {
         // Nothing useful was produced and retrying the same history cannot
         // help, so stop rather than burning another request on it.
         const text = 'This conversation has got too long for me — let’s start fresh.';
@@ -255,19 +235,15 @@ export class BawarchiAgent {
         return { outcome: 'context_exceeded', text, messages, usage, iterations: iteration };
       }
 
-      const toolUses = response.content.filter(
-        (block): block is Anthropic.ToolUseBlock => block.type === 'tool_use',
-      );
-
-      if (response.stop_reason !== 'tool_use' || toolUses.length === 0) {
+      if (response.stop !== 'tools' || response.toolCalls.length === 0) {
         this.recordOutbound(said);
         return { outcome: 'reply', text: said, messages, usage, iterations: iteration };
       }
 
-      const results: Anthropic.ToolResultBlockParam[] = [];
+      const results: ToolResult[] = [];
       let proposal: ProposedAction | undefined;
 
-      for (const use of toolUses) {
+      for (const use of response.toolCalls) {
         if (use.name === PROPOSE_TOOL_NAME) {
           const outcome = await this.propose(use.input, input.actorId);
           results.push(toolResult(use.id, outcome.text, outcome.proposal === undefined));
@@ -277,9 +253,10 @@ export class BawarchiAgent {
         results.push(await this.dispatch(use));
       }
 
-      // Results go back even when we are about to stop: leaving a `tool_use`
-      // unanswered makes the stored history invalid for the next turn.
-      messages.push({ role: 'user', content: results });
+      // Results go back even when we are about to stop: leaving a call
+      // unanswered makes the stored history invalid for the next turn, and
+      // OpenAI rejects the request outright.
+      messages.push({ role: 'tool_results', results });
 
       if (proposal) {
         this.recordOutbound(said || proposal.summary);
@@ -302,7 +279,7 @@ export class BawarchiAgent {
 
   // ─── tool dispatch ────────────────────────────────────────────────────────
 
-  private async dispatch(use: Anthropic.ToolUseBlock): Promise<Anthropic.ToolResultBlockParam> {
+  private async dispatch(use: ToolCall): Promise<ToolResult> {
     // Local tools first. They never reach Swiggy, so the domain/denylist
     // machinery below has nothing to say about them — and `buildToolSurface`
     // has already refused any local name that collides with a Swiggy tool or
@@ -461,27 +438,16 @@ export class BawarchiAgent {
 
   // ─── bookkeeping ──────────────────────────────────────────────────────────
 
-  private appendUserTurn(messages: Anthropic.MessageParam[], input: TurnInput): void {
-    const context = input.context?.trim();
+  private appendUserTurn(messages: ProviderMessage[], input: TurnInput): void {
+    messages.push({ role: 'user', text: input.text });
 
-    if (context && !this.midTurnSystem) {
-      // Fallback for models without the system role: same content, but inside
-      // the user turn, where it is at least positioned after the cached prefix.
-      messages.push({
-        role: 'user',
-        content: [
-          { type: 'text', text: `<context>\n${context}\n</context>` },
-          { type: 'text', text: input.text },
-        ],
-      });
-    } else {
-      messages.push({ role: 'user', content: input.text });
-      if (context) {
-        // Operator channel: it follows a user message and is last in the array,
-        // which is where the API requires it — and unlike text in a user turn,
-        // nothing a person types can forge it.
-        messages.push({ role: 'system', content: context });
-      }
+    const context = input.context?.trim();
+    if (context) {
+      // Operator channel, as its own role: unlike text inside a user turn,
+      // nothing a person types can forge it. How that reaches the model —
+      // a system message in place, or folded into the user turn on providers
+      // without one — is the adapter's problem, not the loop's.
+      messages.push({ role: 'operator', text: context });
     }
 
     this.options.recorder?.record({ kind: 'message', direction: 'in', text: input.text });
@@ -536,25 +502,8 @@ function observeCart(
   };
 }
 
-function toolResult(
-  id: string,
-  text: string,
-  isError: boolean,
-): Anthropic.ToolResultBlockParam {
-  return {
-    type: 'tool_result',
-    tool_use_id: id,
-    content: [{ type: 'text', text }],
-    ...(isError ? { is_error: true } : {}),
-  };
-}
-
-function textOf(content: readonly Anthropic.ContentBlock[]): string {
-  return content
-    .filter((block): block is Anthropic.TextBlock => block.type === 'text')
-    .map((block) => block.text)
-    .join('\n')
-    .trim();
+function toolResult(callId: string, text: string, isError: boolean): ToolResult {
+  return { callId, text, isError };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

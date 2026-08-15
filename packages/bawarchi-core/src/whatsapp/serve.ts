@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import Anthropic from '@anthropic-ai/sdk';
 import { SwiggySession } from '@bawarchi/swiggy-kit';
 import { actorOrSystem } from '../actor-scope.js';
 import { BawarchiAgent } from '../agent.js';
@@ -13,6 +12,7 @@ import { BawarchiStore } from '../db/store.js';
 import { OrderExecutor } from '../executor.js';
 import { ConfirmationGate } from '../gate.js';
 import { renderContext } from '../prompt.js';
+import { providerFromEnv } from '../provider/from-env.js';
 import { careTools } from '../care/tools.js';
 import { kitchenTools } from '../kitchen/tools.js';
 import { TrajectoryRecorder, recordGateAudit } from '../trajectory.js';
@@ -115,8 +115,13 @@ export function startBawarchi(options: ServeOptions = {}): Server {
     store: store.proposals,
     onAudit: recordGateAudit(recorder),
   });
+  // Which model answers is an env choice — see `providerFromEnv`. OpenAI by
+  // default; Groq is the same adapter at a different host.
+  const provider = providerFromEnv(env);
+  log(`model provider: ${provider.id}/${provider.model}`);
+
   const agent = new BawarchiAgent({
-    anthropic: new Anthropic({ apiKey: need('ANTHROPIC_API_KEY') }),
+    provider,
     call,
     gate,
     recorder,

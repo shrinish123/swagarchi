@@ -91,7 +91,7 @@ export function kitchenTools(options: KitchenToolOptions): LocalTool[] {
           'Fetch a recipe page the user linked and return its text, so you can read the ' +
           'ingredient list out of it. Only for links the user actually sent. If it fails, ' +
           'ask them to paste the ingredients instead rather than trying another URL.',
-        input_schema: {
+        inputSchema: {
           type: 'object',
           properties: {
             url: { type: 'string', description: 'The http(s) link the user sent, unchanged.' },
@@ -120,7 +120,7 @@ export function kitchenTools(options: KitchenToolOptions): LocalTool[] {
           "the household's pantry is taken off. Call this before building a grocery cart " +
           'from a recipe — it is the difference between a useful basket and one full of ' +
           'things they already have.',
-        input_schema: {
+        inputSchema: {
           type: 'object',
           properties: {
             ingredients: {
@@ -161,7 +161,7 @@ export function kitchenTools(options: KitchenToolOptions): LocalTool[] {
           'delivered version costs. Prices in rupees. Use this rather than doing the sums ' +
           'yourself — it divides the shopping across the portions it makes and leaves out ' +
           'anything already in the pantry, which are the two things that get this wrong.',
-        input_schema: {
+        inputSchema: {
           type: 'object',
           properties: {
             ingredientsRupees: { type: 'number', description: 'Cost of ingredients that must be bought.' },
@@ -221,7 +221,7 @@ export function kitchenTools(options: KitchenToolOptions): LocalTool[] {
           'over ₹1000, so a big group becomes several orders. This packs each person into ' +
           'as few orders as possible, keeping everything one person ordered together. ' +
           'Call it once you know who wants what and what it costs.',
-        input_schema: {
+        inputSchema: {
           type: 'object',
           properties: {
             members: {
@@ -310,7 +310,7 @@ export function kitchenTools(options: KitchenToolOptions): LocalTool[] {
           'Work out who owes the payer what, after a group order has been paid for. Fees, ' +
           'taxes and discounts are shared in proportion to what each person ordered. Use ' +
           'the amount actually charged, not your own total.',
-        input_schema: {
+        inputSchema: {
           type: 'object',
           properties: {
             members: {
