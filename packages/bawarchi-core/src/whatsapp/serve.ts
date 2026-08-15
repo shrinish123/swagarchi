@@ -13,6 +13,8 @@ import { BawarchiStore } from '../db/store.js';
 import { OrderExecutor } from '../executor.js';
 import { ConfirmationGate } from '../gate.js';
 import { renderContext } from '../prompt.js';
+import { careTools } from '../care/tools.js';
+import { kitchenTools } from '../kitchen/tools.js';
 import { TrajectoryRecorder, recordGateAudit } from '../trajectory.js';
 import { fileSink } from '../trajectory-sink.js';
 import { TriggerEngine } from '../triggers/engine.js';
@@ -120,7 +122,12 @@ export function startBawarchi(options: ServeOptions = {}): Server {
     recorder,
     // Local tools — our own state, no Swiggy call, no money. They read the
     // household from the async actor scope rather than an argument.
-    localTools: [...pantryTools(store), ...scheduleTools(store)],
+    localTools: [
+      ...pantryTools(store),
+      ...scheduleTools(store),
+      ...kitchenTools({ store }),
+      ...careTools(store),
+    ],
   });
   const executorEvents = new ExecutorEvents();
   const executor = new OrderExecutor({

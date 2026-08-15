@@ -4,6 +4,7 @@ import type { ProposalPatch, ProposalStore } from '../proposal-store.js';
 import type { BawarchiDb } from './client.js';
 import {
   jobs,
+  managedHouseholds,
   messages,
   orders,
   pantryItems,
@@ -13,6 +14,7 @@ import {
 } from './schema.js';
 import type {
   JobRow,
+  ManagedHouseholdRow,
   MessageRow,
   OrderRow,
   PantryItemRow,
@@ -560,6 +562,74 @@ export class BawarchiStore {
       .all();
   }
 
+  // ─── managed households ───────────────────────────────────────────────────
+
+  /**
+   * Link a household the caregiver orders for.
+   *
+   * `addressId` is one of the **caregiver's own** Swiggy addresses. There is no
+   * second account and no second identity — see the note on the table.
+   */
+  linkHousehold(
+    caregiverId: string,
+    household: { label: string; addressId: string; note?: string | undefined },
+  ): void {
+    const label = canonicalItemName(household.label);
+    this.db
+      .insert(managedHouseholds)
+      .values({
+        id: `${caregiverId.slice(0, 12)}:${label}`,
+        caregiverId,
+        label,
+        addressId: household.addressId,
+        ...(household.note !== undefined ? { note: household.note } : {}),
+        createdAt: this.now(),
+      })
+      .onConflictDoUpdate({
+        target: [managedHouseholds.caregiverId, managedHouseholds.label],
+        set: {
+          addressId: household.addressId,
+          ...(household.note !== undefined ? { note: household.note } : {}),
+        },
+      })
+      .run();
+  }
+
+  managedHouseholds(caregiverId: string): ManagedHouseholdRow[] {
+    return this.db
+      .select()
+      .from(managedHouseholds)
+      .where(eq(managedHouseholds.caregiverId, caregiverId))
+      .orderBy(asc(managedHouseholds.label))
+      .all();
+  }
+
+  managedHousehold(caregiverId: string, label: string): ManagedHouseholdRow | undefined {
+    return this.db
+      .select()
+      .from(managedHouseholds)
+      .where(
+        and(
+          eq(managedHouseholds.caregiverId, caregiverId),
+          eq(managedHouseholds.label, canonicalItemName(label)),
+        ),
+      )
+      .get();
+  }
+
+  unlinkHousehold(caregiverId: string, label: string): boolean {
+    return (
+      this.db
+        .delete(managedHouseholds)
+        .where(
+          and(
+            eq(managedHouseholds.caregiverId, caregiverId),
+            eq(managedHouseholds.label, canonicalItemName(label)),
+          ),
+        )
+        .run().changes > 0
+    );
+  }
 }
 
 export interface PantryItemInput {

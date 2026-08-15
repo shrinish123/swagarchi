@@ -314,8 +314,34 @@ template configured the send is suppressed, never downgraded to free-form text.
 Pantry quantities are **tenths of a unit as integers** — same rule as paise —
 and no unit conversion is ever attempted.
 
-**Phase 3 — showpieces.** Recipe-to-cart. Cook-vs-order arbitrage. Group order
-with cart splitting across the ₹1000 cap and per-person UPI. Elder-care profile.
+**Phase 3 — showpieces.** ✅ Recipe-to-cart, cook-vs-order arbitrage, group
+order with splitting across the ₹1000 cap and per-person settlement, elder-care.
+See ADR 0011.
+
+The through-line: **each of these contains a sum a model can get plausibly
+wrong**, so the arithmetic lives in tested modules and the model calls them. It
+keeps what it is better at — reading an ingredient list off a bad recipe page,
+deciding what "dinner for four" means.
+
+- `kitchen/recipe.ts` — ingredients minus pantry. Never converts units;
+  measurability is checked *before* units, or "a pinch of salt" buys salt.
+- `kitchen/arbitrage.ts` — divides the basket across the servings it yields and
+  credits pantry stock. Reports saving and time; never prices the time.
+- `kitchen/fetch-page.ts` — the one place a stranger's text picks our
+  destination. Scheme allowlist, every resolved address checked against
+  private/loopback/link-local, redirects refused, byte and time caps.
+- `group/split.ts` — first-fit-decreasing over *whole member baskets*, so
+  nobody's main and drink land in different deliveries. Deterministic.
+- `group/settle.ts` — largest-remainder; shares sum to exactly what was charged.
+  Fees and discounts share proportionally. Per-person UPI = settlement, not
+  split payment (Swiggy takes one payment).
+- `care/tools.ts` — elder-care is an **addressing** feature, not a permission
+  model. Proposals bind to the caregiver's `actorId`, so the gate already
+  refused everyone else. The label must appear in the proposal summary, because
+  the mistake this feature makes is right food, wrong door.
+
+A split group order is **N sequential proposals** — the gate binds one token to
+one cart and spends it once, and that is not bent for group orders.
 
 **Phase 4 — deferred.** Dineout waitlist (needs Swiggy's emailed blessing),
 calendar trigger, Bolna voice surface.

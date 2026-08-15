@@ -145,6 +145,7 @@ export type {
   ToolCallRow,
   PantryItemRow,
   JobRow,
+  ManagedHouseholdRow,
 } from './db/schema.js';
 
 export { InboundRouter, ExecutorEvents, confirmButtonId, rejectButtonId } from './whatsapp/router.js';
@@ -203,3 +204,20 @@ export type { PantryStore } from './triggers/pantry-tools.js';
 export { scheduleTools } from './triggers/schedule-tools.js';
 export type { ScheduleStore } from './triggers/schedule-tools.js';
 export { runReconcile } from './cli/reconcile.js';
+
+export { planRecipe, describePlan, quantityTenths } from './kitchen/recipe.js';
+export type { Ingredient, IngredientNeed, NeedReason, RecipePlan } from './kitchen/recipe.js';
+export { compareCookVsOrder, LINE_BALL_PAISE } from './kitchen/arbitrage.js';
+export type { CookOption, OrderOption, Comparison, Verdict } from './kitchen/arbitrage.js';
+export { fetchPage, isPrivateAddress, stripMarkup } from './kitchen/fetch-page.js';
+export type { FetchPageOptions, FetchPageResult } from './kitchen/fetch-page.js';
+export { kitchenTools } from './kitchen/tools.js';
+export type { KitchenStore, KitchenToolOptions } from './kitchen/tools.js';
+
+export { splitAcrossCap } from './group/split.js';
+export type { MemberBasket, SplitOrder, SplitResult } from './group/split.js';
+export { settle, allocateProportionally, describeSettlement } from './group/settle.js';
+export type { MemberSubtotal, Share, Settlement } from './group/settle.js';
+
+export { careTools } from './care/tools.js';
+export type { CareStore } from './care/tools.js';

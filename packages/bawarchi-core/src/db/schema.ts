@@ -230,6 +230,44 @@ export const jobs = sqliteTable(
   ],
 );
 
+/**
+ * Households somebody else orders for.
+ *
+ * Elder-care mode: a daughter in Bangalore keeps her parents in Chennai fed.
+ * The row is deliberately thin — a label and an address id — because the safety
+ * story is not in this table, it is in what the table does **not** contain.
+ *
+ * There is no dependent user row, no dependent phone number, and no way for the
+ * dependent to confirm anything. A proposal for a managed household is bound to
+ * the **caregiver's** `actorId`, so the existing gate already refuses anyone
+ * else's yes and the existing executor already charges the caregiver. Elder-care
+ * is therefore an addressing feature sitting on top of machinery that was
+ * already correct, rather than a second permission model.
+ *
+ * The label is the household's own word for the place — "amma", "mum and dad".
+ * It is shown on every card so a misdirected order is visible before it is
+ * confirmed, not after it arrives 300km away.
+ */
+export const managedHouseholds = sqliteTable(
+  'managed_households',
+  {
+    id: text('id').primaryKey(),
+    /** The person who orders, confirms, and pays. Always the hashed caregiver. */
+    caregiverId: text('caregiver_id').notNull(),
+    /** What the caregiver calls them. Lowercased for lookup. */
+    label: text('label').notNull(),
+    /** A Swiggy address id from the caregiver's own account. Never an address. */
+    addressId: text('address_id').notNull(),
+    /** Optional note the agent sees — "no chilli", "leave at the gate". */
+    note: text('note'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('managed_caregiver_idx').on(table.caregiverId),
+    uniqueIndex('managed_caregiver_label_idx').on(table.caregiverId, table.label),
+  ],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type ProposalRow = typeof proposals.$inferSelect;
 export type OrderRow = typeof orders.$inferSelect;
@@ -237,3 +275,4 @@ export type MessageRow = typeof messages.$inferSelect;
 export type ToolCallRow = typeof toolCalls.$inferSelect;
 export type PantryItemRow = typeof pantryItems.$inferSelect;
 export type JobRow = typeof jobs.$inferSelect;
+export type ManagedHouseholdRow = typeof managedHouseholds.$inferSelect;

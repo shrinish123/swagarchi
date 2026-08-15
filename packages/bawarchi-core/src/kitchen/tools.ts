@@ -1,0 +1,351 @@
+import { z } from 'zod';
+import { currentActor } from '../actor-scope.js';
+import type { PantryItemRow } from '../db/schema.js';
+import { formatPaise } from '../proposal.js';
+import type { LocalTool } from '../tools.js';
+import { compareCookVsOrder } from './arbitrage.js';
+import { fetchPage } from './fetch-page.js';
+import type { FetchPageOptions } from './fetch-page.js';
+import { describePlan, planRecipe } from './recipe.js';
+import { describeSettlement, settle } from '../group/settle.js';
+import { splitAcrossCap } from '../group/split.js';
+import type { MemberBasket } from '../group/split.js';
+import type { CartLineSnapshot } from '../proposal.js';
+
+/**
+ * Phase 3's showpieces, as tools.
+ *
+ * Each of these is a calculation the model must not do in its head. Not because
+ * it cannot — it can do all of them approximately — but because approximately
+ * is the wrong mode for money. A settlement that is three paise out, a split
+ * that puts someone's main in a different order from their drink, an arbitrage
+ * that counts the dal already in the cupboard: each is a plausible answer, and
+ * a plausible wrong answer is the one a person acts on.
+ *
+ * So the arithmetic lives in tested modules and the model calls them. What the
+ * model keeps is the part it is genuinely better at: reading an ingredient list
+ * out of a badly-written recipe page, deciding what "for four" means, choosing
+ * which of two paneer brands is the sensible one.
+ */
+
+export interface KitchenStore {
+  pantryFor(userId: string): PantryItemRow[];
+}
+
+const ingredientSchema = z.object({
+  name: z.string().min(1).max(80),
+  quantity: z.string().max(40).optional(),
+  unit: z.string().max(20).optional(),
+});
+
+const compareSchema = z.object({
+  ingredientsRupees: z.number().nonnegative().max(1_000_000),
+  servings: z.number().int().positive().max(100),
+  cookMinutes: z.number().int().nonnegative().max(1_440).optional(),
+  orderRupees: z.number().nonnegative().max(1_000_000),
+  orderServings: z.number().int().positive().max(100).optional(),
+  orderMinutes: z.number().int().nonnegative().max(1_440).optional(),
+  pantryCreditRupees: z.number().nonnegative().max(1_000_000).optional(),
+});
+
+const memberItemSchema = z.object({
+  member: z.string().min(1).max(40),
+  items: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(80),
+        rupees: z.number().nonnegative().max(100_000),
+        quantity: z.number().int().positive().max(50).optional(),
+      }),
+    )
+    .min(1),
+});
+
+const settleSchema = z.object({
+  members: z
+    .array(z.object({ member: z.string().min(1).max(40), rupees: z.number().nonnegative() }))
+    .min(2),
+  chargedRupees: z.number().nonnegative().max(1_000_000),
+  payer: z.string().min(1).max(40),
+});
+
+export interface KitchenToolOptions {
+  store: KitchenStore;
+  /** Injected so tests need no network. */
+  fetchOptions?: FetchPageOptions;
+}
+
+export function kitchenTools(options: KitchenToolOptions): LocalTool[] {
+  const { store } = options;
+  const actor = (): string => {
+    const userId = currentActor();
+    if (!userId) throw new Error('kitchen tools called with no actor in scope');
+    return userId;
+  };
+
+  return [
+    {
+      definition: {
+        name: 'recipe_read',
+        description:
+          'Fetch a recipe page the user linked and return its text, so you can read the ' +
+          'ingredient list out of it. Only for links the user actually sent. If it fails, ' +
+          'ask them to paste the ingredients instead rather than trying another URL.',
+        input_schema: {
+          type: 'object',
+          properties: {
+            url: { type: 'string', description: 'The http(s) link the user sent, unchanged.' },
+          },
+          required: ['url'],
+          additionalProperties: false,
+        },
+      },
+      run: async (raw) => {
+        const parsed = z.object({ url: z.string().min(1).max(2_000) }).safeParse(raw);
+        if (!parsed.success) return 'Rejected: a url is required.';
+        const result = await fetchPage(parsed.data.url, options.fetchOptions ?? {});
+        if (!result.ok) {
+          return `Could not read that link: ${result.reason}. Ask the user to paste the ingredients.`;
+        }
+        const note = result.truncated ? '\n\n[page truncated]' : '';
+        return `${result.text.slice(0, 20_000)}${note}`;
+      },
+    },
+
+    {
+      definition: {
+        name: 'recipe_plan',
+        description:
+          'Given the ingredients of a recipe, work out what actually needs buying once ' +
+          "the household's pantry is taken off. Call this before building a grocery cart " +
+          'from a recipe — it is the difference between a useful basket and one full of ' +
+          'things they already have.',
+        input_schema: {
+          type: 'object',
+          properties: {
+            ingredients: {
+              type: 'array',
+              description: 'Every ingredient the recipe calls for.',
+              items: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string', description: 'Ingredient name, e.g. "toor dal".' },
+                  quantity: { type: 'string', description: 'Amount as written, e.g. "1.5" or "a pinch".' },
+                  unit: { type: 'string', description: 'Unit as written, e.g. "cups", "kg".' },
+                },
+                required: ['name'],
+                additionalProperties: false,
+              },
+            },
+          },
+          required: ['ingredients'],
+          additionalProperties: false,
+        },
+      },
+      run: (raw) => {
+        const parsed = z
+          .object({ ingredients: z.array(ingredientSchema).min(1).max(60) })
+          .safeParse(raw);
+        if (!parsed.success) return 'Rejected: ingredients must be a non-empty list of names.';
+        const plan = planRecipe(parsed.data.ingredients, store.pantryFor(actor()));
+        return describePlan(plan);
+      },
+    },
+
+    {
+      definition: {
+        name: 'compare_cook_vs_order',
+        description:
+          'Compare cooking a dish against ordering it. Give the cost of the ingredients ' +
+          'you would actually have to buy, how many portions they make, and what the ' +
+          'delivered version costs. Prices in rupees. Use this rather than doing the sums ' +
+          'yourself — it divides the shopping across the portions it makes and leaves out ' +
+          'anything already in the pantry, which are the two things that get this wrong.',
+        input_schema: {
+          type: 'object',
+          properties: {
+            ingredientsRupees: { type: 'number', description: 'Cost of ingredients that must be bought.' },
+            servings: { type: 'number', description: 'Portions those ingredients make.' },
+            cookMinutes: { type: 'number', description: 'Rough hands-on plus waiting time.' },
+            orderRupees: { type: 'number', description: 'Delivered total, after fees and any coupon.' },
+            orderServings: { type: 'number', description: 'Portions the order feeds. Defaults to 1.' },
+            orderMinutes: { type: 'number', description: 'Quoted delivery time.' },
+            pantryCreditRupees: {
+              type: 'number',
+              description: 'What the already-owned ingredients would have cost. Reported, not charged.',
+            },
+          },
+          required: ['ingredientsRupees', 'servings', 'orderRupees'],
+          additionalProperties: false,
+        },
+      },
+      run: (raw) => {
+        const parsed = compareSchema.safeParse(raw);
+        if (!parsed.success) {
+          return `Rejected: ${parsed.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`;
+        }
+        const d = parsed.data;
+        const result = compareCookVsOrder(
+          {
+            ingredientsPaise: Math.round(d.ingredientsRupees * 100),
+            servings: d.servings,
+            ...(d.cookMinutes !== undefined ? { minutes: d.cookMinutes } : {}),
+            ...(d.pantryCreditRupees !== undefined
+              ? { pantryCreditPaise: Math.round(d.pantryCreditRupees * 100) }
+              : {}),
+          },
+          {
+            totalPaise: Math.round(d.orderRupees * 100),
+            servings: d.orderServings ?? 1,
+            ...(d.orderMinutes !== undefined ? { minutes: d.orderMinutes } : {}),
+          },
+        );
+        return [
+          `Verdict: ${result.verdict}`,
+          result.summary,
+          result.pantryNote ?? '',
+          '',
+          'Give the household the saving and the time and let them decide — do not tell ' +
+            'them what their evening is worth.',
+        ]
+          .filter(Boolean)
+          .join('\n');
+      },
+    },
+
+    {
+      definition: {
+        name: 'group_plan',
+        description:
+          'Work out how a group order has to be placed. Swiggy will not take a Food order ' +
+          'over ₹1000, so a big group becomes several orders. This packs each person into ' +
+          'as few orders as possible, keeping everything one person ordered together. ' +
+          'Call it once you know who wants what and what it costs.',
+        input_schema: {
+          type: 'object',
+          properties: {
+            members: {
+              type: 'array',
+              description: 'One entry per person, with everything they asked for.',
+              items: {
+                type: 'object',
+                properties: {
+                  member: { type: 'string', description: 'Their name as used in the thread.' },
+                  items: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        name: { type: 'string' },
+                        rupees: { type: 'number', description: 'Line total in rupees.' },
+                        quantity: { type: 'number' },
+                      },
+                      required: ['name', 'rupees'],
+                      additionalProperties: false,
+                    },
+                  },
+                },
+                required: ['member', 'items'],
+                additionalProperties: false,
+              },
+            },
+          },
+          required: ['members'],
+          additionalProperties: false,
+        },
+      },
+      run: (raw) => {
+        const parsed = z
+          .object({ members: z.array(memberItemSchema).min(1).max(30) })
+          .safeParse(raw);
+        if (!parsed.success) return 'Rejected: members must each have a name and at least one item.';
+
+        const baskets: MemberBasket[] = parsed.data.members.map((entry) => {
+          const lines: CartLineSnapshot[] = entry.items.map((item, index) => ({
+            id: `${entry.member}:${index}`,
+            name: item.name,
+            quantity: item.quantity ?? 1,
+            linePaise: Math.round(item.rupees * 100),
+          }));
+          return {
+            member: entry.member,
+            lines,
+            subtotalPaise: lines.reduce((sum, line) => sum + line.linePaise, 0),
+          };
+        });
+
+        const result = splitAcrossCap(baskets);
+        if (!result.ok) {
+          return (
+            `Cannot place this: ${result.member} alone comes to ${formatPaise(result.subtotalPaise)}, ` +
+            'and one Food order has to stay under ₹1000. Tell them, and ask what to drop — ' +
+            'do not split their items across two orders, they would arrive separately.'
+          );
+        }
+
+        if (result.orders.length === 1) {
+          const only = result.orders[0]!;
+          return `One order, ${formatPaise(only.totalPaise)}, covering ${only.members.join(', ')}. Build that cart and propose it.`;
+        }
+
+        const lines = result.orders.map(
+          (order) =>
+            `Order ${order.index + 1}: ${order.members.join(', ')} — ${formatPaise(order.totalPaise)}`,
+        );
+        return [
+          `This needs ${result.orders.length} orders to stay under the ₹1000 cap:`,
+          ...lines,
+          '',
+          'Build and propose them ONE AT A TIME. Each one is separately confirmed and ' +
+            'separately placed — placing clears the cart, so the next order is built after ' +
+            'the previous one has actually gone through. Tell the household this up front.',
+        ].join('\n');
+      },
+    },
+
+    {
+      definition: {
+        name: 'group_settle',
+        description:
+          'Work out who owes the payer what, after a group order has been paid for. Fees, ' +
+          'taxes and discounts are shared in proportion to what each person ordered. Use ' +
+          'the amount actually charged, not your own total.',
+        input_schema: {
+          type: 'object',
+          properties: {
+            members: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  member: { type: 'string' },
+                  rupees: { type: 'number', description: "This person's items, before fees." },
+                },
+                required: ['member', 'rupees'],
+                additionalProperties: false,
+              },
+            },
+            chargedRupees: { type: 'number', description: 'What Swiggy actually took.' },
+            payer: { type: 'string', description: 'Who paid.' },
+          },
+          required: ['members', 'chargedRupees', 'payer'],
+          additionalProperties: false,
+        },
+      },
+      run: (raw) => {
+        const parsed = settleSchema.safeParse(raw);
+        if (!parsed.success) return 'Rejected: need at least two members, a charged total, and a payer.';
+        const { members, chargedRupees, payer } = parsed.data;
+        if (!members.some((m) => m.member === payer)) {
+          return `Rejected: "${payer}" is not one of the members listed.`;
+        }
+        const result = settle(
+          members.map((m) => ({ member: m.member, subtotalPaise: Math.round(m.rupees * 100) })),
+          Math.round(chargedRupees * 100),
+          payer,
+        );
+        return `${describeSettlement(result)}\n\nSend this as it is. Never ask anyone for a UPI ID.`;
+      },
+    },
+  ];
+}
