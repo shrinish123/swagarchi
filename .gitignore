@@ -14,3 +14,7 @@ reports/
 *.db
 *.db-wal
 *.db-shm
+
+# Recorded runs. Message text is redacted to a length, but these still describe
+# one household's ordering behaviour in detail — they are diagnostics, not source.
+trajectories/

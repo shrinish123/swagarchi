@@ -1,4 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk';
+import { withActor } from '../actor-scope.js';
 import type { AgentTurn, TurnInput } from '../agent.js';
 import { readButton, readText, CONFIRM_BUTTON_ID, REJECT_BUTTON_ID } from '../assent.js';
 import type { Assent } from '../assent.js';
@@ -126,16 +127,21 @@ export class InboundRouter {
       providerId: message.providerId,
     });
 
-    try {
-      if (message.kind === 'button') {
-        await this.handleButton(userId, message.from, message.buttonId);
-        return;
+    // Everything downstream — the agent's tool calls, the executor's placement,
+    // the session's observability hook — runs attributed to this household
+    // without any of them taking a userId parameter.
+    return withActor(userId, async () => {
+      try {
+        if (message.kind === 'button') {
+          await this.handleButton(userId, message.from, message.buttonId);
+          return;
+        }
+        await this.handleText(userId, message.from, message.text);
+      } catch (err) {
+        this.options.onError?.(err);
+        await this.say(userId, message.from, COPY.internalError);
       }
-      await this.handleText(userId, message.from, message.text);
-    } catch (err) {
-      this.options.onError?.(err);
-      await this.say(userId, message.from, 'Something went wrong on my side — nothing was ordered. Try again in a minute.');
-    }
+    });
   }
 
   // ─── deciding ─────────────────────────────────────────────────────────────

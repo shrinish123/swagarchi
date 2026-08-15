@@ -1,0 +1,46 @@
+name: CI
+
+# Reliability is the product's claim, so the checks that back it run on every
+# push — not as a pre-release gate. The replay harness (vitest, which includes
+# the trajectory invariant suite) is the one that must never be skipped.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.17.1
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Build first: the workspace packages resolve through `dist/`, so tests
+      # cannot even collect until the libraries they import exist.
+      - run: pnpm build
+
+      - run: pnpm typecheck
+
+      - run: pnpm lint
+
+      - run: pnpm test
+
+      # The conformance harness never runs here. It talks to live production
+      # Swiggy with a real 5-day token and a real account; CI has neither, and
+      # a scheduled job that silently 401s every night is worse than no job.
+      # Run `pnpm conformance:run` locally after any Swiggy change.

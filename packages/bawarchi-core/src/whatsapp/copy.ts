@@ -81,4 +81,26 @@ export const COPY = {
 
   /** A stranger's tap on somebody else's card (group threads, later). */
   wrongActor: 'Only the person who asked for this order can confirm it.',
+
+  /**
+   * An unhandled failure in the router. Says "nothing was ordered" because at
+   * this point nothing has been: the executor's own failures are reported by
+   * `outcome()` above, so anything reaching here failed before placement.
+   */
+  internalError: 'Something went wrong on my side — nothing was ordered. Try again in a minute.',
+
+  /**
+   * A trigger fired outside the 24-hour window, so all we may send is a
+   * template asking them to reply. It must stand alone — they may read it
+   * hours later — and it must not imply anything is in a cart, because
+   * nothing is: the basket gets built when they answer.
+   */
+  triggerNudge(subject: string): string {
+    return `Looks like you're low on ${subject}. Reply here and I'll put a basket together.`;
+  },
+
+  /** A trigger ran, found nothing worth proposing, and says so rather than going quiet. */
+  triggerFoundNothing(subject: string): string {
+    return `I had a look at ${subject} but couldn't put together anything worth sending. Ask me and we'll sort it.`;
+  },
 } as const;

@@ -103,19 +103,76 @@ export const CART_READS = new Set(['get_food_cart', 'get_cart']);
 /** Tools that list orders — what check-then-retry reads. */
 export const ORDER_READS = new Set(['get_food_orders', 'get_orders']);
 
+export interface RecorderOptions {
+  now?: () => number;
+  startedAt?: number;
+  /**
+   * Called for every event as it is recorded. This is the durable half: the
+   * in-memory buffer is bounded and therefore lossy, so a sink is the only
+   * thing that makes a whole run reviewable after the fact.
+   *
+   * Must not throw — a failure to log is never a reason to fail an order.
+   */
+  sink?: (event: TrajectoryEvent) => void;
+  /**
+   * How many events to keep in memory for `checkInvariants`. A long-lived
+   * server process records forever, and an unbounded array is a leak that grows
+   * with traffic. The window only has to be wide enough to hold one
+   * interaction; the sink holds the rest.
+   */
+  maxEvents?: number;
+}
+
+/** Wide enough for a full search → cart → propose → confirm → pay sequence. */
+const DEFAULT_MAX_EVENTS = 2_000;
+
 export class TrajectoryRecorder {
-  private readonly events: TrajectoryEvent[] = [];
+  private events: TrajectoryEvent[] = [];
   private seq = 0;
+  private dropped = 0;
+  private readonly now: () => number;
+  private readonly sink: ((event: TrajectoryEvent) => void) | undefined;
+  private readonly maxEvents: number;
+  readonly startedAt: number;
 
   constructor(
     readonly runId: string,
-    private readonly now: () => number = Date.now,
-    readonly startedAt: number = Date.now(),
-  ) {}
+    nowOrOptions: (() => number) | RecorderOptions = {},
+    startedAt?: number,
+  ) {
+    // The original positional signature is still supported — the recorder is
+    // constructed in tests and in `serve.ts`, and churning both to add an
+    // option would be noise.
+    const options: RecorderOptions =
+      typeof nowOrOptions === 'function' ? { now: nowOrOptions } : nowOrOptions;
+    this.now = options.now ?? Date.now;
+    this.startedAt = startedAt ?? options.startedAt ?? this.now();
+    this.sink = options.sink;
+    this.maxEvents = options.maxEvents ?? DEFAULT_MAX_EVENTS;
+  }
 
   record(event: NewTrajectoryEvent): void {
     this.seq += 1;
-    this.events.push({ ...event, seq: this.seq, at: this.now() });
+    const full: TrajectoryEvent = { ...event, seq: this.seq, at: this.now() };
+    this.events.push(full);
+    if (this.events.length > this.maxEvents) {
+      // Drop oldest. `seq` is monotonic and never reused, so a trimmed
+      // trajectory still reads in order — it is a suffix, not a reshuffle.
+      this.dropped += this.events.length - this.maxEvents;
+      this.events = this.events.slice(-this.maxEvents);
+    }
+    if (this.sink) {
+      try {
+        this.sink(full);
+      } catch {
+        /* logging must never break the path it is observing */
+      }
+    }
+  }
+
+  /** How many events fell out of the in-memory window. Zero in a short run. */
+  get droppedEvents(): number {
+    return this.dropped;
   }
 
   get trajectory(): Trajectory {
