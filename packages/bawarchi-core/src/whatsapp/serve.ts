@@ -210,9 +210,19 @@ export function startBawarchi(options: ServeOptions = {}): Server {
     executor,
     executorEvents,
     sender,
-    contextFor: () =>
+    // The remembered address travels with every turn.
+    //
+    // `address_remember` has always written one and `renderContext` has always
+    // known how to render it — but nothing joined the two, so the model never
+    // saw it and asked "kaunsa address?" on every single request, including
+    // immediately after being told. Reading it here costs one indexed lookup
+    // and removes the most repetitive thing in the product.
+    contextFor: (userId) =>
       renderContext({
         localTime: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }),
+        ...(store.user(userId)?.defaultAddressId
+          ? { addressId: store.user(userId)!.defaultAddressId! }
+          : {}),
       }),
     onError: (err) => log(`router error: ${err instanceof Error ? err.message : String(err)}`),
   });

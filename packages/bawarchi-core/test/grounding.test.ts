@@ -204,3 +204,26 @@ describe('looksLikeDishRows', () => {
     expect(looksLikeDishRows({ restaurants: [{ id: '1', name: 'X', avgRating: 3.9 }] })).toBe(false);
   });
 });
+
+describe('Hinglish capitalisation', () => {
+  /**
+   * Measured in production, twice in one conversation.
+   *
+   * Hindi written in Latin script capitalises mid-sentence, so a leading word
+   * plus a platform name reads as a two-word proper noun: "Mujhe Instagram",
+   * "Aapke Instamart". Each one cost a wasted corrective round-trip, and a
+   * check that fires on ordinary sentences is a check that gets switched off.
+   */
+  it('does not read a Hinglish sentence as a restaurant', () => {
+    expect(ungroundedClaims('Mujhe Instagram reel ka link bhejiye', [])).toEqual([]);
+    expect(ungroundedClaims('Aapke Instamart cart mein 5 items hain', [])).toEqual([]);
+    expect(ungroundedClaims('Yeh Swiggy pe mila hai', [])).toEqual([]);
+  });
+
+  it('still catches an invented name in the same sentence shape', () => {
+    // The exclusion is "ends in one of our words", not "starts with a capital".
+    expect(ungroundedClaims('Mujhe Golden Wok se order karna hai', ['{}'])).toEqual([
+      { kind: 'name', text: 'Golden Wok' },
+    ]);
+  });
+});
