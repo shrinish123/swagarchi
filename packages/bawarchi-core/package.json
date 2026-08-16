@@ -19,7 +19,8 @@
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
     "serve": "node --env-file=../../.env --import tsx src/whatsapp/serve.ts",
-    "reconcile": "node --env-file=../../.env --import tsx src/cli/reconcile.ts"
+    "reconcile": "node --env-file=../../.env --import tsx src/cli/reconcile.ts",
+    "smoke": "node --env-file=../../.env --import tsx scripts/smoke.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.116.0",

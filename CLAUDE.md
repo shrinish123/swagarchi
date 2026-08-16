@@ -307,6 +307,16 @@ must not contain a suspension point. See ADR 0007.
 Set `BAWARCHI_ID_PEPPER` and `BAWARCHI_DB_KEY` (both 32 bytes, base64) — the
 process refuses to start without them, on purpose.
 
+**Grounding.** The system prompt forbids stating anything that did not come from
+a tool result — names, prices, ratings, distances. This is not decoration: the
+first real-model run invented three restaurants with fake ratings and prices,
+in fluent Hinglish, while every test passed (a stubbed model cannot exhibit
+"makes it up instead of calling the tool"). Our own prompt was partly at fault —
+it asked for "three options with the price" and never said where they must come
+from. `pnpm --filter @bawarchi/core smoke` runs a real model against the mock
+and prints every call, which is the only thing that catches this class. See
+ADR 0013.
+
 **Phase 2 — triggers.** ✅ Pantry manifest CRUD via chat (`pantry_*` local
 tools) → daily check → low-stock proposal → one-tap confirm → Instamart order.
 Tiffin mode (weekday 12:15, cuisine rotation on the job row, price cap).
