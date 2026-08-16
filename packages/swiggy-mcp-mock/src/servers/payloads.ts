@@ -132,8 +132,12 @@ export function serializeSearchMenuItem(
   // A string, not a number — and absent entirely on unrated items.
   if (item.rating !== undefined) base['rating'] = item.rating.toFixed(1);
 
+  // Live returns this on the unscoped call too, and it is the single most
+  // useful bit on an Indian menu item — withholding it meant nothing built
+  // against the mock could offer a veg filter on a cross-restaurant search.
+  base['isVeg'] = item.isVeg;
+
   if (scoped) {
-    base['isVeg'] = item.isVeg;
     base['hasVariants'] = item.hasVariants;
     base['totalRatings'] = formatRatingCount(restaurant.ratingCount);
     if (item.addons.length > 0) {
@@ -151,7 +155,40 @@ export function serializeSearchMenuItem(
         maxFreeAddons: 0,
       }));
     }
-    if (item.variantsV2) base['variantsV2'] = item.variantsV2;
+    // BOTH formats, whichever this item uses. The legacy `variations` shape was
+    // seeded from the start and then never serialized — so the mock claimed to
+    // model two variant formats while only ever emitting one, and a client
+    // built against it would never learn the other exists. That is exactly the
+    // thing this tool's probe was written to check.
+    //
+    // Never both on the same item: ADR 0005 records that production picks one
+    // per item, and cart pricing reads whichever is present.
+    if (item.variantsV2) {
+      base['variantsV2'] = item.variantsV2;
+    } else if (item.variations) {
+      // FLAT, measured 2026-08-16 — production's legacy `variations` is the
+      // list of variations itself, not a list of groups containing them. The
+      // internal model groups them (that is how the cart resolves a selection),
+      // so the grouping is flattened away here rather than leaked onto the
+      // wire, where it would have a client reading `variations[0].price` and
+      // finding undefined against live.
+      base['variations'] = item.variations.flatMap((group) =>
+        group.variations.map((variation) => ({
+          id: variation.id,
+          name: variation.name,
+          price: variation.price,
+          // NUMBERS, not booleans — the same trap `inStock` sets at item level
+          // (ADR 0005), repeated one level down where it is easier to miss.
+          // A client writing `if (v.default)` survives; one writing
+          // `v.default === true` silently never matches.
+          default: variation.default ? 1 : 0,
+          inStock: variation.inStock ? 1 : 0,
+          // Live carries this per variation; the internal model only has it on
+          // the item, and a variation of a veg dish is veg.
+          isVeg: item.isVeg,
+        })),
+      );
+    }
   } else {
     base['restaurant_id'] = restaurant.id;
     base['restaurant_name'] = restaurant.name;
