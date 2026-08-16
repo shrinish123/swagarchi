@@ -11,8 +11,8 @@ const c = {
 };
 
 const KIND_EXPLANATION: Record<Finding['kind'], string> = {
-  FICTIONAL_IN_MOCK:
-    'the mock invents a field production does not return — swiggy-kit could come to depend on it',
+  UNCONFIRMED_IN_LIVE:
+    'the mock produces it and no live sample did — check before deleting; it may just be conditional',
   TYPE_MISMATCH: 'same field, different type — parsing will break',
   MISSING_IN_MOCK: 'production returns a field the mock omits — we may be ignoring useful data',
   OPTIONALITY_MISMATCH: 'field presence differs; may just reflect different catalogue data',
@@ -71,6 +71,7 @@ export function renderReport(report: ConformanceReport): string {
       }
     }
     for (const finding of outcome.findings) {
+      if (finding.severity === 'info') continue;
       const colour = finding.severity === 'high' ? c.red : finding.severity === 'medium' ? c.yellow : c.dim;
       w(
         `        ${colour(finding.kind)} ${finding.path}` +
@@ -92,7 +93,11 @@ export function renderReport(report: ConformanceReport): string {
   }
 
   // ─── summary ───
-  const all = compared.flatMap((o) => o.findings);
+  const everything = compared.flatMap((o) => o.findings);
+  // `info` findings are observations, not differences. Counting them among the
+  // differences is what made a clean mock look like a drifting one.
+  const all = everything.filter((f) => f.severity !== 'info');
+  const unconfirmed = everything.filter((f) => f.severity === 'info');
   const bySeverity = {
     high: all.filter((f) => f.severity === 'high').length,
     medium: all.filter((f) => f.severity === 'medium').length,
@@ -106,6 +111,20 @@ export function renderReport(report: ConformanceReport): string {
     `    differences:      ${c.red(`${bySeverity.high} high`)}, ` +
       `${c.yellow(`${bySeverity.medium} medium`)}, ${c.dim(`${bySeverity.low} low`)}`,
   );
+
+  if (unconfirmed.length > 0) {
+    w();
+    w(c.bold(`  Not seen live (${unconfirmed.length})`));
+    w(
+      c.dim(
+        '    The mock produces these and no live sample did. That is not evidence\n' +
+          '    the mock is wrong — a field can be conditional on the query, the\n' +
+          '    account, the catalogue, or which variant of the tool ran. Check\n' +
+          '    against production before deleting any of them.',
+      ),
+    );
+    for (const finding of unconfirmed) w(`    ${c.dim('·')} ${finding.path}`);
+  }
 
   const kinds = new Set(all.map((f) => f.kind));
   if (kinds.size > 0) {

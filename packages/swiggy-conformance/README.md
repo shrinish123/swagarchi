@@ -60,7 +60,7 @@ the mock invents that don't exist in production.
 
 | Finding | Severity | Meaning |
 | --- | --- | --- |
-| `FICTIONAL_IN_MOCK` | high | The mock returns a field production doesn't. `swiggy-kit` could come to depend on something imaginary. |
+| `UNCONFIRMED_IN_LIVE` | high | The mock returns a field production doesn't. `swiggy-kit` could come to depend on something imaginary. |
 | `TYPE_MISMATCH` | high | Same field, different type. Parsing breaks. |
 | `MISSING_IN_MOCK` | medium | Production returns a field we ignore. Possibly useful data. |
 | `OPTIONALITY_MISMATCH` | low | Presence differs — often just different catalogue data. |

@@ -32,18 +32,15 @@ describe('shape extraction', () => {
 });
 
 describe('diffing', () => {
-  it('treats a field the mock invents as medium — absence is not provable from one sample', () => {
-    // Deliberately NOT high. A single live response proves a field exists; it
-    // cannot prove one does not, because the field may be conditional on the
-    // query, the account, or which variant of the tool ran. Three findings of
-    // exactly this kind were false alarms on 2026-08-16. See `SEVERITY`.
-    const findings = diffShapes(
-      shapeOf({ a: 1 }),
-      shapeOf({ a: 1, invented: 'x' }),
-    );
+  it('reports a field the mock produces and live did not as info, never a difference', () => {
+    // Absence is not provable — not from one sample, and not from many, since
+    // repeating a query varies nothing. Counting it among the differences is
+    // what made a correct mock look like a drifting one, and it nearly had
+    // three real behaviours deleted to satisfy it. It is an observation.
+    const findings = diffShapes(shapeOf({ a: 1 }), shapeOf({ a: 1, invented: 'x' }));
     const invented = findings.find((f) => f.path.includes('invented'));
-    expect(invented?.kind).toBe('FICTIONAL_IN_MOCK');
-    expect(invented?.severity).toBe('medium');
+    expect(invented?.kind).toBe('UNCONFIRMED_IN_LIVE');
+    expect(invented?.severity).toBe('info');
   });
 
   it('flags a field production returns but the mock omits as medium', () => {

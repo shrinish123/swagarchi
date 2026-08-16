@@ -8,7 +8,7 @@ import type { StoredToken } from './oauth.js';
 import { PROBES, assertProbesSafe } from './probes.js';
 import type { Domain, Probe, ProbeContext } from './probes.js';
 import { assertListsDisjoint, assertReadOnly } from './safety.js';
-import { diffShapes, shapeOf } from './shape.js';
+import { diffShapes, mergeShapes, shapeOf } from './shape.js';
 import type { Finding, Shape } from './shape.js';
 
 /**
@@ -19,7 +19,7 @@ import type { Finding, Shape } from './shape.js';
  * return.
  *
  * Without this, a run that samples a plain restaurant reports the mock's
- * (correct) modelling of the other shape as FICTIONAL_IN_MOCK, at high
+ * (correct) modelling of the other shape as UNCONFIRMED_IN_LIVE, at high
  * severity, and CI flaps. Each entry needs a note saying where it was seen.
  */
 const OBSERVED_LIVE_PATHS: Array<{ path: RegExp; seen: string }> = [
@@ -210,9 +210,20 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 
 // ─── the run ────────────────────────────────────────────────────────────────
 
+/**
+ * How many times each live probe is sampled before its shape is fixed.
+ *
+ * Three, not one: enough for a conditional field to show up at least once,
+ * few enough to stay well inside the 70 req/min/server budget (13 probes × 3
+ * is 39 calls across two servers). Every call is read-only — `assertProbesSafe`
+ * is what guarantees that, and it runs before any of this.
+ */
+const LIVE_SAMPLES = 3;
+
 export async function runConformance(
   token: StoredToken,
   log: (msg: string) => void,
+  samples: number = LIVE_SAMPLES,
 ): Promise<ConformanceReport> {
   assertListsDisjoint();
   assertProbesSafe();
@@ -252,7 +263,9 @@ export async function runConformance(
       log(`  live exposes ${liveTools.length} tools; mock exposes ${mockTools.length}`);
 
       for (const probe of PROBES.filter((p) => p.domain === domain)) {
-        report.outcomes.push(await runProbe(probe, live, mock, liveCtx, mockCtx, log));
+        report.outcomes.push(
+          await runProbe(probe, live, mock, liveCtx, mockCtx, log, samples),
+        );
         await sleep(CALL_SPACING_MS);
       }
     } catch (err) {
@@ -285,6 +298,7 @@ async function runProbe(
   liveCtx: ProbeContext,
   mockCtx: ProbeContext,
   log: (msg: string) => void,
+  samples: number,
 ): Promise<ProbeOutcome> {
   const base: ProbeOutcome = {
     probe: probe.name,
@@ -300,13 +314,40 @@ async function runProbe(
     return { ...base, detail: 'prerequisite not resolved' };
   }
 
-  let liveParsed: ParsedEnvelope;
-  try {
-    liveParsed = parseEnvelope(await live.call(probe.tool, liveArgs));
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
-    log(`  ✗ ${probe.name} — live call failed: ${detail}`);
-    return { ...base, status: 'live-error', detail };
+  // Sample live more than once and union the shapes.
+  //
+  // One response cannot establish a contract. A field missing from a single
+  // sample may be conditional on the query, the account, the catalogue, or
+  // which variant of the tool ran — and on 2026-08-16 a one-shot run reported
+  // five separate divergences that were all exactly that, two of which nearly
+  // had correct behaviour deleted out of the mock to satisfy them.
+  //
+  // Sampling does not make absence provable. It makes it *worth something*:
+  // "absent from every one of N samples" is a signal, where "absent from the
+  // one I took" was noise wearing the same label.
+  const liveShapes: Shape[] = [];
+  let liveParsed: ParsedEnvelope | undefined;
+
+  for (let attempt = 0; attempt < samples; attempt += 1) {
+    try {
+      const parsed = parseEnvelope(await live.call(probe.tool, liveArgs));
+      // The first sample is the one reported and recorded, so a fixture stays
+      // a real single response rather than a synthetic union of several.
+      liveParsed ??= parsed;
+      if (parsed.success) liveShapes.push(shapeOf(parsed.data));
+    } catch (err) {
+      if (attempt === 0) {
+        const detail = err instanceof Error ? err.message : String(err);
+        log(`  ✗ ${probe.name} — live call failed: ${detail}`);
+        return { ...base, status: 'live-error', detail };
+      }
+      // A later sample failing is not fatal; carry on with what we have.
+      break;
+    }
+  }
+
+  if (liveParsed === undefined) {
+    return { ...base, status: 'live-error', detail: 'no live response' };
   }
 
   if (liveParsed.success) probe.harvest?.(liveParsed.data, liveCtx);
@@ -324,12 +365,13 @@ async function runProbe(
     }
   }
 
-  const liveShape = shapeOf(liveParsed.data);
+  const liveShape =
+    liveShapes.length > 0 ? liveShapes.reduce(mergeShapes) : shapeOf(liveParsed.data);
   const mockShape = mockParsed ? shapeOf(mockParsed.data) : undefined;
 
   // A live payload with no fields tells us nothing about the contract — this
   // account simply has no coupons, no orders, whatever. Diffing against it
-  // would report every real field as FICTIONAL_IN_MOCK and tempt us to "fix"
+  // would report every real field as UNCONFIRMED_IN_LIVE and tempt us to "fix"
   // the mock by deleting correct fields. Report it as unverifiable instead.
   if (isEmptyPayload(liveShape)) {
     log(`  ⊘ ${probe.name} — live returned an empty payload; shape unverifiable`);
@@ -344,13 +386,17 @@ async function runProbe(
     };
   }
 
-  const findings = (mockShape ? diffShapes(liveShape, mockShape) : []).map((finding) => {
-    const known = OBSERVED_LIVE_PATHS.find((entry) => entry.path.test(finding.path));
-    if (known && finding.kind === 'FICTIONAL_IN_MOCK') {
-      // Not fictional — production does return this, just not in this sample.
-      return { ...finding, severity: 'low' as const };
-    }
-    return finding;
+  const findings = (mockShape ? diffShapes(liveShape, mockShape) : []).filter((finding) => {
+    if (finding.kind !== 'UNCONFIRMED_IN_LIVE') return true;
+    // Someone has already gone and checked this path against production and
+    // written down where they saw it. Dropped rather than reported: it is not
+    // an open question, and leaving it in the output invites the next person
+    // to re-investigate a thing that is already settled.
+    //
+    // (This used to downgrade the severity to 'low'. Once the default for an
+    // unprovable finding became 'info', that downgrade started *promoting*
+    // known-good paths above unknown ones — precisely backwards.)
+    return !OBSERVED_LIVE_PATHS.some((entry) => entry.path.test(finding.path));
   });
 
   // A delivery-mode mismatch means the mock's table is wrong — worth flagging

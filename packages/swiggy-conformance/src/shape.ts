@@ -121,10 +121,30 @@ export function describeShape(shape: Shape): string {
 // ─── Diffing ────────────────────────────────────────────────────────────────
 
 export type FindingKind =
-  /** Live returns a field the mock never produces — the mock is incomplete. */
+  /** Live returned a field the mock never produces — the mock is incomplete. */
   | 'MISSING_IN_MOCK'
-  /** The mock produces a field live never returns — the mock is fictional. */
-  | 'FICTIONAL_IN_MOCK'
+  /**
+   * The mock produces a field that did NOT appear in any live sample.
+   *
+   * Named for what was observed, not for what it implies. It was once
+   * `UNCONFIRMED_IN_LIVE`, which asserted the mock had invented the field — a
+   * conclusion no number of samples can actually reach, because the field may
+   * be conditional on the query, the account, the catalogue, or which variant
+   * of the tool ran. That name cost real time on 2026-08-16 and nearly cost
+   * three correctly-modelled behaviours: `subcategories` (real, on 2 of 20
+   * live menu categories) and `similarProducts` (real, returns for "paneer"
+   * and not for "milk") were both reported as fictional and both were true.
+   *
+   * Multi-sampling was tried as the fix and did not work: the samples repeat
+   * the same query against the same restaurant, so they repeat rather than
+   * vary, and the variation that would matter is across production's catalogue
+   * — which is not ours to vary. `subcategories` stayed flagged through three
+   * samples while being demonstrably real.
+   *
+   * So this is `info`. It is listed for someone investigating, and it is NOT
+   * counted among the differences, because it is not evidence of one.
+   */
+  | 'UNCONFIRMED_IN_LIVE'
   /** Both produce the field, with different types. */
   | 'TYPE_MISMATCH'
   /** Optionality disagrees. */
@@ -137,10 +157,10 @@ export interface Finding {
   live: string | undefined;
   mock: string | undefined;
   /**
-   * FICTIONAL_IN_MOCK is the dangerous one: swiggy-kit could come to depend on
+   * UNCONFIRMED_IN_LIVE is the dangerous one: swiggy-kit could come to depend on
    * a field that does not exist in production.
    */
-  severity: 'high' | 'medium' | 'low';
+  severity: 'high' | 'medium' | 'low' | 'info';
 }
 
 /**
@@ -150,7 +170,7 @@ export interface Finding {
  * that field exists; if it did not, the field may simply be conditional — on
  * the query, the account, the catalogue, or which variant of the tool ran.
  *
- * `FICTIONAL_IN_MOCK` used to be `high`, which had it exactly backwards: it is
+ * `UNCONFIRMED_IN_LIVE` used to be `high`, which had it exactly backwards: it is
  * the one finding built entirely on absence. On 2026-08-16 it cried wolf three
  * times in a single session — `subcategories` (real, on 2 of 20 live menu
  * categories), `similarProducts` (real, appears for "paneer" and not for
@@ -167,8 +187,9 @@ const SEVERITY: Record<FindingKind, Finding['severity']> = {
   TYPE_MISMATCH: 'high',
   // Live returned it and we do not model it — presence, so strong evidence.
   MISSING_IN_MOCK: 'medium',
-  // Live did not return it in THIS sample — absence, so weak evidence.
-  FICTIONAL_IN_MOCK: 'medium',
+  // Absence, which no number of samples can prove. Reported separately from
+  // the differences rather than counted among them — see the note on the kind.
+  UNCONFIRMED_IN_LIVE: 'info',
   OPTIONALITY_MISMATCH: 'low',
 };
 
@@ -192,7 +213,7 @@ export function diffShapes(
 ): Finding[] {
   if (live === undefined && mock === undefined) return [];
   if (live === undefined) {
-    return [finding('FICTIONAL_IN_MOCK', path, undefined, describeShape(mock!))];
+    return [finding('UNCONFIRMED_IN_LIVE', path, undefined, describeShape(mock!))];
   }
   if (mock === undefined) {
     return [finding('MISSING_IN_MOCK', path, describeShape(live), undefined)];

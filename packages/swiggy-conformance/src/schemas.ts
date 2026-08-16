@@ -184,7 +184,7 @@ export interface SchemaFinding {
   path: string;
   kind:
     | 'PARAM_MISSING_IN_MOCK'
-    | 'PARAM_FICTIONAL_IN_MOCK'
+    | 'PARAM_UNCONFIRMED_IN_LIVE'
     | 'PARAM_TYPE_MISMATCH'
     | 'REQUIRED_MISMATCH';
   live: string | undefined;
@@ -248,7 +248,7 @@ function diffObject(
       out.push({
         tool,
         path: childPath,
-        kind: 'PARAM_FICTIONAL_IN_MOCK',
+        kind: 'PARAM_UNCONFIRMED_IN_LIVE',
         live: undefined,
         mock: typeOf(mockChild),
         // A parameter production does not accept means callers built on the
