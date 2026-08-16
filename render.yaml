@@ -3,48 +3,68 @@
 # The point of this file is that the webhook stops moving. A quick tunnel hands
 # out a new hostname every restart and dies on its own schedule; Kapso then
 # posts into nothing and every layer still looks healthy from the inside, which
-# is a failure mode we have now debugged twice. A deployed service has one
-# hostname, so the webhook is registered once and stays registered.
+# is a failure mode we debugged twice before writing this.
 #
-# Two things here are load-bearing and easy to miss:
+# ─────────────────────────────────────────────────────────────────────────────
+# THIS IS THE FREE CONFIGURATION, AND IT IS DELIBERATELY CRIPPLED
+# ─────────────────────────────────────────────────────────────────────────────
 #
-#   - **The disk.** State is SQLite. Without a mounted disk Render gives the
-#     process an ephemeral filesystem, so every deploy silently forgets the
-#     pantry, the scheduled routines, and — worse — the pending proposals, which
-#     means a confirmation tapped after a deploy is refused with no way for the
-#     household to know why.
-#   - **The Swiggy token lasts five days and there are no refresh tokens.** It
-#     is set as an environment variable and has to be replaced by hand. That is
-#     not an oversight; Swiggy's v1 has no refresh grant, so re-authorising is
-#     the only path. Expect to run `pnpm conformance:login` and paste the new
-#     value roughly twice a week.
+# A free instance sleeps after ~15 minutes without inbound traffic and has no
+# persistent disk. Both consequences are worse than they sound, so they are
+# written down rather than discovered later:
+#
+#   - **The database is erased every time it sleeps**, not merely on deploy.
+#     State is SQLite on the container filesystem. The pantry, the scheduled
+#     routines and the *pending proposals* all go. A confirmation card sent
+#     before a sleep is refused after it — correctly, since the gate has no
+#     record of the token — and the household is given no way to understand
+#     why. Treat anything stored as lasting until the next quiet quarter hour.
+#
+#   - **A sleeping process has no clock, so triggers cannot fire.** This is why
+#     BAWARCHI_TRIGGERS is off below. Leaving it on would not make the 8am
+#     pantry check happen; it would only make its absence look like a bug in
+#     the trigger engine rather than a property of the hosting.
+#
+#   - **First request after a sleep takes ~50s.** Kapso will likely time out
+#     and redeliver. That is safe — inbound is deduplicated by provider message
+#     id before anything else runs — but the reply arrives late enough that a
+#     person assumes it failed. Send one message to wake it before demoing.
+#
+# To make this a real deployment: set `plan: starter`, add the disk block below,
+# point BAWARCHI_DB_FILE at the mount, and set BAWARCHI_TRIGGERS to "on".
+#
+#     plan: starter
+#     disk:
+#       name: bawarchi-state
+#       mountPath: /var/data
+#       sizeGB: 1
+#     # and BAWARCHI_DB_FILE: /var/data/bawarchi.db
+#
+# The Swiggy token is a separate, unrelated chore: it lasts five days and v1 has
+# no refresh grant, so it must be replaced by hand roughly twice a week via
+# `pnpm conformance:login`. That is true on every plan.
 services:
   - type: web
     name: bawarchi
     runtime: node
     region: singapore # Swiggy is India-only; Mumbai is not offered, this is nearest
-    plan: starter # free has no persistent disk, and the disk is not optional here
+    plan: free
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
     # `start`, not `serve`: serve runs the TypeScript through tsx, which is a
     # devDependency and may not survive a production install. start runs the
     # compiled dist, which depends on nothing development happens to have.
     startCommand: pnpm --filter @bawarchi/core start
     healthCheckPath: /webhook # answers the verification GET, so it doubles as a probe
-    disk:
-      name: bawarchi-state
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: 22.17.1
-      - key: BAWARCHI_DB_FILE
-        value: /var/data/bawarchi.db # on the disk, not the ephemeral filesystem
-      - key: BAWARCHI_TRAJECTORY_FILE
-        value: /var/data/trajectories/run.jsonl
-      - key: BAWARCHI_TRIGGERS
-        value: "on"
       - key: BAWARCHI_PROVIDER
         value: openai
+
+      # Off because the instance sleeps — see the note above. This is honesty
+      # about the hosting, not a default anyone should copy to a real deploy.
+      - key: BAWARCHI_TRIGGERS
+        value: "off"
 
       # Set in the dashboard, never in this file — it is in git.
       - key: OPENAI_API_KEY
@@ -58,8 +78,9 @@ services:
       - key: KAPSO_WEBHOOK_SECRET
         sync: false
       # Both 32 bytes base64. The process refuses to start without them, on
-      # purpose — and changing either one orphans existing rows, so set them
-      # once and keep them.
+      # purpose. Changing either orphans existing rows — which on free happens
+      # at every sleep anyway, but keep them stable so that stops being true
+      # the moment you add a disk.
       - key: BAWARCHI_ID_PEPPER
         sync: false
       - key: BAWARCHI_DB_KEY
