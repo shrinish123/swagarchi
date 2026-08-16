@@ -78,16 +78,42 @@ export const PROBES: Probe[] = [
       ctx.addressId && ctx.restaurantId
         ? { addressId: ctx.addressId, restaurantId: ctx.restaurantId }
         : undefined,
+    /**
+     * Harvest a search term broad enough to match several items on BOTH sides.
+     *
+     * This used to take the first menu item's full name — "Chicken Biryani" —
+     * which matched one item in the mock's small catalogue and eight in
+     * production's. Shape comparison across a 1-item sample and an 8-item one
+     * is not a comparison: a field carried by *some* items appears in the
+     * larger union and is absent from the smaller, and the run reports a gap
+     * that is purely an artifact of sample size. That is what kept
+     * `variantsV2` showing as missing from a mock that demonstrably emits it.
+     *
+     * A category title ("Biryani") is broad by construction, so both
+     * catalogues return a handful. Falls back to the first word of a dish name,
+     * then to a literal, so a run never depends on one shape of menu.
+     */
     harvest: (data, ctx) => {
       const record = asRecord(data);
       const categories = record?.['categories'];
       if (!Array.isArray(categories)) return;
+
+      for (const category of categories) {
+        const title = asRecord(category)?.['title'];
+        const items = asRecord(category)?.['items'];
+        if (typeof title === 'string' && title.length >= 4 && Array.isArray(items) && items.length > 1) {
+          ctx.dishQuery = title;
+          return;
+        }
+      }
+
       for (const category of categories) {
         const items = asRecord(category)?.['items'];
         if (Array.isArray(items) && items.length > 0) {
           const name = asRecord(items[0])?.['name'];
           if (typeof name === 'string') {
-            ctx.dishQuery = name;
+            // First word only — a whole dish name is too narrow to compare on.
+            ctx.dishQuery = name.split(/\s+/)[0] ?? name;
             return;
           }
         }
