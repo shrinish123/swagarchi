@@ -14,6 +14,7 @@ import type { CartSnapshot, ProposedAction } from './proposal.js';
 import { BAWARCHI_SYSTEM_PROMPT } from './prompt.js';
 import {
   FORBIDDEN_TOOLS,
+  CHOICES_TOOL_NAME,
   PROPOSE_TOOL_NAME,
   buildToolSurface,
   parseExposedName,
@@ -120,6 +121,8 @@ export type TurnOutcome =
    * rule.
    */
   | 'ungrounded'
+  /** The model asked the household to pick one of several. Nothing ordered. */
+  | 'choices'
   /** A proposal is waiting on the user. Nothing has been ordered. */
   | 'proposal'
   /** Safety classifiers declined. Nothing was produced. */
@@ -143,6 +146,8 @@ export interface AgentTurn {
   text: string;
   /** Present iff `outcome === 'proposal'`. Already registered with the gate. */
   proposal?: ProposedAction;
+  /** Present iff `outcome === 'choices'`. Rendered as a WhatsApp list. */
+  choices?: AgentChoices;
   /** Full history including this turn. Persist it; pass it back next time. */
   messages: ProviderMessage[];
   usage: TurnUsage;
@@ -150,6 +155,33 @@ export interface AgentTurn {
   /** Set on refusal, when the API reports one. */
   refusalCategory?: string;
 }
+
+export interface AgentChoices {
+  question: string;
+  buttonText: string;
+  options: Array<{ id: string; title: string; description?: string }>;
+}
+
+/**
+ * Meta's limits, enforced here rather than hoped for.
+ *
+ * Exceeding any of them rejects the whole message, so a long restaurant name
+ * has to truncate rather than cost the send. Ten rows, 24 and 72 characters.
+ */
+const choicesArgsSchema = z.object({
+  question: z.string().min(1).max(1_024),
+  buttonText: z.string().min(1).max(20).optional(),
+  options: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(200),
+        title: z.string().min(1).max(200),
+        description: z.string().max(300).optional(),
+      }),
+    )
+    .min(1)
+    .max(10),
+});
 
 const proposeArgsSchema = z.object({
   domain: z.enum(['food', 'instamart']),
@@ -295,12 +327,37 @@ export class BawarchiAgent {
 
       const results: ToolResult[] = [];
       let proposal: ProposedAction | undefined;
+      let choices: AgentChoices | undefined;
 
       for (const use of response.toolCalls) {
         if (use.name === PROPOSE_TOOL_NAME) {
           const outcome = await this.propose(use.input, input.actorId);
           results.push(toolResult(use.id, outcome.text, outcome.proposal === undefined));
           if (outcome.proposal) proposal = outcome.proposal;
+          continue;
+        }
+        if (use.name === CHOICES_TOOL_NAME) {
+          const parsed = choicesArgsSchema.safeParse(use.input);
+          if (!parsed.success) {
+            results.push(
+              toolResult(
+                use.id,
+                `Rejected: ${parsed.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`,
+                true,
+              ),
+            );
+            continue;
+          }
+          choices = {
+            question: parsed.data.question,
+            buttonText: parsed.data.buttonText ?? 'Choose',
+            options: parsed.data.options.map((o) => ({
+              id: o.id,
+              title: o.title,
+              ...(o.description !== undefined ? { description: o.description } : {}),
+            })),
+          };
+          results.push(toolResult(use.id, 'Asked. Wait for their choice.', false));
           continue;
         }
         results.push(await this.dispatch(use));
@@ -315,6 +372,22 @@ export class BawarchiAgent {
       // tool gave, which the grounding check then read as an invention.
       for (const result of results) evidence.push(result.text);
       messages.push({ role: 'tool_results', results });
+
+      if (choices && !proposal) {
+        // Same shape as a proposal: the turn ends because the next move is the
+        // household's. The question itself is grounded-checked like any reply.
+        const claims = ungroundedClaims(
+          `${choices.question} ${choices.options.map((o) => `${o.title} ${o.description ?? ''}`).join(' ')}`,
+          evidence,
+        );
+        if (claims.length === 0) {
+          this.recordOutbound(choices.question);
+          return { outcome: 'choices', text: said, choices, messages, usage, iterations: iteration };
+        }
+        // An invented option is an invented restaurant with a tap target on it.
+        messages.push({ role: 'operator', text: groundingCorrection(claims) });
+        continue;
+      }
 
       if (proposal) {
         this.recordOutbound(said || proposal.summary);

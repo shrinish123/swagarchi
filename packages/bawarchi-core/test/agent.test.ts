@@ -11,6 +11,7 @@ import type {
 import {
   CART_TOOLS,
   FORBIDDEN_TOOLS,
+  CHOICES_TOOL_NAME,
   PROPOSE_TOOL_NAME,
   READ_TOOLS,
   buildToolSurface,
@@ -164,7 +165,9 @@ describe('tool surface', () => {
   it('exposes no tool that can spend money', () => {
     const surface = buildToolSurface();
     for (const definition of surface.definitions) {
+      // Both local, neither prefixed with a Swiggy domain, neither able to spend.
       if (definition.name === PROPOSE_TOOL_NAME) continue;
+      if (definition.name === CHOICES_TOOL_NAME) continue;
       const parsed = parseExposedName(definition.name);
       expect(parsed, definition.name).toBeDefined();
       expect(FORBIDDEN_TOOLS.has(parsed!.tool), definition.name).toBe(false);
@@ -782,5 +785,91 @@ describe('grounding', () => {
     const { agent } = agentWith([reply('Chowman se order karun?')], () => REAL);
     const turn = await agent.turn({ actorId: USER, text: 'order from Chowman' });
     expect(turn.outcome).toBe('reply');
+  });
+});
+
+// ─── ask_which ──────────────────────────────────────────────────────────────
+
+describe('ask_which', () => {
+  const REAL = ok({
+    restaurants: [
+      { id: '1', name: 'Chinese Wok', costForTwo: '₹350' },
+      { id: '2', name: 'Chowman', costForTwo: '₹400' },
+    ],
+  });
+
+  it('ends the turn with a list rather than numbered prose', async () => {
+    const { agent } = agentWith(
+      [
+        calls([{ name: 'food__search_restaurants', input: { query: 'chinese' } }]),
+        calls([
+          {
+            name: CHOICES_TOOL_NAME,
+            input: {
+              question: 'Kaunsa order karun?',
+              buttonText: 'Dekhiye',
+              options: [
+                { id: '1', title: 'Chinese Wok', description: '₹350 for two' },
+                { id: '2', title: 'Chowman', description: '₹400 for two' },
+              ],
+            },
+          },
+        ]),
+      ],
+      () => REAL,
+    );
+
+    const turn = await agent.turn({ actorId: USER, text: 'chinese dikhao' });
+
+    expect(turn.outcome).toBe('choices');
+    expect(turn.choices?.options).toHaveLength(2);
+    expect(turn.choices?.options[0]?.title).toBe('Chinese Wok');
+    // Nothing was ordered and no proposal exists — it is a question.
+    expect(turn.proposal).toBeUndefined();
+  });
+
+  it('refuses to offer an option no tool returned', async () => {
+    // An invented option is an invented restaurant with a tap target on it,
+    // which is worse than inventing one in prose.
+    const { agent } = agentWith(
+      [
+        calls([{ name: 'food__search_restaurants', input: { query: 'chinese' } }]),
+        calls([
+          {
+            name: CHOICES_TOOL_NAME,
+            input: {
+              question: 'Kaunsa?',
+              options: [{ id: 'x', title: 'Golden Wok', description: '₹160' }],
+            },
+          },
+        ]),
+        reply('Chinese Wok ya Chowman?'),
+      ],
+      () => REAL,
+    );
+
+    const turn = await agent.turn({ actorId: USER, text: 'chinese dikhao' });
+
+    expect(turn.outcome).toBe('reply');
+    expect(turn.text).toContain('Chinese Wok');
+  });
+
+  it('rejects more options than WhatsApp will render', async () => {
+    const eleven = Array.from({ length: 11 }, (_, i) => ({ id: `${i}`, title: `Option ${i}` }));
+    const { agent, model } = agentWith(
+      [
+        calls([{ name: CHOICES_TOOL_NAME, input: { question: 'q', options: eleven } }]),
+        reply('theek hai'),
+      ],
+      () => REAL,
+    );
+
+    const turn = await agent.turn({ actorId: USER, text: 'dikhao' });
+
+    expect(turn.outcome).toBe('reply');
+    // The model is told why, rather than the send failing at Meta.
+    const results = model.requests[1]!.messages.slice(-1)[0]!;
+    if (results.role !== 'tool_results') throw new Error('expected tool results');
+    expect(results.results[0]!.text).toMatch(/Rejected/);
   });
 });

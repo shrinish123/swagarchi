@@ -1,5 +1,5 @@
 import { withActor } from '../actor-scope.js';
-import type { AgentTurn, TurnInput } from '../agent.js';
+import type { AgentChoices, AgentTurn, TurnInput } from '../agent.js';
 import { readButton, readText, CONFIRM_BUTTON_ID, REJECT_BUTTON_ID } from '../assent.js';
 import type { Assent } from '../assent.js';
 import type { ExecutionOutcome, ExecutorEvent, PaymentChoice } from '../executor.js';
@@ -31,6 +31,15 @@ import type { InboundMessage } from './webhook.js';
  * bearing property, not a convention: the agent physically cannot confirm its
  * own proposal because nothing in its reach mints tokens.
  */
+
+/**
+ * A tapped list row, distinguished from a confirmation button.
+ *
+ * Both arrive on the same interactive channel, so an option id that happened to
+ * look like a proposal id would otherwise reach the gate. The prefix makes the
+ * two unmixable by construction rather than by hoping ids never collide.
+ */
+export const CHOICE_PREFIX = 'bawarchi_choice:';
 
 /** Button ids carry the proposal they answer: `bawarchi_confirm:<proposalId>`. */
 export function confirmButtonId(proposalId: string): string {
@@ -133,6 +142,15 @@ export class InboundRouter {
     return withActor(userId, async () => {
       try {
         if (message.kind === 'button') {
+          // A tapped list row is an answer to a question, not a confirmation.
+          // It goes to the agent as ordinary text — the title is what the
+          // household actually saw, so that is what the conversation should
+          // read back — and it never touches the gate.
+          if (message.buttonId.startsWith(CHOICE_PREFIX)) {
+            const chosen = message.buttonTitle || message.buttonId.slice(CHOICE_PREFIX.length);
+            await this.handleText(userId, message.from, chosen);
+            return;
+          }
           await this.handleButton(userId, message.from, message.buttonId);
           return;
         }
@@ -255,9 +273,41 @@ export class InboundRouter {
       await this.say(userId, phone, turn.text);
     }
 
+    if (turn.outcome === 'choices' && turn.choices) {
+      await this.sendChoices(userId, phone, turn.choices);
+      return;
+    }
+
     if (turn.outcome === 'proposal' && turn.proposal) {
       await this.sendCard(userId, phone, turn.proposal);
     }
+  }
+
+  /**
+   * A choice, as a tappable list rather than numbered prose.
+   *
+   * The row id is prefixed so a tap is distinguishable from a confirmation
+   * button — the two arrive on the same interactive channel, and a proposal id
+   * colliding with an option id would be the sort of bug that only shows up
+   * with real data.
+   */
+  private async sendChoices(userId: string, phone: string, choices: AgentChoices): Promise<void> {
+    await this.options.sender.sendList(
+      phone,
+      choices.question,
+      choices.buttonText,
+      choices.options.map((option) => ({
+        id: `${CHOICE_PREFIX}${option.id}`,
+        title: option.title,
+        ...(option.description !== undefined ? { description: option.description } : {}),
+      })),
+    );
+    this.options.store.recordMessage({
+      userId,
+      direction: 'out',
+      kind: 'interactive',
+      body: choices.question,
+    });
   }
 
   private async sendCard(userId: string, phone: string, proposal: ProposedAction): Promise<void> {

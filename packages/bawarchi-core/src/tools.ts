@@ -75,6 +75,7 @@ export const CART_TOOLS: Readonly<Record<SwiggyDomain, readonly string[]>> = {
 };
 
 export const PROPOSE_TOOL_NAME = 'propose_order';
+export const CHOICES_TOOL_NAME = 'ask_which';
 
 export type ToolAccess = 'read' | 'cart';
 
@@ -158,6 +159,72 @@ export interface ToolSurface {
  * prices it. Consent has to be to what the server holds, not to what the model
  * believes it holds.
  */
+/**
+ * Asking the household to pick one of several things.
+ *
+ * WhatsApp has a list message: up to ten tappable rows, each with a title and a
+ * second line, returning the row's id. Until this tool existed the model had no
+ * way to reach it, so every choice arrived as numbered prose the household
+ * answered by typing "1" — which we then had to interpret, and which loses the
+ * price and the rating into a run-on sentence.
+ *
+ * Deliberately a *presentation* tool with no side effects. It does not read a
+ * cart, touch Swiggy or spend anything; it renders a question and ends the
+ * turn, exactly as `propose_order` does, because the next thing that happens
+ * has to be a person choosing.
+ */
+export const CHOICES_TOOL: ToolSpec = {
+  name: CHOICES_TOOL_NAME,
+  description: [
+    'Ask the user to pick one of several options, and end your turn.',
+    '',
+    'Use this whenever the next step is a choice — which restaurant, which dish,',
+    'which address. It renders as a tappable list rather than numbered text, so',
+    'the answer comes back unambiguously instead of as "1".',
+    '',
+    'Put what decides the choice in each `description`: the price, the rating,',
+    'how long delivery takes. A list of ten identical titles is no better than',
+    'the prose it replaced.',
+    '',
+    'Everything here must come from a tool result. Ten options maximum; if there',
+    'are more, show the best ten and say so.',
+    '',
+    'Stop after calling this. The user has to answer before anything else happens.',
+  ].join('\n'),
+  inputSchema: {
+    type: 'object',
+    properties: {
+      question: {
+        type: 'string',
+        description: 'One line above the list, e.g. "Kaunsa order karun?"',
+      },
+      buttonText: {
+        type: 'string',
+        description: 'Label on the button that opens the list, e.g. "Dekhiye". Max 20 chars.',
+      },
+      options: {
+        type: 'array',
+        description: 'Up to ten choices, best first.',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', description: 'Your own id for this option; it comes back verbatim.' },
+            title: { type: 'string', description: 'Short label, max 24 characters.' },
+            description: {
+              type: 'string',
+              description: 'What decides it — price, rating, time. Max 72 characters.',
+            },
+          },
+          required: ['id', 'title'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['question', 'options'],
+    additionalProperties: false,
+  },
+};
+
 export const PROPOSE_TOOL: ToolSpec = {
   name: PROPOSE_TOOL_NAME,
   description: [
@@ -244,6 +311,11 @@ export function buildToolSurface(options: ToolSurfaceOptions = {}): ToolSurface 
     definitions.push(local.definition);
   }
 
+  // Presentation only — no cart, no Swiggy, no money — so every surface gets it.
+  // A scheduled restock asking which brand is as reasonable as chat doing it.
+  // Pushed *before* propose_order, which stays last so the cached prefix ends
+  // where it always has.
+  definitions.push(CHOICES_TOOL);
   definitions.push(PROPOSE_TOOL);
 
   // Note what is NOT here any more: the prompt-cache breakpoint. Tools render
