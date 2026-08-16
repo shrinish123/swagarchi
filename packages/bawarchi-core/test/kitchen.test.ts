@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PantryItemRow } from '../src/db/schema.js';
-import { compareCookVsOrder, LINE_BALL_PAISE } from '../src/kitchen/arbitrage.js';
+import { compareCookVsOrder, comparisonTable, LINE_BALL_PAISE } from '../src/kitchen/arbitrage.js';
 import { fetchPage, isPrivateAddress, socialText, stripMarkup } from '../src/kitchen/fetch-page.js';
 import { describePlan, planRecipe, quantityTenths } from '../src/kitchen/recipe.js';
 import { hasQuantities } from '../src/kitchen/tools.js';
@@ -509,7 +509,7 @@ describe('fetchPage keeps the caption', () => {
     const result = await fetchPage('https://www.instagram.com/reel/abc123/', {
       fetchImpl: () =>
         Promise.resolve(new Response(html, { status: 200, headers: { 'content-type': 'text/html' } })),
-      lookup: () => Promise.resolve([{ address: '93.184.216.34', family: 4 }]),
+      resolve: () => Promise.resolve(['93.184.216.34']),
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -624,5 +624,62 @@ describe('fetchPage redirects', () => {
     });
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.finalUrl).toBe('https://site.example/reels/abc/');
+  });
+});
+
+describe('comparisonTable', () => {
+  const cheaper = compareCookVsOrder(
+    { ingredientsPaise: 24_500, servings: 3, minutes: 60 },
+    { totalPaise: 18_000, servings: 1, minutes: 30 },
+  );
+
+  it('puts the two numbers under each other, in monospace', () => {
+    const table = comparisonTable(cheaper);
+    // The fences are what make WhatsApp align the columns at all.
+    expect(table.startsWith('```')).toBe(true);
+    expect(table.endsWith('```')).toBe(true);
+    const [cook, order] = table.split('\n').filter((l) => /₹/.test(l));
+    // Same column, so the comparison is a glance rather than a parse.
+    expect(cook!.indexOf('₹')).toBe(order!.indexOf('₹'));
+  });
+
+  it('states the gap rather than leaving it to be subtracted', () => {
+    expect(comparisonTable(cheaper)).toMatch(/Cook saves ₹98/);
+  });
+
+  it('claims no winner when it is line-ball', () => {
+    const level = compareCookVsOrder(
+      { ingredientsPaise: 17_000, servings: 1 },
+      { totalPaise: 18_000, servings: 1 },
+    );
+    expect(comparisonTable(level)).not.toMatch(/saves/);
+  });
+
+  it('takes the labels it is given, truncated to fit a phone', () => {
+    const table = comparisonTable(cheaper, { cook: 'Ghar pe', order: 'Chinese Wok Sector 18' });
+    expect(table).toContain('Ghar pe');
+    // A wrapped monospace table is worse than the prose it replaced.
+    for (const line of table.split('\n')) expect(line.length).toBeLessThanOrEqual(34);
+  });
+});
+
+describe('the time clause', () => {
+  it('does not claim the meal cooks itself when cooking is the faster option', () => {
+    // extraMinutes is max(0, cook - order), so a faster cook gives 0 — which
+    // read as "for about 0 minutes' work".
+    const fasterToCook = compareCookVsOrder(
+      { ingredientsPaise: 24_500, servings: 3, minutes: 25 },
+      { totalPaise: 18_000, servings: 1, minutes: 30 },
+    );
+    expect(fasterToCook.summary).not.toMatch(/0 minutes/);
+    expect(fasterToCook.summary).toContain('Cooking saves');
+  });
+
+  it('still reports the extra time when cooking really is slower', () => {
+    const slower = compareCookVsOrder(
+      { ingredientsPaise: 24_500, servings: 3, minutes: 60 },
+      { totalPaise: 18_000, servings: 1, minutes: 30 },
+    );
+    expect(slower.summary).toMatch(/30 minutes/);
   });
 });

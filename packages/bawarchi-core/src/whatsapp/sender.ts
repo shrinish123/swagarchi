@@ -24,9 +24,35 @@ export interface WhatsAppButton {
   title: string;
 }
 
+/**
+ * One row of a WhatsApp list message.
+ *
+ * `description` is the second line under the title, and it is where the things
+ * that make a choice decidable go — price, rating, how far. Without it a list
+ * is three identical rows reading "Veg Fried Rice", which is what the plain
+ * text version already was.
+ */
+export interface WhatsAppListRow {
+  id: string;
+  title: string;
+  description?: string;
+}
+
 export interface MessageSender {
   sendText(toPhone: string, body: string): Promise<SendReceipt>;
   sendButtons(toPhone: string, body: string, buttons: readonly WhatsAppButton[]): Promise<SendReceipt>;
+  /**
+   * A tappable list, for choosing one of several. Buttons cap at three, which
+   * is the reason a restaurant choice was being rendered as numbered text and
+   * answered by typing "1" — a list holds ten and returns the row id, so the
+   * reply is unambiguous instead of a number we have to interpret.
+   */
+  sendList(
+    toPhone: string,
+    body: string,
+    buttonText: string,
+    rows: readonly WhatsAppListRow[],
+  ): Promise<SendReceipt>;
 }
 
 /**
@@ -67,6 +93,34 @@ export class KapsoSender implements MessageSender {
       phoneNumberId: this.phoneNumberId,
       to: bare(toPhone),
       body,
+    });
+    return receipt(response);
+  }
+
+  async sendList(
+    toPhone: string,
+    body: string,
+    buttonText: string,
+    rows: readonly WhatsAppListRow[],
+  ): Promise<SendReceipt> {
+    // Meta's limits, applied here rather than trusted upstream: ten rows, and
+    // 24/72 characters for a row's title/description. Exceeding any of them
+    // rejects the whole message, so a long restaurant name must truncate rather
+    // than lose the send.
+    const response = await this.client.messages.sendInteractiveList({
+      phoneNumberId: this.phoneNumberId,
+      to: bare(toPhone),
+      bodyText: body.slice(0, 1_024),
+      buttonText: buttonText.slice(0, 20),
+      sections: [
+        {
+          rows: rows.slice(0, 10).map((row) => ({
+            id: row.id.slice(0, 200),
+            title: row.title.slice(0, 24),
+            ...(row.description ? { description: row.description.slice(0, 72) } : {}),
+          })),
+        },
+      ],
     });
     return receipt(response);
   }

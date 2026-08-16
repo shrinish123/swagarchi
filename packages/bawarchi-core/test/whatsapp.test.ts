@@ -14,7 +14,7 @@ import {
   rejectButtonId,
 } from '../src/whatsapp/router.js';
 import type { RouterStore } from '../src/whatsapp/router.js';
-import type { MessageSender, WhatsAppButton } from '../src/whatsapp/sender.js';
+import type { MessageSender, WhatsAppButton, WhatsAppListRow } from '../src/whatsapp/sender.js';
 import {
   MESSAGE_RECEIVED_EVENT,
   parseInbound,
@@ -235,9 +235,14 @@ class FakeStore implements RouterStore {
 class FakeSender implements MessageSender {
   texts: string[] = [];
   cards: Array<{ body: string; buttons: readonly WhatsAppButton[] }> = [];
+  lists: Array<{ body: string; buttonText: string; rows: readonly WhatsAppListRow[] }> = [];
 
   sendText(_to: string, body: string) {
     this.texts.push(body);
+    return Promise.resolve({});
+  }
+  sendList(_to: string, body: string, buttonText: string, rows: readonly WhatsAppListRow[]) {
+    this.lists.push({ body, buttonText, rows });
     return Promise.resolve({});
   }
   sendButtons(_to: string, body: string, buttons: readonly WhatsAppButton[]) {

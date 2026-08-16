@@ -15,7 +15,13 @@ import { pantryTools, toTenths } from '../src/triggers/pantry-tools.js';
 import { scheduleTools } from '../src/triggers/schedule-tools.js';
 import { advanceRotation, nextCuisine, tiffinTrigger } from '../src/triggers/tiffin.js';
 import { ServiceWindowSender } from '../src/whatsapp/sender.js';
-import type { MessageSender, SendReceipt, TemplateSender, WhatsAppButton } from '../src/whatsapp/sender.js';
+import type {
+  MessageSender,
+  SendReceipt,
+  TemplateSender,
+  WhatsAppButton,
+  WhatsAppListRow,
+} from '../src/whatsapp/sender.js';
 
 const PHONE = '+919000000000';
 const NOW = Date.parse('2026-08-17T08:00:00+05:30'); // a Monday
@@ -41,11 +47,21 @@ function freshStore(secrets: IdentitySecrets = ephemeralSecrets(), now = () => N
 class RecordingSender implements MessageSender, TemplateSender {
   readonly texts: string[] = [];
   readonly cards: Array<{ body: string; buttons: readonly WhatsAppButton[] }> = [];
+  readonly lists: Array<{ body: string; buttonText: string; rows: readonly WhatsAppListRow[] }> = [];
   readonly templates: Array<{ name: string; params?: readonly string[] }> = [];
 
   sendText(_to: string, body: string): Promise<SendReceipt> {
     this.texts.push(body);
     return Promise.resolve({ providerId: `t${this.texts.length}` });
+  }
+  sendList(
+    _to: string,
+    body: string,
+    buttonText: string,
+    rows: readonly WhatsAppListRow[],
+  ): Promise<SendReceipt> {
+    this.lists.push({ body, buttonText, rows });
+    return Promise.resolve({ providerId: `l${this.lists.length}` });
   }
   sendButtons(_to: string, body: string, buttons: readonly WhatsAppButton[]): Promise<SendReceipt> {
     this.cards.push({ body, buttons });

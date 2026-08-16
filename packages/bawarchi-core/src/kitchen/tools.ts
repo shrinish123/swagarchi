@@ -3,7 +3,7 @@ import { currentActor } from '../actor-scope.js';
 import type { PantryItemRow } from '../db/schema.js';
 import { formatPaise } from '../proposal.js';
 import type { LocalTool } from '../tools.js';
-import { compareCookVsOrder } from './arbitrage.js';
+import { compareCookVsOrder, comparisonTable } from './arbitrage.js';
 import { fetchPage } from './fetch-page.js';
 import type { FetchPageOptions } from './fetch-page.js';
 import { describePlan, planRecipe } from './recipe.js';
@@ -260,6 +260,10 @@ export function kitchenTools(options: KitchenToolOptions): LocalTool[] {
         );
         return [
           `Verdict: ${result.verdict}`,
+          // Handed to the model already formatted, so the numbers reach the
+          // household aligned rather than dissolved back into a sentence.
+          'Send this table to the household exactly as written, then your one line:',
+          comparisonTable(result),
           result.summary,
           result.pantryNote ?? '',
           '',

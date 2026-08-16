@@ -135,10 +135,16 @@ function summarise(
 ): string {
   const cook = formatPaise(facts.cookPerServingPaise);
   const order = formatPaise(facts.orderPerServingPaise);
-  const time = facts.extraMinutes !== undefined ? ` for about ${facts.extraMinutes} minutes' work` : '';
+  // Zero is not "no work", it is "no *extra* work" — cooking came out at or
+  // under the delivery wait. Saying "for about 0 minutes' work" claims the meal
+  // cooks itself, so the clause is dropped instead.
+  const time =
+    facts.extraMinutes !== undefined && facts.extraMinutes > 0
+      ? ` for about ${facts.extraMinutes} minutes' work`
+      : '';
 
   if (verdict === 'line-ball') {
-    return `Much of a muchness — ${cook} a portion to cook against ${order} delivered. Not worth cooking for the money${facts.extraMinutes !== undefined ? `, and it is ${facts.extraMinutes} minutes` : ''}.`;
+    return `Much of a muchness — ${cook} a portion to cook against ${order} delivered. Not worth cooking for the money${facts.extraMinutes !== undefined && facts.extraMinutes > 0 ? `, and it is ${facts.extraMinutes} minutes` : ''}.`;
   }
 
   if (verdict === 'cook') {
@@ -150,4 +156,42 @@ function summarise(
   }
 
   return `Ordering wins: ${order} a portion delivered against ${cook} to cook${time ? `, and it saves you the${time.replace(' for about', '')}` : ''}.`;
+}
+
+/**
+ * The comparison as a table a person can actually read on a phone.
+ *
+ * WhatsApp renders text between triple backticks in a monospace font, which is
+ * the only way to get columns to line up in a chat. Prose was hiding the one
+ * thing being asked for: "dono almost barabar hain" is a sentence you have to
+ * parse, while two numbers under each other is a glance.
+ *
+ * Kept to three rows and narrow enough for a phone in portrait. Anything wider
+ * wraps, and a wrapped monospace table is worse than the prose it replaced.
+ */
+export function comparisonTable(
+  comparison: Comparison,
+  labels: { cook: string; order: string } = { cook: 'Cook', order: 'Order' },
+): string {
+  const rupees = (paise: number): string => `₹${Math.round(paise / 100)}`;
+  const cook = labels.cook.slice(0, 10);
+  const order = labels.order.slice(0, 10);
+  const width = Math.max(cook.length, order.length, 6);
+  const pad = (s: string): string => s.padEnd(width);
+
+  const rows = [
+    `${pad('')}  per plate`,
+    `${pad(cook)}  ${rupees(comparison.cookPerServingPaise)}`,
+    `${pad(order)}  ${rupees(comparison.orderPerServingPaise)}`,
+  ];
+
+  // The gap is the answer to the question they asked, so it gets its own line
+  // rather than being left for the reader to subtract.
+  if (comparison.verdict !== 'line-ball') {
+    const cheaper = comparison.verdict === 'cook' ? cook : order;
+    const gap = Math.abs(comparison.savingPerServingPaise);
+    rows.push(`${pad('')}  ${cheaper} saves ${rupees(gap)}`);
+  }
+
+  return `\`\`\`\n${rows.join('\n')}\n\`\`\``;
 }
