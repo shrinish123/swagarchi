@@ -1,6 +1,6 @@
 BAWARCHI — LIVE SANDBOX RUN: MANUAL SETUP STEPS
 ================================================
-Updated 2026-08-10. These are the account actions only a human can do.
+Updated 2026-08-16. These are the account actions only a human can do.
 Everything else (env scaffolding, tunnel, server) is scripted or already done.
 
 STATE ALREADY PREPARED
@@ -17,9 +17,12 @@ STATE ALREADY PREPARED
 
 YOUR STEPS
 ----------
-1. ANTHROPIC API KEY
-   console.anthropic.com → API keys → create.
-   Paste into .env:  ANTHROPIC_API_KEY=sk-ant-...
+1. OPENAI API KEY
+   platform.openai.com → API keys → create.
+   Paste into .env:  OPENAI_API_KEY=sk-...
+   The default model is o4-mini (a reasoning model). Change with OPENAI_MODEL.
+   Groq later is two vars: BAWARCHI_PROVIDER=groq + GROQ_API_KEY — same
+   adapter, different host. See ADR 0012.
 
 2. KAPSO ACCOUNT (free tier — includes sandbox, API, webhooks, starter
    message volume; Meta conversation charges don't apply to sandbox testing)
@@ -70,7 +73,10 @@ TROUBLESHOOTING
 ---------------
 - Webhook 401 in Kapso's delivery log → KAPSO_WEBHOOK_SECRET doesn't match.
 - Bot replies with "Something went wrong on my side" → check server log;
-  usually the Anthropic key or an expired Swiggy token.
+  usually the OpenAI key or an expired Swiggy token.
+- Every request fails with a 400 mentioning an unknown parameter → the model
+  is not a reasoning model but reasoning_effort is being sent (or vice versa).
+  Force it with OPENAI_REASONING=on|off.
 - No reply at all → is the tunnel up? Did its URL change? (step 5)
 - Payment link never arrives → check the server log for the payment-link
   event; the UPI bridge page comes from Swiggy, we only relay it.

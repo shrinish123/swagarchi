@@ -57,7 +57,7 @@ function completion(
 }
 
 function provider(client: OpenAI, extra: Record<string, unknown> = {}) {
-  return new OpenAiProvider({ apiKey: 'k', model: 'gpt-5', client, ...extra });
+  return new OpenAiProvider({ apiKey: 'k', model: 'o4-mini', client, ...extra });
 }
 
 // ─── tools and messages out ─────────────────────────────────────────────────
@@ -305,9 +305,36 @@ describe('groq', () => {
 });
 
 describe('providerFromEnv', () => {
-  it('defaults to OpenAI', () => {
+  it('defaults to OpenAI on a reasoning model', () => {
     const p = providerFromEnv({ OPENAI_API_KEY: 'k' });
     expect(p.id).toBe('openai');
+    expect(p.model).toBe('o4-mini');
+  });
+
+  it('picks the reasoning flag from the model, both ways', async () => {
+    // The allowlist is load-bearing: a model that does not take the parameter
+    // rejects the whole request rather than ignoring the field, so getting
+    // this wrong breaks every call rather than degrading quietly.
+    //
+    // Driven through an injected client — `providerFromEnv` builds a real one,
+    // and a test that reaches the network is not a test.
+    const reasoning = scriptOpenAi(completion({ content: 'hi' }, 'stop'));
+    await new OpenAiProvider({
+      apiKey: 'k',
+      model: 'o4-mini',
+      client: reasoning.client,
+      reasoning: true,
+    }).complete(request({ effort: 'medium' }));
+    expect(reasoning.sent()['reasoning_effort']).toBe('medium');
+
+    const chat = scriptOpenAi(completion({ content: 'hi' }, 'stop'));
+    await new OpenAiProvider({
+      apiKey: 'k',
+      model: 'gpt-4o-mini',
+      client: chat.client,
+      reasoning: false,
+    }).complete(request());
+    expect(chat.sent()['reasoning_effort']).toBeUndefined();
   });
 
   it('selects Groq and its default model', () => {

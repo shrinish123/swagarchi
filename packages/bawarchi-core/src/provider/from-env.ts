@@ -19,7 +19,7 @@ import type { ModelProvider } from './types.js';
 export type ProviderName = 'openai' | 'groq' | 'anthropic';
 
 const DEFAULTS: Record<ProviderName, string> = {
-  openai: 'gpt-5',
+  openai: 'o4-mini',
   groq: 'llama-3.3-70b-versatile',
   anthropic: 'claude-opus-5',
 };
