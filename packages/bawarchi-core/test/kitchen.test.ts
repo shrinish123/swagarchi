@@ -3,6 +3,7 @@ import type { PantryItemRow } from '../src/db/schema.js';
 import { compareCookVsOrder, LINE_BALL_PAISE } from '../src/kitchen/arbitrage.js';
 import { fetchPage, isPrivateAddress, socialText, stripMarkup } from '../src/kitchen/fetch-page.js';
 import { describePlan, planRecipe, quantityTenths } from '../src/kitchen/recipe.js';
+import { hasQuantities } from '../src/kitchen/tools.js';
 import { allocateProportionally, settle } from '../src/group/settle.js';
 import { splitAcrossCap } from '../src/group/split.js';
 import type { MemberBasket } from '../src/group/split.js';
@@ -516,5 +517,22 @@ describe('fetchPage keeps the caption', () => {
     // The body is still there. The caption is additive, not a replacement.
     expect(result.text).toContain('Log in to see this reel');
     expect(result.text.indexOf('2 cups curd')).toBeLessThan(result.text.indexOf('Log in'));
+  });
+});
+
+describe('hasQuantities', () => {
+  it('recognises a real ingredient list', () => {
+    expect(hasQuantities('1 cup rice, 2 cups curd, 1 tsp salt')).toBe(true);
+    expect(hasQuantities('500 g paneer\n250ml cream')).toBe(true);
+    expect(hasQuantities('1/2 kg mutton and 2 tbsp ghee')).toBe(true);
+  });
+
+  it('is not fooled by a caption that promises a recipe', () => {
+    // The dangerous input: reads like content, contains none.
+    expect(hasQuantities('the BEST paneer ever 🔥 save this!! full recipe in the video')).toBe(false);
+  });
+
+  it('needs two, so one stray number is not a recipe', () => {
+    expect(hasQuantities('ready in 20 min — link in bio')).toBe(false);
   });
 });

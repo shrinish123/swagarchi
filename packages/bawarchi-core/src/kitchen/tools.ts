@@ -75,6 +75,20 @@ export interface KitchenToolOptions {
   fetchOptions?: FetchPageOptions;
 }
 
+/**
+ * Whether the text carries measured amounts, i.e. plausibly a recipe.
+ *
+ * Two matches, not one: a stray "5 min" or a "2024" in a footer should not make
+ * a page of nothing look like an ingredient list. Deliberately a weak signal
+ * used only to warn — a caption that names ingredients without amounts is still
+ * worth reading, so the text is handed over either way.
+ */
+export function hasQuantities(text: string): boolean {
+  const units =
+    /(?:\d+(?:[.,]\d+)?|\d+\s*\/\s*\d+|[\u00bc-\u00be\u2150-\u215e])\s*(?:g|gm|gms|gram|grams|kg|ml|l|litre|liter|cup|cups|tsp|tbsp|teaspoon|tablespoon|katori|piece|pieces|pcs|clove|cloves|pinch)\b/gi;
+  return (text.match(units) ?? []).length >= 2;
+}
+
 export function kitchenTools(options: KitchenToolOptions): LocalTool[] {
   const { store } = options;
   const actor = (): string => {
@@ -108,6 +122,25 @@ export function kitchenTools(options: KitchenToolOptions): LocalTool[] {
           return `Could not read that link: ${result.reason}. Ask the user to paste the ingredients.`;
         }
         const note = result.truncated ? '\n\n[page truncated]' : '';
+
+        // A fetch that succeeds and carries no recipe is the dangerous case,
+        // because it is indistinguishable from one that worked. A reel captioned
+        // "full recipe in the video 🔥" returns 200 and reads like content, and
+        // the model goes on to invent an ingredient list believing it read one.
+        // Naming the absence is the only thing that stops that.
+        if (!hasQuantities(result.text)) {
+          return (
+            `That page loaded, but there are no quantities anywhere in it — probably a ` +
+            `video whose recipe is only spoken, or a page that keeps its recipe behind a ` +
+            `login. The text is below; read it before you answer, because it may still ` +
+            `name the ingredients even with no amounts.\n\n` +
+            `Do NOT turn this into an ingredient list and present it as the one from the ` +
+            `link. Say what you could actually see, then either offer your own version of ` +
+            `the dish for them to check, or ask them to paste the recipe.\n\n` +
+            `What was on the page:\n${result.text.slice(0, 2_000)}${note}`
+          );
+        }
+
         return `${result.text.slice(0, 20_000)}${note}`;
       },
     },

@@ -236,15 +236,17 @@ export function socialText(html: string): string | undefined {
 }
 
 function metaContent(html: string, property: string): string | undefined {
-  // Attribute order varies by site, so match both ways round rather than
-  // assuming `property` comes first.
+  // The delimiter is captured and matched again at the end, rather than using a
+  // `[^"']*` class. A caption is written by a person and will contain an
+  // apostrophe within the first sentence — "I'll", "mum's" — and a class that
+  // excludes both quote characters stops there and silently returns half a
+  // recipe. Half a recipe is worse than none, because it still looks like one.
   const patterns = [
-    new RegExp(`<meta[^>]+(?:property|name)=["']${property}["'][^>]*content=["']([^"']*)["']`, 'i'),
-    new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${property}["']`, 'i'),
+    new RegExp(`<meta[^>]+(?:property|name)=["']${property}["'][^>]*?content=(["'])([\\s\\S]*?)\\1`, 'i'),
+    new RegExp(`<meta[^>]+content=(["'])([\\s\\S]*?)\\1[^>]*?(?:property|name)=["']${property}["']`, 'i'),
   ];
   for (const pattern of patterns) {
-    const match = pattern.exec(html);
-    const value = match?.[1];
+    const value = pattern.exec(html)?.[2];
     if (value) return decodeEntities(value).trim();
   }
   return undefined;
