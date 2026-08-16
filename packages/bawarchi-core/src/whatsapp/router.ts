@@ -245,6 +245,12 @@ export class InboundRouter {
     });
     this.conversations.set(userId, turn.messages);
 
+    if (turn.outcome === 'ungrounded') {
+      // The agent withheld its own text. Nothing it wrote goes out.
+      await this.say(userId, phone, COPY.ungrounded);
+      return;
+    }
+
     if (turn.text) {
       await this.say(userId, phone, turn.text);
     }

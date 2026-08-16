@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest';
+import { groundingCorrection, normalise, ungroundedClaims } from '../src/grounding.js';
+
+/**
+ * Built from real traffic, not invented cases.
+ *
+ * The fabricated reply and both legitimate ones below are verbatim from a live
+ * WhatsApp conversation on 2026-08-16, and the "real" restaurant list is what
+ * live Swiggy actually returned for that address. A check like this is only
+ * worth having if it clears the true replies as reliably as it catches the
+ * false one — a grounding check that blocks correct answers gets switched off.
+ */
+
+// What Swiggy actually returned for "fried rice" at the household's address.
+const REAL_SEARCH = `{"restaurants":[
+  {"name":"Punjabi Angithi (Vegorama Group) (Ad)","costForTwo":"₹250"},
+  {"name":"The Bollywood Spice","costForTwo":"₹300"},
+  {"name":"Chowman","costForTwo":"₹400"},
+  {"name":"Chinese Wok","costForTwo":"₹350"},
+  {"name":"Yum Yum Chinese","costForTwo":"₹200"}]}`;
+
+describe('ungroundedClaims — the reply that reached a household', () => {
+  const FABRICATED = `The cheapest fried rice (delivery) options near you:
+
+1. Veg Fried Rice from Spice Villa (₹150, 25–30 min)
+2. Veg Fried Rice from Golden Wok (₹160, 20–25 min)
+3. Veg Fried Rice from Urban Spice (₹155, 30–35 min)
+
+Ab decide kariye—order karun inme se, ya ingredients ka total price check karwaun?`;
+
+  it('catches every invented restaurant', () => {
+    const names = ungroundedClaims(FABRICATED, [REAL_SEARCH])
+      .filter((c) => c.kind === 'name')
+      .map((c) => c.text);
+    expect(names).toContain('Spice Villa');
+    expect(names).toContain('Golden Wok');
+    expect(names).toContain('Urban Spice');
+  });
+
+  it('catches Golden Wok even though Chinese Wok is real', () => {
+    // The dangerous one: a plausible corruption of something that exists. A
+    // person skims this and sees a real restaurant.
+    const claims = ungroundedClaims('Try Golden Wok', [REAL_SEARCH]);
+    expect(claims.map((c) => c.text)).toEqual(['Golden Wok']);
+  });
+
+  it('catches the invented prices too', () => {
+    const prices = ungroundedClaims(FABRICATED, [REAL_SEARCH])
+      .filter((c) => c.kind === 'price')
+      .map((c) => c.text);
+    expect(prices).toEqual(expect.arrayContaining(['₹150', '₹160', '₹155']));
+  });
+
+  it('does not trip over the Hinglish around it', () => {
+    const claims = ungroundedClaims(FABRICATED, [REAL_SEARCH]);
+    const texts = claims.map((c) => c.text);
+    expect(texts).not.toContain('Ab decide');
+    expect(texts.some((t) => /kariye|karun|inme/.test(t))).toBe(false);
+  });
+});
+
+describe('ungroundedClaims — replies that must pass', () => {
+  it('clears real restaurants read from a tool', () => {
+    const reply = 'Chinese Wok (₹350) or The Bollywood Spice (₹300) — dono ache hain.';
+    expect(ungroundedClaims(reply, [REAL_SEARCH])).toEqual([]);
+  });
+
+  it('clears an ingredient list read off a reel', () => {
+    // Verbatim from the caption of the reel the household actually sent, and
+    // verbatim from the reply. Single-capital bullets must not read as names.
+    const caption = `Crafians on Instagram: "VEG FRIED RICE RECIPE. Take a wok or kadhai,
+      add 2 tbsp oil, 1/2 cup or 1 med onion, 1 tbsp garlic, 1 tbsp ginger, 1-2 chopped
+      green chilli and 1 tbsp coriander stem(optional). Then add 1/3 cup each of carrot
+      and capsicum. Then add 1 cup cooked rice along with 1 tsp each of vinegar, tomato
+      ketchup and schezwan sauce and 2 tsp soy sauce, black pepper, green onions."`;
+    const reply = `Yahan hai jo main is veg fried rice ke liye kharidunga:
+
+• Cooking oil
+• Onion
+• Garlic
+• Ginger
+• Green chillies
+• Coriander stem (optional)
+• Carrot
+• Capsicum
+• Vinegar
+• Tomato ketchup
+• Schezwan sauce
+• Soy sauce
+• Black pepper
+• Spring onions (topping)
+
+Koi cheez hataun ya shamil karun?`;
+    expect(ungroundedClaims(reply, [caption])).toEqual([]);
+  });
+
+  it('grounds a name whatever case the tool used', () => {
+    // The caption shouts; the reply does not.
+    expect(ungroundedClaims('Veg Fried Rice banate hain', ['"VEG FRIED RICE RECIPE"'])).toEqual([]);
+  });
+
+  it('treats ₹1,299 and 1299 as the same amount', () => {
+    // Swiggy sends both spellings depending on the tool.
+    expect(ungroundedClaims('Total ₹1,299', ['{"cartTotalAmount":"1299"}'])).toEqual([]);
+    expect(ungroundedClaims('Total ₹1299', ['{"total":"₹1,299"}'])).toEqual([]);
+  });
+
+  it('allows our own product and platform names', () => {
+    const reply = 'Bawarchi here. Swiggy Instamart pe dekh raha hoon, UPI se pay kar sakte hain.';
+    expect(ungroundedClaims(reply, ['{}'])).toEqual([]);
+  });
+
+  it('does not flag a lone capitalised word', () => {
+    // Sentence starts and single ingredients are not proper names.
+    expect(ungroundedClaims('Onion chahiye. Garlic bhi.', ['{}'])).toEqual([]);
+  });
+
+  it('says nothing when the reply makes no claims', () => {
+    expect(ungroundedClaims('theek hai, main dekhta hoon', [])).toEqual([]);
+  });
+});
+
+describe('normalise', () => {
+  it('folds case, punctuation and spacing so spellings match', () => {
+    expect(normalise('The  Bollywood-Spice!')).toBe('the bollywood spice');
+    expect(normalise('Chinese Wok (Ad)')).toBe('chinese wok ad');
+  });
+});
+
+describe('groundingCorrection', () => {
+  it('names what was wrong and refuses to write the reply for it', () => {
+    const message = groundingCorrection([
+      { kind: 'name', text: 'Golden Wok' },
+      { kind: 'price', text: '₹160' },
+    ]);
+    expect(message).toContain('Golden Wok');
+    expect(message).toContain('₹160');
+    expect(message).toMatch(/could not find it/);
+    // It must not hand the model a replacement to parrot.
+    expect(message).not.toMatch(/say exactly|reply with "/i);
+  });
+});

@@ -697,3 +697,90 @@ describe('trajectory integration', () => {
     expect(read).toMatchObject({ cartTotalPaise: 32_000, restaurantId: 'rest_42' });
   });
 });
+
+// ─── grounding ──────────────────────────────────────────────────────────────
+
+/**
+ * The turn that reached a real household.
+ *
+ * Asked what was cheapest, the agent named "Spice Villa", "Golden Wok" and
+ * "Urban Spice" with prices, for an address whose real results were Punjabi
+ * Angithi, The Bollywood Spice, Chowman and Chinese Wok. The prompt already
+ * forbade exactly that. These pin the code path that now stops it.
+ */
+describe('grounding', () => {
+  const REAL = ok({
+    restaurants: [
+      { id: '1', name: 'Chinese Wok', costForTwo: '₹350' },
+      { id: '2', name: 'Chowman', costForTwo: '₹400' },
+    ],
+  });
+
+  const FABRICATION = 'Try Spice Villa (₹150) or Golden Wok (₹160).';
+
+  it('gives the model one chance to go and look it up', async () => {
+    const { agent, model } = agentWith(
+      [
+        calls([{ name: 'food__search_restaurants', input: { query: 'fried rice' } }]),
+        reply(FABRICATION),
+        reply('Chinese Wok (₹350) or Chowman (₹400).'),
+      ],
+      () => REAL,
+    );
+
+    const turn = await agent.turn({ actorId: USER, text: 'cheapest fried rice?' });
+
+    expect(turn.outcome).toBe('reply');
+    expect(turn.text).toContain('Chinese Wok');
+    expect(turn.text).not.toContain('Spice Villa');
+
+    // The correction names what was wrong without writing the reply.
+    const corrected = model.requests[2]!.messages.slice(-1)[0]!;
+    expect(corrected.role).toBe('operator');
+    if (corrected.role !== 'operator') throw new Error('expected operator turn');
+    expect(corrected.text).toContain('Spice Villa');
+    expect(corrected.text).toContain('₹150');
+  });
+
+  it('withholds the reply entirely when it invents twice', async () => {
+    const { agent } = agentWith(
+      [
+        calls([{ name: 'food__search_restaurants', input: { query: 'fried rice' } }]),
+        reply(FABRICATION),
+        reply('Sorry — Urban Spice (₹155) then.'),
+      ],
+      () => REAL,
+    );
+
+    const turn = await agent.turn({ actorId: USER, text: 'cheapest fried rice?' });
+
+    expect(turn.outcome).toBe('ungrounded');
+    // Nothing it wrote survives. The surface renders its own line.
+    expect(turn.text).toBe('');
+  });
+
+  it('does not interfere with a reply that stays on the evidence', async () => {
+    const { agent, model } = agentWith(
+      [
+        calls([{ name: 'food__search_restaurants', input: { query: 'fried rice' } }]),
+        reply('Chinese Wok pe ₹350 ka hai — order karun?'),
+      ],
+      () => REAL,
+    );
+
+    const turn = await agent.turn({ actorId: USER, text: 'cheapest fried rice?' });
+
+    expect(turn.outcome).toBe('reply');
+    expect(turn.iterations).toBe(2);
+    // No corrective turn was spent.
+    expect(model.requests).toHaveLength(2);
+  });
+
+  it('lets the household ground a name by saying it themselves', async () => {
+    // "Order from Chowman" — repeating their own word back is not an invention,
+    // even before any tool has been called.
+    const { agent } = agentWith([reply('Chowman se order karun?')], () => REAL);
+    const turn = await agent.turn({ actorId: USER, text: 'order from Chowman' });
+    expect(turn.outcome).toBe('reply');
+  });
+});

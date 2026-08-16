@@ -38,11 +38,25 @@ const ingredientSchema = z.object({
   unit: z.string().max(20).optional(),
 });
 
+/**
+ * Both sides must be *priced*, not merely present.
+ *
+ * `nonnegative()` accepted zero, and the model duly called this with
+ * ingredientsRupees: 0 and orderRupees: 0 after asking the household two
+ * questions and pricing nothing. The tool answered honestly — ₹0 against ₹0 is
+ * indeed "almost barabar" — and the household was told cooking and ordering
+ * cost the same.
+ *
+ * A comparison of two zeroes is not a cheap comparison, it is the absence of
+ * one, and it is indistinguishable from a real answer once phrased. So the
+ * floor is positive: a rupee is implausible but honest, zero is a missing step
+ * wearing the costume of a result.
+ */
 const compareSchema = z.object({
-  ingredientsRupees: z.number().nonnegative().max(1_000_000),
+  ingredientsRupees: z.number().positive().max(1_000_000),
   servings: z.number().int().positive().max(100),
   cookMinutes: z.number().int().nonnegative().max(1_440).optional(),
-  orderRupees: z.number().nonnegative().max(1_000_000),
+  orderRupees: z.number().positive().max(1_000_000),
   orderServings: z.number().int().positive().max(100).optional(),
   orderMinutes: z.number().int().nonnegative().max(1_440).optional(),
   pantryCreditRupees: z.number().nonnegative().max(1_000_000).optional(),
@@ -215,6 +229,17 @@ export function kitchenTools(options: KitchenToolOptions): LocalTool[] {
       run: (raw) => {
         const parsed = compareSchema.safeParse(raw);
         if (!parsed.success) {
+          const zeroed = parsed.error.issues.some(
+            (i) => i.path[0] === 'ingredientsRupees' || i.path[0] === 'orderRupees',
+          );
+          if (zeroed) {
+            return (
+              'Rejected: both sides need a real price, and at least one of yours was zero. ' +
+              'Price the ingredients with instamart__search_products and the delivered dish ' +
+              'with the Food tools, then call this again with what they returned. Do not ' +
+              'report a comparison you have not actually made.'
+            );
+          }
           return `Rejected: ${parsed.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`;
         }
         const d = parsed.data;

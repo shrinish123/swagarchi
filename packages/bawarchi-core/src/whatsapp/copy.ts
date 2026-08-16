@@ -80,6 +80,17 @@ export const COPY = {
   },
 
   /** A stranger's tap on somebody else's card (group threads, later). */
+  /**
+   * The reply named a restaurant or price no tool returned, twice running.
+   *
+   * Says nothing about what it nearly said. Repeating the invented name to
+   * apologise for it would put the invention in front of the household anyway,
+   * which is the one thing this path exists to prevent.
+   */
+  ungrounded:
+    'I couldn’t get that from Swiggy just now, and I’m not going to guess at ' +
+    'names or prices. Ask me again in a moment and I’ll look it up properly.',
+
   wrongActor: 'Only the person who asked for this order can confirm it.',
 
   /**

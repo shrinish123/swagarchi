@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { groundingCorrection, ungroundedClaims } from './grounding.js';
 import { z } from 'zod';
 import type { SwiggyDomain, SwiggyResult } from '@bawarchi/swiggy-kit';
 import { foodCartToSnapshot, instamartCartToSnapshot } from './cart.js';
@@ -99,6 +100,12 @@ export interface TurnInput {
 
 export type TurnOutcome =
   | 'reply'
+  /**
+   * The reply named something no tool returned, twice. Nothing is sent as
+   * written — see `grounding.ts` for why this is a code path and not a prompt
+   * rule.
+   */
+  | 'ungrounded'
   /** A proposal is waiting on the user. Nothing has been ordered. */
   | 'proposal'
   /** Safety classifiers declined. Nothing was produced. */
@@ -178,6 +185,12 @@ export class BawarchiAgent {
       cacheWriteTokens: 0,
     };
 
+    // What the turn is allowed to assert. Tool results, plus what the household
+    // itself said — if they name the restaurant, repeating it back is grounded.
+    const evidence: string[] = [input.text];
+    if (input.context) evidence.push(input.context);
+    let groundingRetried = false;
+
     for (let iteration = 1; iteration <= this.maxIterations; iteration += 1) {
       const response = await this.options.provider.complete({
         system: this.systemPrompt,
@@ -236,6 +249,23 @@ export class BawarchiAgent {
       }
 
       if (response.stop !== 'tools' || response.toolCalls.length === 0) {
+        // Last gate before a person reads it. The prompt already forbids
+        // asserting what no tool returned; it did not hold, so this checks.
+        const claims = said ? ungroundedClaims(said, evidence) : [];
+        if (claims.length > 0) {
+          if (!groundingRetried) {
+            // One chance to go and look it up. The correction names the claims
+            // but does not write the reply, so the model either calls the tool
+            // or says it could not find it.
+            groundingRetried = true;
+            messages.push({ role: 'operator', text: groundingCorrection(claims) });
+            continue;
+          }
+          // It said it twice. Nothing goes out as written — the surface renders
+          // its own apology, because inventing a restaurant is worse than
+          // answering nothing.
+          return { outcome: 'ungrounded', text: '', messages, usage, iterations: iteration };
+        }
         this.recordOutbound(said);
         return { outcome: 'reply', text: said, messages, usage, iterations: iteration };
       }
@@ -256,6 +286,11 @@ export class BawarchiAgent {
       // Results go back even when we are about to stop: leaving a call
       // unanswered makes the stored history invalid for the next turn, and
       // OpenAI rejects the request outright.
+      // Failures count as evidence too. A refusal carries the numbers that
+      // explain it — "that comes to ₹1000, Food orders must stay under that" —
+      // and excluding them meant the model could not quote the reason its own
+      // tool gave, which the grounding check then read as an invention.
+      for (const result of results) evidence.push(result.text);
       messages.push({ role: 'tool_results', results });
 
       if (proposal) {
