@@ -83,6 +83,15 @@ export interface AgentOptions {
   localTools?: readonly LocalTool[];
   systemPrompt?: string;
   recorder?: TrajectoryRecorder;
+  /**
+   * Where a grounding block is reported. Defaults to console.
+   *
+   * Not optional in practice: the first time this fired in production it
+   * withheld a reply and left no trace of what it had objected to, which is
+   * the same "healthy everywhere, broken somewhere" shape the webhook bugs
+   * had. What it logs is model output, never household data.
+   */
+  log?: (line: string) => void;
   now?: () => number;
   newProposalId?: () => string;
   proposalTtlMs?: number;
@@ -253,6 +262,15 @@ export class BawarchiAgent {
         // asserting what no tool returned; it did not hold, so this checks.
         const claims = said ? ungroundedClaims(said, evidence) : [];
         if (claims.length > 0) {
+          const report = claims.map((c) => `${c.kind}:${c.text}`).join(', ');
+          (this.options.log ?? ((l: string) => console.log(l)))(
+            JSON.stringify({
+              ts: new Date(this.now()).toISOString(),
+              event: 'grounding_block',
+              stage: groundingRetried ? 'withheld' : 'corrected',
+              claims: report,
+            }),
+          );
           if (!groundingRetried) {
             // One chance to go and look it up. The correction names the claims
             // but does not write the reply, so the model either calls the tool

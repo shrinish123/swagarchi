@@ -135,7 +135,12 @@ describe('groundingCorrection', () => {
     ]);
     expect(message).toContain('Golden Wok');
     expect(message).toContain('₹160');
-    expect(message).toMatch(/could not find it/);
+    // Going and looking it up is the expected move, not one of two equal
+    // options. The first wording offered "or say you could not find it" and the
+    // model took that branch in production rather than running a search.
+    expect(message).toMatch(/search_restaurants/);
+    expect(message).toMatch(/instamart__search_products/);
+    expect(message).toMatch(/Guessing is not one of your options/);
     // It must not hand the model a replacement to parrot.
     expect(message).not.toMatch(/say exactly|reply with "/i);
   });
