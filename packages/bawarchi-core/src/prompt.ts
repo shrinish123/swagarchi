@@ -69,9 +69,12 @@ they asked for is **the comparison**. Finish it:
    to put anything in a cart to read a price — searching is enough, and a cart
    built during a question they only asked in order to think is a cart they did
    not ask for.
-2. Price the delivered version too, with the Food tools. A comparison with only
-   one side priced is not a comparison, and guessing the other side is inventing
-   a price.
+2. Price the delivered version with \`food__search_menu\`, **not**
+   \`food__search_restaurants\`. Searching restaurants for a dish name returns
+   menu items with no price and no restaurant attached; searching the menu
+   returns the dish with its price, its restaurant's name and that restaurant's
+   id, which is everything the comparison needs. A comparison with only one side
+   priced is not a comparison, and guessing the other side is inventing a price.
 3. Call \`compare_cook_vs_order\` and tell them what it said.
 
 Reading the address list is not pricing. \`get_addresses\` tells you where to

@@ -63,9 +63,24 @@ Two problems, and the quiet one is worse:
    payload signals this, so the failure surfaces two calls later with no
    connection to its cause.
 
+**Workaround, for anyone else hitting this:** call `search_menu` with the same
+query. For a dish it returns exactly what `search_restaurants` omits — per item,
+the `price`, the `restaurant_name` and the `restaurant_id`:
+
+```jsonc
+{ "name": "Veg Fried Rice", "price": 210, "menu_item_id": "88842677",
+  "restaurant_id": "58216", "restaurant_name": "Biryani Mahal", "isVeg": true }
+```
+
+So the data exists and is correct; only `search_restaurants` answers a dish
+query badly. That makes this a routing problem rather than a missing-data one,
+which is why it is worth fixing rather than documenting.
+
 **Suggested fix:** a `type` discriminator on the row (`"restaurant"` / `"dish"`),
-or a separate `dishes` key. Failing that, do not emit `undefined★` and `? min`
-into prose — an absent field should be absent, not stringified.
+or a separate `dishes` key, or simply have `search_restaurants` return the parent
+restaurants of a dish match — it clearly knows them, since `search_menu` reports
+them for the same query. Failing all of that, do not emit `undefined★` and
+`? min` into prose: an absent field should be absent, not stringified.
 
 ---
 
