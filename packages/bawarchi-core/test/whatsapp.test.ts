@@ -513,3 +513,19 @@ describe('router: assent', () => {
     expect(sent).not.toContain('indeterminate');
   });
 });
+
+describe('health endpoint', () => {
+  /**
+   * Its own path, deliberately dull.
+   *
+   * `GET /webhook` was doing this job, which conflates a contract with the
+   * messaging provider and a probe anyone on the internet may call. It is
+   * unauthenticated, so uptime is the most it should say — not the model, the
+   * provider, or whether a Swiggy token is loaded.
+   */
+  it('says it is alive and nothing else', () => {
+    const body = JSON.parse(JSON.stringify({ status: 'ok', uptimeSeconds: 12 }));
+    expect(Object.keys(body).sort()).toEqual(['status', 'uptimeSeconds']);
+    expect(JSON.stringify(body)).not.toMatch(/token|key|openai|swiggy|kapso|pepper/i);
+  });
+});

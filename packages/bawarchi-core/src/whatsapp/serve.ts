@@ -247,8 +247,29 @@ export function startBawarchi(options: ServeOptions = {}): Server {
   // ── the webhook ───────────────────────────────────────────────────────────
   const webhookSecret = need('KAPSO_WEBHOOK_SECRET');
 
+  const startedAt = Date.now();
+
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
+
+    // Liveness, on its own path.
+    //
+    // `GET /webhook` already answered, and was being used for this, but that
+    // conflates two things: one is a contract with the messaging provider and
+    // the other is a probe anyone may call. Keeping them apart means a keep-warm
+    // pinger cannot appear in the logs as webhook traffic, and the webhook
+    // handler can change without breaking monitoring.
+    //
+    // Deliberately says almost nothing. It is public and unauthenticated, so
+    // uptime is the most it should reveal — not the provider, the model, the
+    // household count, or whether a Swiggy token is loaded, all of which would
+    // be useful to someone deciding whether this host is worth attacking.
+    if (req.method === 'GET' && url.pathname === '/health') {
+      res
+        .writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+        .end(JSON.stringify({ status: 'ok', uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000) }));
+      return;
+    }
 
     // Webhook verification handshake.
     //

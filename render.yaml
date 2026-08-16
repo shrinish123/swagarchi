@@ -54,7 +54,7 @@ services:
     # devDependency and may not survive a production install. start runs the
     # compiled dist, which depends on nothing development happens to have.
     startCommand: pnpm --filter @bawarchi/core start
-    healthCheckPath: /webhook # answers the verification GET, so it doubles as a probe
+    healthCheckPath: /health # its own path, so probes are not mistaken for webhook traffic
     envVars:
       - key: NODE_VERSION
         value: 22.17.1
