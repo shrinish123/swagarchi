@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { groundingCorrection, normalise, ungroundedClaims } from '../src/grounding.js';
+import {
+  groundingCorrection,
+  looksLikeDishRows,
+  normalise,
+  ungroundedClaims,
+} from '../src/grounding.js';
 
 /**
  * Built from real traffic, not invented cases.
@@ -143,5 +148,59 @@ describe('groundingCorrection', () => {
     expect(message).toMatch(/Guessing is not one of your options/);
     // It must not hand the model a replacement to parrot.
     expect(message).not.toMatch(/say exactly|reply with "/i);
+  });
+});
+
+/**
+ * search_restaurants returning things that are not restaurants.
+ *
+ * Both payloads below are trimmed from live Swiggy on 2026-08-16, same tool,
+ * same address, different query. Nothing in either says which shape you got.
+ */
+describe('looksLikeDishRows', () => {
+  const DISHES = {
+    restaurants: [
+      { id: '76987830', name: 'Veg Fried Rice', cuisines: [] },
+      { id: '86664078', name: 'Veg Fried Rice', cuisines: [] },
+    ],
+  };
+  const RESTAURANTS = {
+    restaurants: [
+      {
+        id: '424706',
+        name: 'Punjabi Angithi (Vegorama Group) (Ad)',
+        cuisines: ['North Indian', 'Chinese'],
+        avgRating: 4.2,
+        costForTwo: '₹300 for two',
+        areaName: 'SECTOR 4 NOIDA',
+        deliveryTimeMinutes: 30,
+      },
+    ],
+  };
+
+  it('spots the dish rows a dish query returns', () => {
+    expect(looksLikeDishRows(DISHES)).toBe(true);
+  });
+
+  it('leaves real restaurants alone', () => {
+    expect(looksLikeDishRows(RESTAURANTS)).toBe(false);
+  });
+
+  it('reads Swiggy keyed-object lists, not just arrays', () => {
+    // Lists are keyed objects on several tools, never bare arrays.
+    expect(looksLikeDishRows({ restaurants: { a: DISHES.restaurants[0] } })).toBe(true);
+    expect(looksLikeDishRows({ restaurants: { a: RESTAURANTS.restaurants[0] } })).toBe(false);
+  });
+
+  it('says nothing about an empty or unrelated payload', () => {
+    // No rows is not a claim that the rows were dishes.
+    expect(looksLikeDishRows({ restaurants: [] })).toBe(false);
+    expect(looksLikeDishRows({})).toBe(false);
+    expect(looksLikeDishRows(undefined)).toBe(false);
+  });
+
+  it('needs only one real field to count a row as a restaurant', () => {
+    // A closed restaurant may omit a delivery time; that is not a dish.
+    expect(looksLikeDishRows({ restaurants: [{ id: '1', name: 'X', avgRating: 3.9 }] })).toBe(false);
   });
 });

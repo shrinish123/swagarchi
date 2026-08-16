@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { groundingCorrection, ungroundedClaims } from './grounding.js';
+import {
+  DISH_ROWS_NOTE,
+  groundingCorrection,
+  looksLikeDishRows,
+  ungroundedClaims,
+} from './grounding.js';
 import { z } from 'zod';
 import type { SwiggyDomain, SwiggyResult } from '@bawarchi/swiggy-kit';
 import { foodCartToSnapshot, instamartCartToSnapshot } from './cart.js';
@@ -404,7 +409,14 @@ export class BawarchiAgent {
       // flattening every failure to "error".
       return toolResult(use.id, result.error.message, true);
     }
-    return toolResult(use.id, JSON.stringify(result.data ?? result.message), false);
+    const payload = JSON.stringify(result.data ?? result.message);
+    // `search_restaurants` answers a dish query with dish rows and says nothing
+    // about having done so. Left unannotated, the model reads them as
+    // restaurants and shows a household a list of menu-item ids.
+    if (target.tool === 'search_restaurants' && looksLikeDishRows(result.data)) {
+      return toolResult(use.id, `${payload}\n\n${DISH_ROWS_NOTE}`, false);
+    }
+    return toolResult(use.id, payload, false);
   }
 
   // ─── proposing ────────────────────────────────────────────────────────────
