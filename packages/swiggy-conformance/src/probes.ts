@@ -94,19 +94,42 @@ export const PROBES: Probe[] = [
       }
     },
   },
+  // `search_menu` returns TWO different shapes depending on whether it is
+  // scoped to a restaurant — ADR 0005 documents this, and it has to be probed
+  // as two probes rather than one.
+  //
+  // It used to be one, with `restaurantIdOfAddedItem` added only when a
+  // restaurant id happened to be in scope. When the two sides discovered
+  // different ids, live answered scoped and the mock answered unscoped, and
+  // the run compared the scoped shape against the unscoped one. That single
+  // conflation manufactured most of the noise in the 2026-08-16 run: five
+  // fields reported as invented by the mock, two as missing from it, and
+  // `price`, `menu_item_id` and `inStock` reported as *optional in production*
+  // when all three are present on every live item ever sampled.
   {
     name: 'food/search_menu',
     domain: 'food',
     tool: 'search_menu',
     rationale:
-      'THE critical one: whether items really carry EITHER `variations` OR `variantsV2` and ' +
-      'never both, plus the real addon shape. Our cart pricing depends on this.',
+      'The unscoped shape: a flat cross-restaurant hit list, each item carrying its ' +
+      'restaurant. Deliberately never passes restaurantIdOfAddedItem.',
     args: (ctx) =>
-      ctx.addressId
+      ctx.addressId ? { addressId: ctx.addressId, query: ctx.dishQuery ?? 'biryani' } : undefined,
+  },
+  {
+    name: 'food/search_menu__scoped',
+    domain: 'food',
+    tool: 'search_menu',
+    rationale:
+      'THE critical one: scoped to a restaurant, items carry the customization detail — ' +
+      'whether they really hold EITHER `variations` OR `variantsV2` and never both, plus ' +
+      'the real addon shape. Our cart pricing depends on this.',
+    args: (ctx) =>
+      ctx.addressId && ctx.restaurantId
         ? {
             addressId: ctx.addressId,
             query: ctx.dishQuery ?? 'biryani',
-            ...(ctx.restaurantId ? { restaurantIdOfAddedItem: ctx.restaurantId } : {}),
+            restaurantIdOfAddedItem: ctx.restaurantId,
           }
         : undefined,
   },
