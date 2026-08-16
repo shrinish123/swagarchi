@@ -234,7 +234,32 @@ export function startBawarchi(options: ServeOptions = {}): Server {
   const webhookSecret = need('KAPSO_WEBHOOK_SECRET');
 
   const server = createServer((req, res) => {
-    if (req.method !== 'POST' || req.url !== '/webhook') {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+
+    // Webhook verification handshake.
+    //
+    // A provider will not deliver to an endpoint it has not verified, and the
+    // handshake is a GET carrying a challenge to echo back verbatim. This used
+    // to fall through to the 404 below, so verification could never complete
+    // and not one message was ever delivered — while every other part of the
+    // chain looked healthy. The signed POST path is unaffected: a challenge is
+    // public, carries no payload, and grants nothing.
+    if (req.method === 'GET' && url.pathname === '/webhook') {
+      const challenge = url.searchParams.get('hub.challenge') ?? url.searchParams.get('challenge');
+      log(`webhook verification GET${challenge ? ' (challenge echoed)' : ' (no challenge param)'}`);
+      if (challenge !== null) {
+        res.writeHead(200, { 'content-type': 'text/plain' }).end(challenge);
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
+      return;
+    }
+
+    if (req.method !== 'POST' || url.pathname !== '/webhook') {
+      // Logged, not silently dropped. A provider probing an endpoint we do not
+      // serve is exactly the thing you need to see, and a bare 404 hides it —
+      // which is how the missing GET above went unnoticed.
+      log(`unmatched request: ${req.method ?? '?'} ${req.url ?? '?'}`);
       res.writeHead(404).end();
       return;
     }
