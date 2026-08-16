@@ -76,6 +76,14 @@ const DEFAULT_EFFORT = 'medium' as const;
  */
 const DEFAULT_MAX_ITERATIONS = 12;
 
+/**
+ * How many identical calls in a row before the loop is named.
+ *
+ * Three, because two can be legitimate — read a cart, change it, read it back.
+ * A third identical read with the same arguments is not gathering information.
+ */
+const REPEAT_LIMIT = 3;
+
 export interface AgentOptions {
   /** Whoever is answering. See `ModelProvider`. */
   provider: ModelProvider;
@@ -233,6 +241,8 @@ export class BawarchiAgent {
 
     // What the turn is allowed to assert. Tool results, plus what the household
     // itself said — if they name the restaurant, repeating it back is grounded.
+    // Repeated identical calls, for the loop-breaker below.
+    const recentCalls: string[] = [];
     const evidence: string[] = [input.text];
     if (input.context) evidence.push(input.context);
     let groundingRetried = false;
@@ -358,6 +368,27 @@ export class BawarchiAgent {
             })),
           };
           results.push(toolResult(use.id, 'Asked. Wait for their choice.', false));
+          continue;
+        }
+        // A model that reads the same thing over and over is stuck, and the
+        // iteration cap turns that into "I'm going in circles" several minutes
+        // later. Measured: nine consecutive get_food_cart calls with nothing
+        // changing between them, then the cap. Naming it early gives the model
+        // a chance to do something else while it still has iterations left.
+        const signature = `${use.name}:${JSON.stringify(use.input ?? {})}`;
+        recentCalls.push(signature);
+        const consecutive = countTrailing(recentCalls, signature);
+        if (consecutive >= REPEAT_LIMIT) {
+          results.push(
+            toolResult(
+              use.id,
+              `You have called ${use.name} with these exact arguments ${consecutive} times ` +
+                `in a row and the result has not changed. It will not change by asking again. ` +
+                `Either do something different — a different tool, different arguments — or ` +
+                `tell the household plainly what you are stuck on and what you need from them.`,
+              true,
+            ),
+          );
           continue;
         }
         results.push(await this.dispatch(use));
@@ -638,6 +669,12 @@ function observeCart(
     cartTotalPaise: cart.totalPaise,
     ...(cart.restaurantId !== undefined ? { restaurantId: cart.restaurantId } : {}),
   };
+}
+
+function countTrailing(values: readonly string[], value: string): number {
+  let n = 0;
+  for (let i = values.length - 1; i >= 0 && values[i] === value; i -= 1) n += 1;
+  return n;
 }
 
 function toolResult(callId: string, text: string, isError: boolean): ToolResult {

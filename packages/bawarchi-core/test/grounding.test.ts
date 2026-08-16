@@ -227,3 +227,35 @@ describe('Hinglish capitalisation', () => {
     ]);
   });
 });
+
+describe('sentence and line boundaries', () => {
+  /**
+   * Measured in production. A numbered list ending "Umami - Fresh Chinese
+   * Kitchen" followed by "Which one would you like?" matched as the name
+   * "Kitchen Which", because the separator was `\\s+` and crossed the newline.
+   */
+  it('does not join the end of one line to the start of the next', () => {
+    const reply = [
+      '1. Veg Fried Rice - Rs195 - Royal Garden Restaurant',
+      '3. Egg Fried Rice - Rs265 - Umami - Fresh Chinese Kitchen',
+      '',
+      'Which one would you like?',
+    ].join('\n');
+    // What search_menu actually returns: the dish names as well as the shops.
+    const evidence = [
+      '{"items":[{"name":"Veg Fried Rice","restaurant_name":"Royal Garden Restaurant"},' +
+        '{"name":"Egg Fried Rice","restaurant_name":"Umami - Fresh Chinese Kitchen"}]}',
+    ];
+    expect(ungroundedClaims(reply, evidence)).toEqual([]);
+  });
+
+  it('does not join across a full stop', () => {
+    expect(ungroundedClaims('Order from Chowman. Which suits you?', ['Chowman'])).toEqual([]);
+  });
+
+  it('still catches an invention inside one sentence', () => {
+    expect(ungroundedClaims('Order from Golden Wok. Which suits you?', ['Chowman'])).toEqual([
+      { kind: 'name', text: 'Golden Wok' },
+    ]);
+  });
+});

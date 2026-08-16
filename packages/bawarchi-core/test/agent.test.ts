@@ -873,3 +873,59 @@ describe('ask_which', () => {
     expect(results.results[0]!.text).toMatch(/Rejected/);
   });
 });
+
+describe('the repeated-call loop', () => {
+  /**
+   * Measured in production: nine consecutive get_food_cart calls with identical
+   * arguments, then the iteration cap, then "I'm going in circles" — four
+   * minutes after the household asked to order.
+   */
+  it('names the loop instead of spending every iteration on it', async () => {
+    const read = { name: 'food__get_food_cart', input: { addressId: HOME } };
+    const { agent } = agentWith(
+      [
+        calls([read]),
+        calls([read]),
+        calls([read]),
+        calls([read]),
+        reply('cart khaali hai — kuch aur dekhun?'),
+      ],
+      () => ok({ items: [] }),
+    );
+
+    const turn = await agent.turn({ actorId: USER, text: 'order karo' });
+
+    expect(turn.outcome).toBe('reply');
+    // It got there well inside the cap rather than burning all twelve.
+    expect(turn.iterations).toBeLessThan(8);
+  });
+
+  it('tells the model what to do instead, not just that it is stuck', async () => {
+    const read = { name: 'food__get_food_cart', input: {} };
+    const { agent, model } = agentWith(
+      [calls([read]), calls([read]), calls([read]), reply('done')],
+      () => ok({ items: [] }),
+    );
+    await agent.turn({ actorId: USER, text: 'x' });
+
+    const last = model.requests[3]!.messages.slice(-1)[0]!;
+    if (last.role !== 'tool_results') throw new Error('expected tool results');
+    expect(last.results[0]!.text).toMatch(/3 times in a row/);
+    expect(last.results[0]!.text).toMatch(/something different/);
+  });
+
+  it('leaves a legitimate read-change-read alone', async () => {
+    // Two identical reads either side of a mutation is normal, and the cart
+    // must always be re-read before proposing.
+    const read = { name: 'food__get_food_cart', input: {} };
+    const write = { name: 'food__update_food_cart', input: { menu_item_id: '1' } };
+    const { agent } = agentWith(
+      [calls([read]), calls([write]), calls([read]), reply('ho gaya')],
+      () => ok({ items: [{ itemId: '1', name: 'Rice', quantity: 1, total: 100 }] }),
+    );
+
+    const turn = await agent.turn({ actorId: USER, text: 'add rice' });
+    expect(turn.outcome).toBe('reply');
+    expect(turn.text).toBe('ho gaya');
+  });
+});
