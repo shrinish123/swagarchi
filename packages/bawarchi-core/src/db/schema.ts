@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { bigint, index, integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core';
 
 /**
  * What Bawarchi keeps.
@@ -15,29 +15,36 @@ import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqli
  * is also what keeps a database dump from being a pile of somebody's order
  * history and addresses.
  *
- * Money is paise everywhere, as integers. SQLite has no decimal type and
- * floats have no business in a payment path. Pantry quantities follow the same
- * rule in tenths of a unit — half a litre is 5, not 0.5.
+ * Money is paise everywhere, as integers — floats have no business in a payment
+ * path. Pantry quantities follow the same rule in tenths of a unit: half a
+ * litre is 5, not 0.5.
+ *
+ * **Timestamps are `bigint`, and that is not a style preference.** They are
+ * epoch milliseconds, so today's values sit around 1.79e12 while Postgres
+ * `integer` stops at 2.15e9. SQLite hid this because its INTEGER is 64-bit
+ * whatever you call it; on Postgres an `integer` column would have rejected
+ * every row ever written. Money stays `integer`: ₹21 million in paise is still
+ * inside int4, and no cart is going there.
  */
 
-export const users = sqliteTable('users', {
+export const users = pgTable('users', {
   /** Peppered SHA-256 of the normalised phone number. See `userKey()`. */
   id: text('id').primaryKey(),
   /** AES-256-GCM. Opened only when handing the number to the sender. */
   phoneSealed: text('phone_sealed').notNull(),
-  createdAt: integer('created_at').notNull(),
-  lastSeenAt: integer('last_seen_at').notNull(),
+  createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+  lastSeenAt: bigint('last_seen_at', { mode: 'number' }).notNull(),
   /**
    * Meta's 24-hour rule: free-form replies are allowed only within 24h of the
    * user's last inbound message. Stored so a proactive trigger can tell whether
    * it may speak freely or needs an approved template.
    */
-  lastInboundAt: integer('last_inbound_at'),
+  lastInboundAt: bigint('last_inbound_at', { mode: 'number' }),
   /** Preferred delivery address id, as chosen by the user. Not an address. */
   defaultAddressId: text('default_address_id'),
 });
 
-export const proposals = sqliteTable(
+export const proposals = pgTable(
   'proposals',
   {
     id: text('id').primaryKey(),
@@ -52,12 +59,12 @@ export const proposals = sqliteTable(
     cartHash: text('cart_hash').notNull(),
     totalPaise: integer('total_paise').notNull(),
     status: text('status').notNull(),
-    createdAt: integer('created_at').notNull(),
-    expiresAt: integer('expires_at').notNull(),
-    confirmedAt: integer('confirmed_at'),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+    expiresAt: bigint('expires_at', { mode: 'number' }).notNull(),
+    confirmedAt: bigint('confirmed_at', { mode: 'number' }),
     /** 'button' | 'text' — how the human said yes. */
     confirmedVia: text('confirmed_via'),
-    executedAt: integer('executed_at'),
+    executedAt: bigint('executed_at', { mode: 'number' }),
   },
   (table) => [
     index('proposals_user_idx').on(table.userId),
@@ -66,7 +73,7 @@ export const proposals = sqliteTable(
   ],
 );
 
-export const orders = sqliteTable(
+export const orders = pgTable(
   'orders',
   {
     id: text('id').primaryKey(),
@@ -83,9 +90,9 @@ export const orders = sqliteTable(
     /** 'placed' | 'placed-despite-error' | 'not-placed' | 'indeterminate' */
     outcome: text('outcome').notNull(),
     totalPaise: integer('total_paise').notNull(),
-    createdAt: integer('created_at').notNull(),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
     /** Set when a human has looked at an `indeterminate` row and resolved it. */
-    reconciledAt: integer('reconciled_at'),
+    reconciledAt: bigint('reconciled_at', { mode: 'number' }),
   },
   (table) => [
     index('orders_user_idx').on(table.userId),
@@ -95,10 +102,10 @@ export const orders = sqliteTable(
   ],
 );
 
-export const messages = sqliteTable(
+export const messages = pgTable(
   'messages',
   {
-    id: integer('id').primaryKey({ autoIncrement: true }),
+    id: serial('id').primaryKey(),
     userId: text('user_id').notNull(),
     direction: text('direction').notNull(),
     /** 'text' | 'interactive' | 'template' */
@@ -111,7 +118,7 @@ export const messages = sqliteTable(
     body: text('body').notNull(),
     /** Provider message id, for delivery receipts and de-duplication. */
     providerId: text('provider_id'),
-    at: integer('at').notNull(),
+    at: bigint('at', { mode: 'number' }).notNull(),
   },
   (table) => [
     index('messages_user_at_idx').on(table.userId, table.at),
@@ -119,10 +126,10 @@ export const messages = sqliteTable(
   ],
 );
 
-export const toolCalls = sqliteTable(
+export const toolCalls = pgTable(
   'tool_calls',
   {
-    id: integer('id').primaryKey({ autoIncrement: true }),
+    id: serial('id').primaryKey(),
     userId: text('user_id').notNull(),
     tool: text('tool').notNull(),
     domain: text('domain').notNull(),
@@ -134,7 +141,7 @@ export const toolCalls = sqliteTable(
     errorCode: text('error_code'),
     /** Swiggy's diagnostic id from a failure. Quote it in a ticket. */
     reportId: text('report_id'),
-    at: integer('at').notNull(),
+    at: bigint('at', { mode: 'number' }).notNull(),
   },
   (table) => [
     index('tool_calls_user_at_idx').on(table.userId, table.at),
@@ -154,7 +161,7 @@ export const toolCalls = sqliteTable(
  * row. Converting packets to kilograms is a guess, and a guess here silently
  * reorders the wrong amount.
  */
-export const pantryItems = sqliteTable(
+export const pantryItems = pgTable(
   'pantry_items',
   {
     id: text('id').primaryKey(),
@@ -176,7 +183,7 @@ export const pantryItems = sqliteTable(
      * stopped being orderable since.
      */
     lastSpinId: text('last_spin_id'),
-    updatedAt: integer('updated_at').notNull(),
+    updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
   },
   (table) => [
     index('pantry_user_idx').on(table.userId),
@@ -200,7 +207,7 @@ export const pantryItems = sqliteTable(
  * schema, because a double-fired trigger is a second confirmation card for an
  * order the household already has coming.
  */
-export const jobs = sqliteTable(
+export const jobs = pgTable(
   'jobs',
   {
     id: text('id').primaryKey(),
@@ -215,13 +222,13 @@ export const jobs = sqliteTable(
     enabled: integer('enabled').notNull(),
     /** Per-kind settings as JSON — price cap, address id, cuisine rotation. */
     configJson: text('config_json'),
-    nextRunAt: integer('next_run_at').notNull(),
-    lastRunAt: integer('last_run_at'),
+    nextRunAt: bigint('next_run_at', { mode: 'number' }).notNull(),
+    lastRunAt: bigint('last_run_at', { mode: 'number' }),
     /** Non-null while a run is in flight. See the note above. */
-    claimedAt: integer('claimed_at'),
+    claimedAt: bigint('claimed_at', { mode: 'number' }),
     /** Why the last run produced nothing, when it produced nothing. */
     lastOutcome: text('last_outcome'),
-    createdAt: integer('created_at').notNull(),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
   },
   (table) => [
     index('jobs_user_idx').on(table.userId),
@@ -248,7 +255,7 @@ export const jobs = sqliteTable(
  * It is shown on every card so a misdirected order is visible before it is
  * confirmed, not after it arrives 300km away.
  */
-export const managedHouseholds = sqliteTable(
+export const managedHouseholds = pgTable(
   'managed_households',
   {
     id: text('id').primaryKey(),
@@ -260,7 +267,7 @@ export const managedHouseholds = sqliteTable(
     addressId: text('address_id').notNull(),
     /** Optional note the agent sees — "no chilli", "leave at the gate". */
     note: text('note'),
-    createdAt: integer('created_at').notNull(),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
   },
   (table) => [
     index('managed_caregiver_idx').on(table.caregiverId),

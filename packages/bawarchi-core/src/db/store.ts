@@ -48,8 +48,8 @@ import type { IdentitySecrets } from './identity.js';
 export class SqliteProposalStore implements ProposalStore {
   constructor(private readonly db: BawarchiDb) {}
 
-  put(proposal: ProposedAction): void {
-    this.db
+  async put(proposal: ProposedAction): Promise<void> {
+    await this.db
       .insert(proposals)
       .values({
         id: proposal.id,
@@ -66,16 +66,16 @@ export class SqliteProposalStore implements ProposalStore {
         createdAt: proposal.createdAt,
         expiresAt: proposal.expiresAt,
       })
-      .run();
+      ;
   }
 
-  get(id: string): ProposedAction | undefined {
-    const row = this.db.select().from(proposals).where(eq(proposals.id, id)).get();
-    return row ? hydrate(row) : undefined;
+  async get(id: string): Promise<ProposedAction | undefined> {
+    const row = await this.db.select().from(proposals).where(eq(proposals.id, id)).limit(1);
+    return row[0] ? hydrate(row[0]!) : undefined;
   }
 
-  update(id: string, patch: ProposalPatch): void {
-    this.db
+  async update(id: string, patch: ProposalPatch): Promise<void> {
+    await this.db
       .update(proposals)
       .set({
         status: patch.status,
@@ -84,15 +84,15 @@ export class SqliteProposalStore implements ProposalStore {
         ...(patch.executedAt !== undefined ? { executedAt: patch.executedAt } : {}),
       })
       .where(eq(proposals.id, id))
-      .run();
+      ;
   }
 
-  confirmPending(id: string, patch: ProposalPatch): ProposedAction | undefined {
+  async confirmPending(id: string, patch: ProposalPatch): Promise<ProposedAction | undefined> {
     // The condition lives in the statement, not in the caller. `RETURNING`
     // reports whether this call was the one that made the transition — zero
     // rows means it was already confirmed, rejected or expired, and the caller
     // must treat that as a refusal rather than retrying.
-    const rows = this.db
+    const rows = await this.db
       .update(proposals)
       .set({
         status: patch.status,
@@ -101,18 +101,18 @@ export class SqliteProposalStore implements ProposalStore {
       })
       .where(and(eq(proposals.id, id), eq(proposals.status, 'pending')))
       .returning()
-      .all();
+      ;
     const row = rows[0];
     return row ? hydrate(row) : undefined;
   }
 
-  pending(): ProposedAction[] {
-    return this.db
+  async pending(): Promise<ProposedAction[]> {
+    const rows = await this.db
       .select()
       .from(proposals)
       .where(eq(proposals.status, 'pending'))
-      .all()
-      .map(hydrate);
+      ;
+
   }
 }
 
@@ -180,11 +180,11 @@ export class BawarchiStore {
    * The **only** function that accepts a raw phone number. Callers upstream of
    * this line hold one; callers downstream hold a digest.
    */
-  rememberUser(phone: string, options: { inbound?: boolean } = {}): string {
+  async rememberUser(phone: string, options: { inbound?: boolean } = {}): Promise<string> {
     const id = userKey(phone, this.secrets);
     const at = this.now();
 
-    this.db
+    await this.db
       .insert(users)
       .values({
         id,
@@ -202,17 +202,17 @@ export class BawarchiStore {
           ...(options.inbound ? { lastInboundAt: at } : {}),
         },
       })
-      .run();
+      ;
 
     return id;
   }
 
-  user(id: string) {
-    return this.db.select().from(users).where(eq(users.id, id)).get();
+  async user(id: string) {
+    return await this.db.select().from(users).where(eq(users.id, id)).limit(1);
   }
 
-  setDefaultAddress(id: string, addressId: string): void {
-    this.db.update(users).set({ defaultAddressId: addressId }).where(eq(users.id, id)).run();
+  async setDefaultAddress(id: string, addressId: string): Promise<void> {
+    await this.db.update(users).set({ defaultAddressId: addressId }).where(eq(users.id, id));
   }
 
   /**
@@ -233,7 +233,7 @@ export class BawarchiStore {
     body: string;
     providerId?: string | undefined;
   }): void {
-    this.db
+    await this.db
       .insert(messages)
       .values({
         userId: entry.userId,
@@ -243,19 +243,18 @@ export class BawarchiStore {
         ...(entry.providerId !== undefined ? { providerId: entry.providerId } : {}),
         at: this.now(),
       })
-      .run();
+      ;
   }
 
   /** Oldest first, which is the order a model needs them in. */
-  recentMessages(userId: string, limit = 20): MessageRow[] {
-    return this.db
+  async recentMessages(userId: string, limit = 20): Promise<MessageRow[]> {
+    return await this.db
       .select()
       .from(messages)
       .where(eq(messages.userId, userId))
       .orderBy(desc(messages.at), desc(messages.id))
-      .limit(limit)
-      .all()
-      .reverse();
+      .limit(limit);
+    return rows.reverse();
   }
 
   /**
@@ -264,21 +263,25 @@ export class BawarchiStore {
    * WhatsApp redelivers on any non-2xx, and a redelivered "yes" that gets
    * processed twice is a second order.
    */
-  seenProviderMessage(providerId: string): boolean {
-    return (
-      this.db.select().from(messages).where(eq(messages.providerId, providerId)).get() !== undefined
-    );
+  async seenProviderMessage(providerId: string): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: messages.id })
+      .from(messages)
+      .where(eq(messages.providerId, providerId))
+      .limit(1);
+    return rows.length > 0;
   }
 
   /** Retention. Conversation history is kept because the agent needs it, not forever. */
-  purgeMessagesBefore(cutoff: number): number {
-    return this.db.delete(messages).where(lt(messages.at, cutoff)).run().changes;
+  async purgeMessagesBefore(cutoff: number): Promise<number> {
+    const deleted = await this.db.delete(messages).where(lt(messages.at, cutoff)).returning({ id: messages.id });
+    return deleted.length;
   }
 
   // ─── orders ───────────────────────────────────────────────────────────────
 
-  recordOrder(order: RecordedOrder): void {
-    this.db
+  async recordOrder(order: RecordedOrder): Promise<void> {
+    await this.db
       .insert(orders)
       .values({
         id: order.id,
@@ -290,7 +293,7 @@ export class BawarchiStore {
         totalPaise: order.totalPaise,
         createdAt: this.now(),
       })
-      .run();
+      ;
   }
 
   /**
@@ -300,34 +303,34 @@ export class BawarchiStore {
    * may not have dinner coming, and the only way to close one is for a person
    * to look. Surfacing it is the point of storing `indeterminate` at all.
    */
-  unreconciledOrders(): OrderRow[] {
-    return this.db
+  async unreconciledOrders(): Promise<OrderRow[]> {
+    return await this.db
       .select()
       .from(orders)
       .where(and(eq(orders.outcome, 'indeterminate'), isNull(orders.reconciledAt)))
       .orderBy(asc(orders.createdAt))
-      .all();
+      ;
   }
 
-  reconcileOrder(id: string, swiggyOrderId?: string): void {
-    this.db
+  async reconcileOrder(id: string, swiggyOrderId?: string): Promise<void> {
+    await this.db
       .update(orders)
       .set({
         reconciledAt: this.now(),
         ...(swiggyOrderId !== undefined ? { swiggyOrderId } : {}),
       })
       .where(eq(orders.id, id))
-      .run();
+      ;
   }
 
-  ordersFor(userId: string, limit = 10): OrderRow[] {
-    return this.db
+  async ordersFor(userId: string, limit = 10): Promise<OrderRow[]> {
+    return await this.db
       .select()
       .from(orders)
       .where(eq(orders.userId, userId))
       .orderBy(desc(orders.createdAt))
       .limit(limit)
-      .all();
+      ;
   }
 
   // ─── observability ────────────────────────────────────────────────────────
@@ -339,8 +342,8 @@ export class BawarchiStore {
    * (`tool`, `user_id_hash`, `session_id`, `duration_ms`, `status`) is produced
    * by construction rather than by remembering to write it.
    */
-  recordToolCall(userId: string, call: RecordedToolCall): void {
-    this.db
+  async recordToolCall(userId: string, call: RecordedToolCall): Promise<void> {
+    await this.db
       .insert(toolCalls)
       .values({
         userId,
@@ -354,17 +357,17 @@ export class BawarchiStore {
         ...(call.reportId !== undefined ? { reportId: call.reportId } : {}),
         at: this.now(),
       })
-      .run();
+      ;
   }
 
-  recentToolCalls(userId: string, limit = 50): ToolCallRow[] {
-    return this.db
+  async recentToolCalls(userId: string, limit = 50): Promise<ToolCallRow[]> {
+    return await this.db
       .select()
       .from(toolCalls)
       .where(eq(toolCalls.userId, userId))
       .orderBy(desc(toolCalls.at))
       .limit(limit)
-      .all();
+      ;
   }
 
   // ─── pantry ───────────────────────────────────────────────────────────────
@@ -376,10 +379,10 @@ export class BawarchiStore {
    * the same shelf. Without that the unique index does nothing useful and a
    * household ends up restocking milk twice.
    */
-  upsertPantryItem(userId: string, item: PantryItemInput): void {
+  async upsertPantryItem(userId: string, item: PantryItemInput): Promise<void> {
     const name = canonicalItemName(item.name);
     const at = this.now();
-    this.db
+    await this.db
       .insert(pantryItems)
       .values({
         id: `${userId.slice(0, 12)}:${name}`,
@@ -405,29 +408,29 @@ export class BawarchiStore {
           updatedAt: at,
         },
       })
-      .run();
+      ;
   }
 
-  pantryFor(userId: string): PantryItemRow[] {
-    return this.db
+  async pantryFor(userId: string): Promise<PantryItemRow[]> {
+    return await this.db
       .select()
       .from(pantryItems)
       .where(eq(pantryItems.userId, userId))
       .orderBy(asc(pantryItems.category), asc(pantryItems.name))
-      .all();
+      ;
   }
 
-  pantryItem(userId: string, name: string): PantryItemRow | undefined {
-    return this.db
+  async pantryItem(userId: string, name: string): Promise<PantryItemRow | undefined> {
+    return await this.db
       .select()
       .from(pantryItems)
       .where(and(eq(pantryItems.userId, userId), eq(pantryItems.name, canonicalItemName(name))))
-      .get();
+      .limit(1);
   }
 
   /** Everything at or below its own threshold — the restock list. */
-  lowStock(userId: string): PantryItemRow[] {
-    return this.db
+  async lowStock(userId: string): Promise<PantryItemRow[]> {
+    return await this.db
       .select()
       .from(pantryItems)
       .where(
@@ -437,7 +440,7 @@ export class BawarchiStore {
         ),
       )
       .orderBy(asc(pantryItems.name))
-      .all();
+      ;
   }
 
   /**
@@ -447,31 +450,31 @@ export class BawarchiStore {
    * is a data-entry slip, and storing it would make the restock quantity wrong
    * in the direction of over-ordering.
    */
-  adjustPantryQuantity(userId: string, name: string, deltaTenths: number): PantryItemRow | undefined {
+  async adjustPantryQuantity(userId: string, name: string, deltaTenths: number): Promise<PantryItemRow | undefined> {
     const canonical = canonicalItemName(name);
-    this.db
+    await this.db
       .update(pantryItems)
       .set({
         quantityTenths: sql`max(0, ${pantryItems.quantityTenths} + ${deltaTenths})`,
         updatedAt: this.now(),
       })
       .where(and(eq(pantryItems.userId, userId), eq(pantryItems.name, canonical)))
-      .run();
+      ;
     return this.pantryItem(userId, canonical);
   }
 
   /** Remember which Instamart product actually worked, for next time. */
-  notePantrySpin(userId: string, name: string, spinId: string): void {
-    this.db
+  async notePantrySpin(userId: string, name: string, spinId: string): Promise<void> {
+    await this.db
       .update(pantryItems)
       .set({ lastSpinId: spinId, updatedAt: this.now() })
       .where(and(eq(pantryItems.userId, userId), eq(pantryItems.name, canonicalItemName(name))))
-      .run();
+      ;
   }
 
-  removePantryItem(userId: string, name: string): boolean {
+  async removePantryItem(userId: string, name: string): Promise<boolean> {
     return (
-      this.db
+      await this.db
         .delete(pantryItems)
         .where(and(eq(pantryItems.userId, userId), eq(pantryItems.name, canonicalItemName(name))))
         .run().changes > 0
@@ -480,8 +483,8 @@ export class BawarchiStore {
 
   // ─── jobs ─────────────────────────────────────────────────────────────────
 
-  putJob(job: NewJob): void {
-    this.db
+  async putJob(job: NewJob): Promise<void> {
+    await this.db
       .insert(jobs)
       .values({
         id: job.id,
@@ -504,33 +507,33 @@ export class BawarchiStore {
           nextRunAt: job.nextRunAt,
         },
       })
-      .run();
+      ;
   }
 
-  jobsFor(userId: string): JobRow[] {
-    return this.db.select().from(jobs).where(eq(jobs.userId, userId)).orderBy(asc(jobs.kind)).all();
+  async jobsFor(userId: string): Promise<JobRow[]> {
+    return await this.db.select().from(jobs).where(eq(jobs.userId, userId)).orderBy(asc(jobs.kind));
   }
 
-  job(id: string): JobRow | undefined {
-    return this.db.select().from(jobs).where(eq(jobs.id, id)).get();
+  async job(id: string): Promise<JobRow | undefined> {
+    return await this.db.select().from(jobs).where(eq(jobs.id, id)).limit(1);
   }
 
-  setJobEnabled(id: string, enabled: boolean): void {
-    this.db
+  async setJobEnabled(id: string, enabled: boolean): Promise<void> {
+    await this.db
       .update(jobs)
       .set({ enabled: enabled ? 1 : 0 })
       .where(eq(jobs.id, id))
-      .run();
+      ;
   }
 
   /** Enabled jobs whose slot has arrived. Claiming is separate and atomic. */
-  dueJobs(now: number): JobRow[] {
-    return this.db
+  async dueJobs(now: number): Promise<JobRow[]> {
+    return await this.db
       .select()
       .from(jobs)
       .where(and(eq(jobs.enabled, 1), lte(jobs.nextRunAt, now)))
       .orderBy(asc(jobs.nextRunAt))
-      .all();
+      ;
   }
 
   /**
@@ -545,9 +548,9 @@ export class BawarchiStore {
    * A claim older than `staleAfterMs` is reclaimable — otherwise a process that
    * dies mid-run leaves the job permanently stuck.
    */
-  claimJob(id: string, now: number, staleAfterMs = 10 * 60 * 1000): boolean {
+  async claimJob(id: string, now: number, staleAfterMs = 10 * 60 * 1000): Promise<boolean> {
     return (
-      this.db
+      await this.db
         .update(jobs)
         .set({ claimedAt: now })
         .where(
@@ -561,8 +564,8 @@ export class BawarchiStore {
   }
 
   /** Finish a run: clear the claim, record what happened, arm the next slot. */
-  releaseJob(id: string, result: { nextRunAt: number; outcome: string; ranAt?: number }): void {
-    this.db
+  async releaseJob(id: string, result: { nextRunAt: number; outcome: string; ranAt?: number }): Promise<void> {
+    await this.db
       .update(jobs)
       .set({
         claimedAt: null,
@@ -571,17 +574,17 @@ export class BawarchiStore {
         nextRunAt: result.nextRunAt,
       })
       .where(eq(jobs.id, id))
-      .run();
+      ;
   }
 
   /** Jobs armed for the future — what a "what's scheduled" reply reads. */
-  upcomingJobs(userId: string, now: number): JobRow[] {
-    return this.db
+  async upcomingJobs(userId: string, now: number): Promise<JobRow[]> {
+    return await this.db
       .select()
       .from(jobs)
       .where(and(eq(jobs.userId, userId), eq(jobs.enabled, 1), gt(jobs.nextRunAt, now)))
       .orderBy(asc(jobs.nextRunAt))
-      .all();
+      ;
   }
 
   // ─── managed households ───────────────────────────────────────────────────
@@ -597,7 +600,7 @@ export class BawarchiStore {
     household: { label: string; addressId: string; note?: string | undefined },
   ): void {
     const label = canonicalItemName(household.label);
-    this.db
+    await this.db
       .insert(managedHouseholds)
       .values({
         id: `${caregiverId.slice(0, 12)}:${label}`,
@@ -614,20 +617,20 @@ export class BawarchiStore {
           ...(household.note !== undefined ? { note: household.note } : {}),
         },
       })
-      .run();
+      ;
   }
 
-  managedHouseholds(caregiverId: string): ManagedHouseholdRow[] {
-    return this.db
+  async managedHouseholds(caregiverId: string): Promise<ManagedHouseholdRow[]> {
+    return await this.db
       .select()
       .from(managedHouseholds)
       .where(eq(managedHouseholds.caregiverId, caregiverId))
       .orderBy(asc(managedHouseholds.label))
-      .all();
+      ;
   }
 
-  managedHousehold(caregiverId: string, label: string): ManagedHouseholdRow | undefined {
-    return this.db
+  async managedHousehold(caregiverId: string, label: string): Promise<ManagedHouseholdRow | undefined> {
+    return await this.db
       .select()
       .from(managedHouseholds)
       .where(
@@ -636,12 +639,12 @@ export class BawarchiStore {
           eq(managedHouseholds.label, canonicalItemName(label)),
         ),
       )
-      .get();
+      .limit(1);
   }
 
-  unlinkHousehold(caregiverId: string, label: string): boolean {
+  async unlinkHousehold(caregiverId: string, label: string): Promise<boolean> {
     return (
-      this.db
+      await this.db
         .delete(managedHouseholds)
         .where(
           and(
