@@ -17,9 +17,10 @@ import { isIP } from 'node:net';
  *     link-local (including 169.254.169.254), unique-local v6 and the v4
  *     ranges mapped into v6 are all refused. Checking the hostname string is
  *     not enough — `localtest.me` resolves to 127.0.0.1.
- *   - **No redirects followed.** A public URL that 302s to the metadata
- *     endpoint defeats a resolve-then-fetch check; refusing to follow is
- *     simpler than re-validating each hop.
+ *   - **Redirects followed by hand, revalidating every hop.** A public URL
+ *     that 302s to the metadata endpoint defeats a resolve-then-fetch check,
+ *     so each target is guarded exactly as the pasted URL was, and the chain
+ *     is capped.
  *   - **Byte cap and timeout**, so a hostile or merely enormous page cannot
  *     exhaust the process.
  *
@@ -45,6 +46,9 @@ export type FetchPageResult =
   | { ok: false; reason: string };
 
 const DEFAULT_MAX_BYTES = 512 * 1024;
+/** Enough for the ordinary shortener/canonicalisation chain, not enough to loop. */
+const MAX_REDIRECTS = 4;
+const REDIRECT_CODES = new Set([301, 302, 303, 307, 308]);
 const DEFAULT_TIMEOUT_MS = 8_000;
 
 /** True for anything that is not routable on the public internet. */
@@ -83,6 +87,39 @@ function isPrivateV6(address: string): boolean {
   return false;
 }
 
+/**
+ * Everything that must be true before we connect to a URL — scheme, then the
+ * addresses it resolves to.
+ *
+ * Returns a refusal reason, or undefined to proceed. Pulled out of `fetchPage`
+ * so that a redirect target gets exactly the same treatment as a pasted link;
+ * a check that only ran on the first URL would be worth very little.
+ */
+async function guardUrl(
+  url: URL,
+  resolve: (hostname: string) => Promise<string[]>,
+): Promise<string | undefined> {
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return `${url.protocol} links are not supported`;
+  }
+
+  let addresses: string[];
+  try {
+    // An IP literal in the URL never reaches DNS, so check it directly.
+    addresses = isIP(url.hostname) ? [url.hostname] : await resolve(url.hostname);
+  } catch {
+    return 'could not look up that address';
+  }
+
+  if (addresses.length === 0) return 'could not look up that address';
+  // Every resolved address must be public — one private answer is enough to
+  // refuse, because we do not control which the connection would pick.
+  if (addresses.some(isPrivateAddress)) {
+    return 'that link points somewhere on a private network';
+  }
+  return undefined;
+}
+
 export async function fetchPage(
   rawUrl: string,
   options: FetchPageOptions = {},
@@ -94,10 +131,6 @@ export async function fetchPage(
     return { ok: false, reason: 'that does not look like a link' };
   }
 
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    return { ok: false, reason: `${url.protocol} links are not supported` };
-  }
-
   const resolver =
     options.resolve ??
     (async (hostname: string) => {
@@ -105,33 +138,50 @@ export async function fetchPage(
       return records.map((record) => record.address);
     });
 
-  let addresses: string[];
-  try {
-    // An IP literal in the URL never reaches DNS, so check it directly.
-    addresses = isIP(url.hostname) ? [url.hostname] : await resolver(url.hostname);
-  } catch {
-    return { ok: false, reason: 'could not look up that address' };
-  }
-
-  if (addresses.length === 0) {
-    return { ok: false, reason: 'could not look up that address' };
-  }
-  // Every resolved address must be public — one private answer is enough to
-  // refuse, because we do not control which the connection would pick.
-  if (addresses.some(isPrivateAddress)) {
-    return { ok: false, reason: 'that link points somewhere on a private network' };
-  }
-
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
 
   try {
     const doFetch = options.fetchImpl ?? fetch;
-    const response = await doFetch(url.toString(), {
-      redirect: 'error',
-      signal: controller.signal,
-      headers: { accept: 'text/html,text/plain;q=0.9', 'user-agent': 'Bawarchi/0.1' },
-    });
+    let response: Response;
+
+    // Redirects are followed by hand, revalidating every hop.
+    //
+    // These used to be refused outright, on the grounds that a public URL which
+    // 302s to the metadata endpoint defeats a resolve-then-fetch check and that
+    // refusing was simpler than checking each hop. Simpler, but it also refused
+    // the ordinary case: a reel shared out of the Instagram app arrives as
+    // `instagram.com/...`, which 301s to `www.`, so the common link failed while
+    // the guard was doing nothing for us.
+    //
+    // Checking each hop keeps the protection and drops the false refusal. The
+    // guard below runs against the *redirect target*, not just the pasted URL,
+    // so a hop to a private address is refused exactly as a pasted one would be.
+    for (let hop = 0; ; hop += 1) {
+      const refusal = await guardUrl(url, resolver);
+      if (refusal) return { ok: false, reason: refusal };
+
+      response = await doFetch(url.toString(), {
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: { accept: 'text/html,text/plain;q=0.9', 'user-agent': 'Bawarchi/0.1' },
+      });
+
+      const location = REDIRECT_CODES.has(response.status)
+        ? response.headers.get('location')
+        : null;
+      if (!location) break;
+
+      if (hop >= MAX_REDIRECTS) {
+        return { ok: false, reason: 'that link redirects too many times' };
+      }
+      try {
+        // Resolved against the current URL, since a Location may be relative.
+        url = new URL(location, url);
+      } catch {
+        return { ok: false, reason: 'that link redirects somewhere unreadable' };
+      }
+    }
 
     if (!response.ok) {
       return { ok: false, reason: `the page returned ${response.status}` };
@@ -159,7 +209,7 @@ export async function fetchPage(
     return {
       ok: true,
       text: social ? `${social}\n\n${body}` : body,
-      finalUrl: url.toString(),
+      finalUrl: url.toString(), // the URL we ended on, after any redirects
       truncated: raw.truncated,
     };
   } catch (err) {

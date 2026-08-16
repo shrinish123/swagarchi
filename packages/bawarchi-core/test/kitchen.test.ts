@@ -536,3 +536,93 @@ describe('hasQuantities', () => {
     expect(hasQuantities('ready in 20 min — link in bio')).toBe(false);
   });
 });
+
+/**
+ * Following redirects without reopening the SSRF hole.
+ *
+ * The reason these were refused before was a real one: a public URL that 302s
+ * to a link-local address defeats a resolve-then-fetch check. The refusal also
+ * broke the ordinary case — a reel shared out of the Instagram app arrives as
+ * `instagram.com/...` and 301s to `www.` — so the common link failed while the
+ * guard did nothing. These pin both halves.
+ */
+describe('fetchPage redirects', () => {
+  // Every call in these tests passes a string; narrow it once rather than
+  // stringifying something whose toString is not meaningful.
+  const href = (input: unknown): string => (typeof input === 'string' ? input : String(input));
+  const page = (body: string) =>
+    new Response(body, { status: 200, headers: { 'content-type': 'text/html' } });
+  const moved = (to: string, status = 301) =>
+    new Response('', { status, headers: { location: to } });
+
+  it('follows the www canonicalisation a shared reel actually uses', async () => {
+    const seen: string[] = [];
+    const result = await fetchPage('https://instagram.com/reel/abc/', {
+      fetchImpl: (input) => {
+        const url = href(input);
+        seen.push(url);
+        return Promise.resolve(
+          url.startsWith('https://instagram.com')
+            ? moved('https://www.instagram.com/reel/abc/')
+            : page('<p>1 cup rice, 2 cups curd</p>'),
+        );
+      },
+      resolve: () => Promise.resolve(['93.184.216.34']),
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.text).toContain('2 cups curd');
+      expect(result.finalUrl).toBe('https://www.instagram.com/reel/abc/');
+    }
+    expect(seen).toHaveLength(2);
+  });
+
+  it('refuses a redirect into a private address, which is the whole point', async () => {
+    const result = await fetchPage('https://harmless.example/start', {
+      fetchImpl: (input) =>
+        Promise.resolve(
+          href(input).includes('harmless')
+            ? moved('http://169.254.169.254/latest/meta-data/', 302)
+            : page('secrets'),
+        ),
+      // The first host is public; the metadata address is not. The guard has to
+      // run on the *target* to catch this.
+      resolve: (hostname) =>
+        Promise.resolve(hostname === 'harmless.example' ? ['93.184.216.34'] : ['169.254.169.254']),
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toMatch(/private network/);
+  });
+
+  it('refuses a scheme change on the way through', async () => {
+    const result = await fetchPage('https://harmless.example/start', {
+      fetchImpl: () => Promise.resolve(moved('file:///etc/passwd')),
+      resolve: () => Promise.resolve(['93.184.216.34']),
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toMatch(/not supported/);
+  });
+
+  it('gives up on a redirect loop rather than spinning', async () => {
+    const result = await fetchPage('https://loop.example/a', {
+      fetchImpl: () => Promise.resolve(moved('https://loop.example/a')),
+      resolve: () => Promise.resolve(['93.184.216.34']),
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toMatch(/too many times/);
+  });
+
+  it('handles a relative Location, which is legal and common', async () => {
+    const result = await fetchPage('https://site.example/reel/abc', {
+      fetchImpl: (input) =>
+        Promise.resolve(
+          href(input).endsWith('/reel/abc')
+            ? moved('/reels/abc/')
+            : page('<p>500 g paneer, 2 tbsp ghee</p>'),
+        ),
+      resolve: () => Promise.resolve(['93.184.216.34']),
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.finalUrl).toBe('https://site.example/reels/abc/');
+  });
+});
