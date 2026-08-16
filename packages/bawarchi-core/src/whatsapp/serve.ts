@@ -232,8 +232,16 @@ export function startBawarchi(options: ServeOptions = {}): Server {
     log,
     onError: (err) => log(`trigger error: ${err instanceof Error ? err.message : String(err)}`),
   });
+  // Said out loud, because `trigger_set` stays on the chat surface either way:
+  // with the engine stopped a household can schedule a routine, be told it is
+  // set, and never hear from it again. Which state we are in should not require
+  // reading the env.
   if (env['BAWARCHI_TRIGGERS'] !== 'off') {
-    triggers.start(Number(env['BAWARCHI_TRIGGER_POLL_MS'] ?? 60_000));
+    const pollMs = Number(env['BAWARCHI_TRIGGER_POLL_MS'] ?? 60_000);
+    triggers.start(pollMs);
+    log(`triggers: on (polling every ${Math.round(pollMs / 1000)}s)`);
+  } else {
+    log('triggers: OFF — scheduled routines will be saved but never run');
   }
 
   // ── the webhook ───────────────────────────────────────────────────────────
