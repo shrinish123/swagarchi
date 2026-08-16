@@ -1,0 +1,66 @@
+# Deploying Bawarchi.
+#
+# The point of this file is that the webhook stops moving. A quick tunnel hands
+# out a new hostname every restart and dies on its own schedule; Kapso then
+# posts into nothing and every layer still looks healthy from the inside, which
+# is a failure mode we have now debugged twice. A deployed service has one
+# hostname, so the webhook is registered once and stays registered.
+#
+# Two things here are load-bearing and easy to miss:
+#
+#   - **The disk.** State is SQLite. Without a mounted disk Render gives the
+#     process an ephemeral filesystem, so every deploy silently forgets the
+#     pantry, the scheduled routines, and — worse — the pending proposals, which
+#     means a confirmation tapped after a deploy is refused with no way for the
+#     household to know why.
+#   - **The Swiggy token lasts five days and there are no refresh tokens.** It
+#     is set as an environment variable and has to be replaced by hand. That is
+#     not an oversight; Swiggy's v1 has no refresh grant, so re-authorising is
+#     the only path. Expect to run `pnpm conformance:login` and paste the new
+#     value roughly twice a week.
+services:
+  - type: web
+    name: bawarchi
+    runtime: node
+    region: singapore # Swiggy is India-only; Mumbai is not offered, this is nearest
+    plan: starter # free has no persistent disk, and the disk is not optional here
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
+    startCommand: pnpm --filter @bawarchi/core serve
+    healthCheckPath: /webhook # answers the verification GET, so it doubles as a probe
+    disk:
+      name: bawarchi-state
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 22.17.1
+      - key: BAWARCHI_DB_FILE
+        value: /var/data/bawarchi.db # on the disk, not the ephemeral filesystem
+      - key: BAWARCHI_TRAJECTORY_FILE
+        value: /var/data/trajectories/run.jsonl
+      - key: BAWARCHI_TRIGGERS
+        value: "on"
+      - key: BAWARCHI_PROVIDER
+        value: openai
+
+      # Set in the dashboard, never in this file — it is in git.
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: KAPSO_API_KEY
+        sync: false
+      - key: KAPSO_PHONE_NUMBER_ID
+        sync: false
+      # Kapso owns this one. It changes if the webhook is recreated, and a stale
+      # value means every delivery is rejected 401 with nothing else looking wrong.
+      - key: KAPSO_WEBHOOK_SECRET
+        sync: false
+      # Both 32 bytes base64. The process refuses to start without them, on
+      # purpose — and changing either one orphans existing rows, so set them
+      # once and keep them.
+      - key: BAWARCHI_ID_PEPPER
+        sync: false
+      - key: BAWARCHI_DB_KEY
+        sync: false
+      # Five-day life, no refresh grant. See the note at the top.
+      - key: SWIGGY_ACCESS_TOKEN
+        sync: false

@@ -2,7 +2,7 @@
   "name": "@bawarchi/core",
   "version": "0.1.0",
   "private": true,
-  "description": "Bawarchi's agent core — the confirmation gate, the proposal model, and the trigger engine.",
+  "description": "Bawarchi's agent core \u2014 the confirmation gate, the proposal model, and the trigger engine.",
   "type": "module",
   "exports": {
     ".": {
@@ -18,9 +18,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
-    "serve": "node --env-file=../../.env --import tsx src/whatsapp/serve.ts",
-    "reconcile": "node --env-file=../../.env --import tsx src/cli/reconcile.ts",
-    "smoke": "node --env-file=../../.env --import tsx scripts/smoke.ts"
+    "serve": "node --env-file-if-exists=../../.env --import tsx src/whatsapp/serve.ts",
+    "reconcile": "node --env-file-if-exists=../../.env --import tsx src/cli/reconcile.ts",
+    "smoke": "node --env-file-if-exists=../../.env --import tsx scripts/smoke.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.116.0",
