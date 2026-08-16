@@ -74,7 +74,21 @@ const DEFAULT_EFFORT = 'medium' as const;
  * from a couple of bad calls. Past that the model is lost, and looping is
  * costing the user money without getting closer.
  */
-const DEFAULT_MAX_ITERATIONS = 12;
+/**
+ * How many model turns before the loop is abandoned.
+ *
+ * Twenty-four, raised from twelve, because twelve was not a safety limit — it
+ * was below the honest cost of the product's main job. Building a basket from a
+ * recipe is one search per ingredient, and a fifteen-ingredient reel needs
+ * fifteen searches plus an address lookup, a cart write and a read. That ran out
+ * of iterations *after* doing the work correctly and told the household "I'm
+ * going in circles", which was true of nothing except the counter.
+ *
+ * The runaway case this protects against is handled better and earlier by the
+ * repeated-call check below, which names an actual loop after three identical
+ * calls rather than waiting for a budget to drain.
+ */
+const DEFAULT_MAX_ITERATIONS = 24;
 
 /**
  * How many identical calls in a row before the loop is named.

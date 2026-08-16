@@ -4,6 +4,7 @@ import { openDatabase } from '../src/db/client.js';
 import type { OpenedDatabase } from '../src/db/client.js';
 import { ephemeralSecrets } from '../src/db/identity.js';
 import { BawarchiStore } from '../src/db/store.js';
+import { shoppingTools } from '../src/kitchen/shopping.js';
 import { kitchenTools } from '../src/kitchen/tools.js';
 import { SURFACES, localToolsFor, surfaceOptions } from '../src/surfaces.js';
 import type { SurfaceName } from '../src/surfaces.js';
@@ -35,6 +36,8 @@ function allLocalTools(): LocalTool[] {
     ...pantryTools(store),
     ...scheduleTools(store),
     ...kitchenTools({ store }),
+    // Needs a Swiggy call; never invoked here, only counted.
+    ...shoppingTools(() => Promise.resolve({ ok: true, data: {} }) as never),
     ...careTools(store),
   ];
 }

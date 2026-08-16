@@ -16,6 +16,7 @@ import { providerFromEnv } from '../provider/from-env.js';
 import { surfaceOptions } from '../surfaces.js';
 import type { SurfaceName } from '../surfaces.js';
 import { careTools } from '../care/tools.js';
+import { shoppingTools } from '../kitchen/shopping.js';
 import { kitchenTools } from '../kitchen/tools.js';
 import { TrajectoryRecorder, recordGateAudit } from '../trajectory.js';
 import { fileSink } from '../trajectory-sink.js';
@@ -148,6 +149,7 @@ export function startBawarchi(options: ServeOptions = {}): Server {
     ...pantryTools(store),
     ...scheduleTools(store),
     ...kitchenTools({ store }),
+    ...shoppingTools(call),
     ...careTools(store),
   ];
 

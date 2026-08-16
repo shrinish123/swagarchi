@@ -60,7 +60,7 @@ export const SURFACES: Readonly<Record<SurfaceName, SurfaceDefinition>> = {
    */
   pantry_check: {
     domains: ['instamart'],
-    localTools: ['pantry_list', 'pantry_low', 'pantry_adjust'],
+    localTools: ['pantry_list', 'pantry_low', 'pantry_adjust', 'instamart_price_many'],
   },
 
   /**
