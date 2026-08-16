@@ -191,6 +191,27 @@ export class ConfirmationGate {
       return { ok: false, reason: 'proposal-expired', detail: proposalId };
     }
 
+    // The status checks above are for the *reason* given back to the household;
+    // they are not what makes this safe. The transition itself is one
+    // indivisible step that only fires while the proposal is still pending, so
+    // a second tap arriving in the same moment gets nothing back and is refused
+    // rather than minting a second token for the same cart.
+    const claimed = this.proposals.confirmPending(proposalId, {
+      status: 'confirmed',
+      confirmedAt: now,
+      confirmedVia: assent.via,
+    });
+    if (!claimed) {
+      this.record({
+        at: now,
+        event: 'refused',
+        proposalId,
+        detail: 'lost-confirm-race',
+        actorId,
+      });
+      return { ok: false, reason: 'already-confirmed', detail: proposalId };
+    }
+
     const token: ConfirmationToken = {
       [TOKEN_BRAND]: true,
       id: randomUUID(),
@@ -203,7 +224,8 @@ export class ConfirmationGate {
       via: assent.via,
     };
 
-    this.transition(proposal, { status: 'confirmed', confirmedAt: now, confirmedVia: assent.via });
+    // `confirmPending` already wrote the row; keep the in-memory copy in step.
+    proposal.status = 'confirmed';
     this.liveTokens.set(token.id, token);
     this.record({
       at: now,

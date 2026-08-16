@@ -3,6 +3,7 @@ import { readButton, readText, CONFIRM_BUTTON_ID, REJECT_BUTTON_ID } from '../sr
 import { ConfirmationGate, isConfirmationToken } from '../src/gate.js';
 import type { ConfirmationToken } from '../src/gate.js';
 import { createProposal, hashCart } from '../src/proposal.js';
+import type { ProposalStore } from '../src/proposal-store.js';
 import type { CartSnapshot } from '../src/proposal.js';
 
 /**
@@ -380,5 +381,59 @@ describe('assent parsing', () => {
     expect(readButton(CONFIRM_BUTTON_ID).kind).toBe('affirmative');
     expect(readButton(REJECT_BUTTON_ID).kind).toBe('negative');
     expect(readButton('some_other_button').kind).toBe('unclear');
+  });
+});
+
+describe('the confirm race', () => {
+  /**
+   * Two taps arriving together.
+   *
+   * WhatsApp redelivers, and a person double-taps a card. Before this, the gate
+   * read the status, checked it was pending, and only then wrote confirmed —
+   * check-then-act on the store. That is safe only while the store is
+   * synchronous *and* there is one process, and neither is a property the
+   * hosting guarantees.
+   */
+  it('mints one token however many confirms arrive', () => {
+    const clock = 5_000;
+    const gate = new ConfirmationGate({ now: () => clock });
+    const proposal = gate.propose(
+      createProposal({ addressId: 'addr_home', id: 'race1', actorId: USER, kind: 'food_order', summary: 's', cart: CART, now: clock }),
+    );
+
+    const first = gate.confirm(proposal.id, yes, USER);
+    const second = gate.confirm(proposal.id, yes, USER);
+
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(false);
+    if (!second.ok) expect(second.reason).toBe('already-confirmed');
+  });
+
+  it('refuses the loser through the atomic step, not the status read', () => {
+    // A store that reports "pending" forever — exactly what a racing read looks
+    // like. The only thing standing between that and two orders is
+    // confirmPending returning undefined the second time.
+    let claims = 0;
+    const clock = 5_000;
+    const proposal = createProposal({
+      addressId: 'addr_home', id: 'race2', actorId: USER, kind: 'food_order',
+      summary: 's', cart: CART, now: clock,
+    });
+    const alwaysPending: ProposalStore = {
+      put: () => {},
+      get: () => ({ ...proposal, status: 'pending' }),
+      update: () => {},
+      pending: () => [],
+      confirmPending: () => (claims++ === 0 ? { ...proposal, status: 'confirmed' } : undefined),
+    };
+
+    const gate = new ConfirmationGate({ store: alwaysPending, now: () => clock });
+    gate.propose(proposal);
+    const first = gate.confirm(proposal.id, yes, USER);
+    const second = gate.confirm(proposal.id, yes, USER);
+
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(false);
+    expect(claims).toBe(2);
   });
 });

@@ -38,9 +38,12 @@ import type { IdentitySecrets } from './identity.js';
 /**
  * A durable `ProposalStore`.
  *
- * Synchronous throughout, because `ConfirmationGate.execute` depends on it —
- * see the note on `ProposalStore`. better-sqlite3 makes that free; an async
- * driver would make it impossible.
+ * Synchronous throughout, which better-sqlite3 makes free. Note that the
+ * pending → confirmed transition does *not* rely on that: `confirmPending`
+ * carries its own `WHERE status = 'pending'`, so it is one conditional
+ * statement rather than a read the caller acts on. See `ProposalStore` for why
+ * the difference matters, and why the synchronous version was only ever safe
+ * for a single process.
  */
 export class SqliteProposalStore implements ProposalStore {
   constructor(private readonly db: BawarchiDb) {}
@@ -82,6 +85,25 @@ export class SqliteProposalStore implements ProposalStore {
       })
       .where(eq(proposals.id, id))
       .run();
+  }
+
+  confirmPending(id: string, patch: ProposalPatch): ProposedAction | undefined {
+    // The condition lives in the statement, not in the caller. `RETURNING`
+    // reports whether this call was the one that made the transition — zero
+    // rows means it was already confirmed, rejected or expired, and the caller
+    // must treat that as a refusal rather than retrying.
+    const rows = this.db
+      .update(proposals)
+      .set({
+        status: patch.status,
+        ...(patch.confirmedAt !== undefined ? { confirmedAt: patch.confirmedAt } : {}),
+        ...(patch.confirmedVia !== undefined ? { confirmedVia: patch.confirmedVia } : {}),
+      })
+      .where(and(eq(proposals.id, id), eq(proposals.status, 'pending')))
+      .returning()
+      .all();
+    const row = rows[0];
+    return row ? hydrate(row) : undefined;
   }
 
   pending(): ProposedAction[] {
