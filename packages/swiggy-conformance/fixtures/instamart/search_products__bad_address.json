@@ -3,20 +3,27 @@
   "isErrorCase": true,
   "tool": "search_products",
   "domain": "instamart",
-  "recordedAt": "2026-08-09",
+  "recordedAt": "2026-08-16",
   "request": {
     "addressId": "not-a-real-address",
     "query": "milk"
   },
-  "delivery": "structured",
+  "delivery": "envelope",
   "result": {
     "content": [
       {
         "type": "text",
-        "text": "Address with ID not-a-real-address not found\nReport ID: ERR-MSM1M8HP-QUBN\nSomething went wrong. If this persists, quote report ID: ERR-MSM1M8HP-QUBN when contacting support at mcp-support@swiggy.in."
+        "text": "{\n  \"success\": false,\n  \"error\": {\n    \"message\": \"Address with ID not-a-real-address not found\"\n  },\n  \"reportId\": \"ERR-MSVMAHRQ-BYOB\",\n  \"reportHint\": \"Something went wrong. If this persists, quote report ID: ERR-MSVMAHRQ-BYOB when contacting support, or ask me to \\\"report this error\\\" for a detailed report.\"\n}"
       }
     ],
-    "structuredContent": {},
+    "structuredContent": {
+      "success": false,
+      "error": {
+        "message": "Address with ID not-a-real-address not found"
+      },
+      "reportId": "ERR-MSVMAHRQ-BYOB",
+      "reportHint": "Something went wrong. If this persists, quote report ID: ERR-MSVMAHRQ-BYOB when contacting support, or ask me to \"report this error\" for a detailed report."
+    },
     "isError": true
   }
 }

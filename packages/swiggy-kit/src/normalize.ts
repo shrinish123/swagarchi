@@ -37,6 +37,11 @@ interface EnvelopeLike {
   message?: string;
   error?: { message?: string } | string;
   hint?: string;
+  /**
+   * Instamart puts the diagnostic id here, as a top-level envelope field —
+   * not inside the message prose the way Food does. Measured 2026-08-16.
+   */
+  reportId?: unknown;
 }
 
 function parseEnvelope(text: string): EnvelopeLike | undefined {
@@ -85,7 +90,13 @@ export function normalize<T = unknown>(
         typeof failedEnvelope.error === 'string'
           ? failedEnvelope.error
           : (failedEnvelope.error?.message ?? failedEnvelope.message ?? text);
-      return failFrom(inner, 'jsonEnvelope', result, httpStatus);
+      // The diagnostic id is a top-level envelope field here rather than being
+      // embedded in the prose, so `parseErrorText` never sees it. Swiggy
+      // support traces by this id and our observability line logs it — losing
+      // it on one server's failures is a quiet, permanent gap in a ticket.
+      const envelopeReportId =
+        typeof failedEnvelope.reportId === 'string' ? failedEnvelope.reportId : undefined;
+      return failFrom(inner, 'jsonEnvelope', result, httpStatus, envelopeReportId);
     }
     return failFrom(text, 'toolError', result, httpStatus);
   }
@@ -144,12 +155,14 @@ function failFrom(
   source: DeliverySource,
   raw: CallToolResult,
   httpStatus: number | undefined,
+  /** Overrides the id parsed from the prose, for envelopes that carry it. */
+  reportIdOverride?: string,
 ): SwiggyResult<never> {
   const { message, reportId } = parseErrorText(text);
   const { code, retriable } = classify(message, httpStatus);
   return {
     ok: false,
-    error: { code, message, reportId, retriable, httpStatus },
+    error: { code, message, reportId: reportIdOverride ?? reportId, retriable, httpStatus },
     source,
     raw,
   };

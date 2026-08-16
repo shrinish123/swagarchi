@@ -7,6 +7,7 @@ import { FAULTS, FAULT_MESSAGES } from '../faults/catalog.js';
 import type { PaymentStatus } from '../types.js';
 import type { World } from '../world/world.js';
 import { deliveryFor } from '../delivery.js';
+import type { DeliveryMode, FailureMode } from '../delivery.js';
 
 /**
  * Envelope delivery override.
@@ -63,62 +64,95 @@ export interface ToolCallEvent {
  * no `success` key anywhere. That unwrapping is the whole correction from ADR 0005.
  */
 export function toResult(ctx: ServerContext, tool: string, envelope: SwiggyEnvelope): CallToolResult {
-  const mode =
+  // Delivery is chosen per server AND per outcome — see `delivery.ts` for the
+  // 2026-08-16 measurement. Four shapes, not two.
+  const delivery = deliveryFor(ctx.domain, tool);
+
+  const successMode: DeliveryMode =
     ctx.envelopeDelivery === 'faithful'
-      ? deliveryFor(ctx.domain, tool)
+      ? delivery.success
       : ctx.envelopeDelivery === 'text'
         ? 'envelope'
-        : 'structured';
+        : ctx.envelopeDelivery === 'both'
+          ? 'both'
+          : 'structured';
 
-  if (mode === 'envelope' || ctx.envelopeDelivery === 'both') {
-    const result: CallToolResult = {
-      content: [{ type: 'text', text: JSON.stringify(envelope) }],
-      ...(envelope.success ? {} : { isError: true }),
-    };
-    if (ctx.envelopeDelivery === 'both') {
-      result.structuredContent = envelope as unknown as Record<string, unknown>;
-    }
-    return result;
-  }
+  const failureMode: FailureMode =
+    ctx.envelopeDelivery === 'faithful'
+      ? delivery.failure
+      : ctx.envelopeDelivery === 'text' || ctx.envelopeDelivery === 'both'
+        ? 'envelopeBoth'
+        : 'toolError';
 
-  // Failures are their own shape entirely, measured against production:
-  // isError set, structuredContent present but EMPTY, and multi-line prose
-  // carrying a Report ID. A client cannot use "structuredContent present" as a
-  // success signal because of this — reproducing it is the whole point.
+  // ── failure ───────────────────────────────────────────────────────────────
   if (!envelope.success) {
     const reportId = mintReportId(ctx);
+    // The two servers word their hint differently — Instamart offers the
+    // in-band `report_error` tool, Food gives an email address. Measured.
+    const instamartHint =
+      'Something went wrong. If this persists, quote report ID: ' +
+      `${reportId} when contacting support, or ask me to "report this error" ` +
+      'for a detailed report.';
+    const foodHint =
+      `Something went wrong. If this persists, quote report ID: ${reportId} ` +
+      'when contacting support at mcp-support@swiggy.in.';
+
+    if (failureMode === 'envelopeBoth') {
+      // Instamart: the envelope pretty-printed in the text block, and the SAME
+      // envelope repeated in structuredContent — present and non-empty, with
+      // `success: false` inside it. This is the sharpest counter-example to
+      // "structuredContent exists ⇒ success" that production offers.
+      const body = { ...envelope, reportId, reportHint: instamartHint };
+      return {
+        isError: true,
+        content: [{ type: 'text', text: JSON.stringify(body, null, 2) }],
+        structuredContent: body,
+      };
+    }
+
+    // Food: isError, structuredContent present but EMPTY, Report ID prose.
     return {
       isError: true,
       structuredContent: {},
       content: [
         {
           type: 'text',
-          text:
-            `${envelope.error.message}\n` +
-            `Report ID: ${reportId}\n` +
-            `Something went wrong. If this persists, quote report ID: ${reportId} ` +
-            'when contacting support at mcp-support@swiggy.in.',
+          text: `${envelope.error.message}\nReport ID: ${reportId}\n${foodHint}`,
         },
       ],
     };
   }
 
-  // 'structured' success: prose for the model, payload in structuredContent.
-  const prose = envelope.message ?? 'Done.';
+  // ── success ───────────────────────────────────────────────────────────────
+  // Production returns `data` unwrapped in structuredContent. A scalar or array
+  // payload cannot be structuredContent (the spec requires an object), which is
+  // itself why real list responses are keyed — `{addresses: [...]}`, never a
+  // bare array.
+  const data = envelope.data;
+  const unwrapped: Record<string, unknown> =
+    typeof data === 'object' && data !== null && !Array.isArray(data)
+      ? (data as Record<string, unknown>)
+      : { result: data };
 
-  const result: CallToolResult = { content: [{ type: 'text', text: prose }] };
-  {
-    // Production returns `data` unwrapped. A scalar or array payload cannot be
-    // structuredContent (the spec requires an object), which is itself why real
-    // list responses are keyed — `{addresses: [...]}`, never a bare array.
-    const data = envelope.data;
-    result.structuredContent =
-      typeof data === 'object' && data !== null && !Array.isArray(data)
-        ? (data as Record<string, unknown>)
-        : { result: data };
+  if (successMode === 'envelope') {
+    return { content: [{ type: 'text', text: JSON.stringify(envelope) }] };
   }
 
-  return result;
+  if (successMode === 'both') {
+    // Instamart: envelope in the text block AND the unwrapped payload in
+    // structuredContent. Note the two carry *different* shapes — the text is
+    // wrapped, structuredContent is not.
+    return {
+      content: [{ type: 'text', text: JSON.stringify(envelope, null, 2) }],
+      structuredContent: unwrapped,
+    };
+  }
+
+  // Food: prose for the model, payload in structuredContent.
+  return {
+    content: [{ type: 'text', text: envelope.message ?? 'Done.' }],
+    structuredContent: unwrapped,
+  };
 }
 
 /** Matches production's `ERR-XXXXXXXX-XXXX` diagnostic id format. */

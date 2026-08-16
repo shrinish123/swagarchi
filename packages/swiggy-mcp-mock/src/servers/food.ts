@@ -204,6 +204,12 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
             restaurants: page.map(serializeRestaurant),
             total: matches.length,
             query,
+            // Pagination, measured 2026-08-16. Live returns all three; without
+            // them a client has no way to know more results exist, which is why
+            // their absence from the mock was a real gap and not cosmetic.
+            hasMore: start + page.length < matches.length,
+            nextOffset: start + page.length < matches.length ? start + page.length : 0,
+            totalRestaurants: matches.length,
           },
           `Found ${page.length} restaurants for "${query}":\n` +
             page
@@ -261,6 +267,11 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
             items: page,
             total: hits.length,
             query,
+            // Pagination, measured 2026-08-16 — same three fields as
+            // search_restaurants, under a different name for the count.
+            hasMore: start + page.length < hits.length,
+            nextOffset: start + page.length < hits.length ? start + page.length : 0,
+            totalItems: hits.length,
             // Echoed at the top level only on the scoped call.
             ...(scoped ? { restaurantIdOfAddedItem } : {}),
           },
@@ -571,9 +582,30 @@ export function registerFoodTools(server: McpServer, ctx: ServerContext): void {
           applicable: subtotal >= c.minCartValue,
         }));
         const applicable = coupons.filter((c) => c.applicable).length;
-        // Production returns a bare {} when there are no coupons at all.
+
+        // Sectioned shape, re-measured 2026-08-16. The flat {coupons,total,
+        // applicable} this used to return is not what production sends — it
+        // wraps coupons in `coupon_sections` and reports counts under
+        // `summary`. The wrapper is measured; the *element* shape of a section
+        // is inferred, because the only live sample had zero coupons on the
+        // account and an empty array shows nothing about its members.
         return ok(
-          coupons.length === 0 ? {} : { coupons, total: coupons.length, applicable },
+          {
+            status_message:
+              coupons.length === 0
+                ? 'No coupons available'
+                : `${applicable} of ${coupons.length} coupons applicable`,
+            coupon_sections:
+              coupons.length === 0
+                ? []
+                : [{ section_title: 'Available coupons', coupons }],
+            summary: {
+              total_coupons: coupons.length,
+              applicable_coupons: applicable,
+              sections_count: coupons.length === 0 ? 0 : 1,
+              filter_applied: 'none',
+            },
+          },
           `Found ${coupons.length} coupons (${applicable} applicable).`,
         );
       })(),

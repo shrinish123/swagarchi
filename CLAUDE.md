@@ -95,6 +95,12 @@ The documented `{success, data, message}` envelope is Swiggy's **internal HTTP
 shape**. Over MCP most tools do not send it. Verified against live production
 2026-08-09; full detail in `docs/decisions/0005-real-mcp-response-shape.md`.
 
+> **Corrected 2026-08-16** (see ADR 0005). Instamart now ships the envelope
+> **and** `structuredContent` on every tool, and its failures carry the whole
+> envelope in `structuredContent` — present and non-empty, with
+> `success: false` inside. Re-run `pnpm conformance:run` before trusting any
+> shape below; this table has already moved once inside a week.
+
 **Delivery mode varies per tool**, including within one server:
 
 - **structured** (most tools): `content[0].text` is *prose*; `structuredContent`

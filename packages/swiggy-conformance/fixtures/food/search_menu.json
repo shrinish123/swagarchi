@@ -3,1629 +3,184 @@
   "isErrorCase": false,
   "tool": "search_menu",
   "domain": "food",
-  "recordedAt": "2026-08-09",
+  "recordedAt": "2026-08-16",
   "request": {
     "addressId": "addr_fixture_01",
-    "query": "Chicken Tikka Roll",
-    "restaurantIdOfAddedItem": "866575"
+    "query": "Spring Roll [10 Pieces]",
+    "restaurantIdOfAddedItem": "1193792"
   },
   "delivery": "structured",
   "result": {
     "content": [
       {
         "type": "text",
-        "text": "Found 10 menu items for \"Chicken Tikka Roll\":\n1. Chicken Tikka Roll — ₹299 | 4.4★ (21) (ID: 176039374)\n   Addons (Meal Essentials): [1 Plate + 1 Spoon ₹19 (group:313369290, choice:150715074), 2 Plate + 2 Spoon ₹29 (group:313369290, choice:150715101)]\n   Addons (Extra Accompaniments ): [Raita [200 Ml] ₹69 (group:313369292, choice:150715092), Salan [200 Ml] ₹69 (group:313369292, choice:150715075), Extra Onion ₹15 (group:313369292, choice:150715100), Extra Chutney ₹20 (group:313369292, choice:150715079)]\n   Addons (Addon Kebabs Non-veg): [Tandoori Chicken (4 Pcs) ₹419 (group:313369294, choice:150715094), Chicken Ghee Roast [250 Gms] ₹439 (group:313369294, choice:150715089), Chicken 65 [250 Gms] ₹429 (group:313369294, choice:150715095), Chicken Seekh Kebab [250 Gms] ₹399 (group:313369294, choice:150715070), Mutton Galouti Kebab [6 Pcs] ₹629 (group:313369294, choice:150715063)]\n   Addons (Addon Kebabs Veg): [Paneer 65 [250 Gms] ₹419 (group:313369296, choice:150715064), Veg Galouti Kebab [6 Pcs] ₹329 (group:313369296, choice:150715087), Crispy Corn Stick [6 Pcs] ₹299 (group:313369296, choice:150715088)]\n   Addons (Dessert & Beverages): [Imli Adraki Lemonade ₹80 (group:313369297, choice:150715085), Coolberg Ginger Non-alcoholic Beer ₹94.29 (group:313369297, choice:150715066), Coolberg Cranberry Non-alcoholic Beer ₹94.29 (group:313369297, choice:150715062), Gulab Jamun With Rabri [1pc] ₹99 (group:313369297, choice:150715080), Matka Phirni (250 Gms) ₹199 (group:313369297, choice:150715078), Masala Chaas ₹99 (group:313369297, choice:150715097), Sweet Lassi ₹99 (group:313369297, choice:150715093)]\n2. 2 Chicken Tikka Rolls + 2 Pepsi — ₹599 |  (ID: 204942833)\n   Addons (Meal Essentials): [1 Plate + 1 Spoon ₹19 (group:313369274, choice:150715074), 2 Plate + 2 Spoon ₹29 (group:313369274, choice:150715101)]\n   Addons (Extra Accompaniments ): [Raita [200 Ml] ₹69 (group:313369276, choice:150715092), Salan [200 Ml] ₹69 (group:313369276, choice:150715075), Extra Onion ₹15 (group:313369276, choice:150715100), Extra Chutney ₹20 (group:313369276, choice:150715079)]\n   Addons (Addon Kebabs Non-veg): [Tandoori Chicken (4 Pcs) ₹419 (group:313369277, choice:150715094), Chicken Ghee Roast [250 Gms] ₹439 (group:313369277, choice:150715089), Chicken 65 [250 Gms] ₹429 (group:313369277, choice:150715095), Chicken Seekh Kebab [250 Gms] ₹399 (group:313369277, choice:150715070), Mutton Galouti Kebab [6 Pcs] ₹629 (group:313369277, choice:150715063)]\n   Addons (Addon Kebabs Veg): [Paneer 65 [250 Gms] ₹419 (group:313369278, choice:150715064), Veg Galouti Kebab [6 Pcs] ₹329 (group:313369278, choice:150715087), Crispy Corn Stick [6 Pcs] ₹299 (group:313369278, choice:150715088)]\n   Addons (Dessert & Beverages): [Imli Adraki Lemonade ₹80 (group:313369279, choice:150715085), Coolberg Ginger Non-alcoholic Beer ₹94.29 (group:313369279, choice:150715066), Coolberg Cranberry Non-alcoholic Beer ₹94.29 (group:313369279, choice:150715062), Gulab Jamun With Rabri [1pc] ₹99 (group:313369279, choice:150715080), Matka Phirni (250 Gms) ₹199 (group:313369279, choice:150715078), Masala Chaas ₹99 (group:313369279, choice:150715097), Sweet Lassi ₹99 (group:313369279, choice:150715093)]\n3. Chicken Tikka Roll + 1 Pepsi + Gulab Jamun [1 Pc] — ₹359 |  (ID: 204942828)\n   Addons (Meal Essentials): [1 Plate + 1 Spoon ₹19 (group:313369238, choice:150715074), 2 Plate + 2 Spoon ₹29 (group:313369238, choice:150715101)]\n   Addons (Extra Accompaniments ): [Raita [200 Ml] ₹69 (group:313369240, choice:150715092), Salan [200 Ml] ₹69 (group:313369240, choice:150715075), Extra Onion ₹15 (group:313369240, choice:150715100), Extra Chutney ₹20 (group:313369240, choice:150715079)]\n   Addons (Addon Kebabs Non-veg): [Tandoori Chicken (4 Pcs) ₹419 (group:313369242, choice:150715094), Chicken Ghee Roast [250 Gms] ₹439 (group:313369242, choice:150715089), Chicken 65 [250 Gms] ₹429 (group:313369242, choice:150715095), Chicken Seekh Kebab [250 Gms] ₹399 (group:313369242, choice:150715070), Mutton Galouti Kebab [6 Pcs] ₹629 (group:313369242, choice:150715063)]\n   Addons (Addon Kebabs Veg): [Paneer 65 [250 Gms] ₹419 (group:313369244, choice:150715064), Veg Galouti Kebab [6 Pcs] ₹329 (group:313369244, choice:150715087), Crispy Corn Stick [6 Pcs] ₹299 (group:313369244, choice:150715088)]\n   Addons (Dessert & Beverages): [Imli Adraki Lemonade ₹80 (group:313369245, choice:150715085), Coolberg Ginger Non-alcoholic Beer ₹94.29 (group:313369245, choice:150715066), Coolberg Cranberry Non-alcoholic Beer ₹94.29 (group:313369245, choice:150715062), Gulab Jamun With Rabri [1pc] ₹99 (group:313369245, choice:150715080), Matka Phirni (250 Gms) ₹199 (group:313369245, choice:150715078), Masala Chaas ₹99 (group:313369245, choice:150715097), Sweet Lassi ₹99 (group:313369245, choice:150715093)]\n4. Malamaal Chicken Dum Biryani [1/2 Kg] Serves 1-2 — ₹699 | 4.3★ (17) (ID: 137926650)\n   Addons (Choose Your Accompaniments): [Add Raita For Biryani ₹0 (group:313368964, choice:150715096), Add Salan For Biryani ₹5 (group:313368964, choice:150715084), No Raita /Salan ₹0 (group:313368964, choice:150715091)]\n   Addons (Meal Essentials): [Biryani Handi Aanch Box ₹10 (group:313368966, choice:150715073), 1 Plate + 1 Spoon ₹19 (group:313368966, choice:150715074), 2 Plate + 2 Spoon ₹29 (group:313368966, choice:150715101)]\n   Addons (Addon Kebabs Non-veg): [Chicken Ghee Roast [250 Gms] ₹439 (group:313368968, choice:150715089), Chicken 65 [250 Gms] ₹429 (group:313368968, choice:150715095), Chicken Seekh Kebab [250 Gms] ₹399 (group:313368968, choice:150715070), Mutton Galouti Kebab [6 Pcs] ₹629 (group:313368968, choice:150715063)]\n   Addons (Addon Kebabs Veg): [Paneer 65 [250 Gms] ₹419 (group:313368971, choice:150715064), Veg Galouti Kebab [6 Pcs] ₹329 (group:313368971, choice:150715087), Crispy Corn Stick [6 Pcs] ₹299 (group:313368971, choice:150715088)]\n   Addons (Extra Accompaniments ): [Raita [200 Ml] ₹69 (group:313368972, choice:150715092), Salan [200 Ml] ₹69 (group:313368972, choice:150715075), Extra Onion ₹15 (group:313368972, choice:150715100), Extra Chutney ₹20 (group:313368972, choice:150715079)]\n   Addons (Dessert & Beverages): [Imli Adraki Lemonade ₹80 (group:313368973, choice:150715085), Coolberg Ginger Non-alcoholic Beer ₹94.29 (group:313368973, choice:150715066), Coolberg Cranberry Non-alcoholic Beer ₹94.29 (group:313368973, choice:150715062), Gulab Jamun With Rabri [1pc] ₹99 (group:313368973, choice:150715080), Matka Phirni (250 Gms) ₹199 (group:313368973, choice:150715078), Gulab Jamun | 1 Pc ₹75 (group:313368973, choice:150715061), Masala Chaas ₹99 (group:313368973, choice:150715097), Sweet Lassi ₹99 (group:313368973, choice:150715093)]\n5. Chicken Ghee Roast [250 Gms] — ₹439 | 4.8★ (33) (ID: 137926691)\n   Addons (Meal Essentials): [Biryani Handi Aanch Box ₹10 (group:313369118, choice:150715073), 1 Plate + 1 Spoon ₹19 (group:313369118, choice:150715074), 2 Plate + 2 Spoon ₹29 (group:313369118, choice:150715101)]\n   Addons (Extra Accompaniments ): [Raita [200 Ml] ₹69 (group:313369120, choice:150715092), Salan [200 Ml] ₹69 (group:313369120, choice:150715075), Extra Onion ₹15 (group:313369120, choice:150715100), Extra Chutney ₹20 (group:313369120, choice:150715079)]\n   Addons (Dessert & Beverages): [Imli Adraki Lemonade ₹80 (group:313369122, choice:150715085), Coolberg Ginger Non-alcoholic Beer ₹94.29 (group:313369122, choice:150715066), Coolberg Cranberry Non-alcoholic Beer ₹94.29 (group:313369122, choice:150715062), Gulab Jamun With Rabri [1pc] ₹99 (group:313369122, choice:150715080), Matka Phirni (250 Gms) ₹199 (group:313369122, choice:150715078), Gulab Jamun 1 Pc ₹75 (group:313369122, choice:150715103)]\n6. Chicken Boneless Dum Biryani [1/2 Kg] Serves 1-2 — ₹569 | 4.5★ (86) (ID: 137926716)\n   Addons (Choose Your Accompaniments): [Add Raita For Biryani ₹0 (group:313368952, choice:150715096), Add Salan For Biryani ₹5 (group:313368952, choice:150715084), No Raita /Salan ₹0 (group:313368952, choice:150715091)]\n   Addons (Meal Essentials): [Biryani Handi Aanch Box ₹10 (group:313368953, choice:150715073), 1 Plate + 1 Spoon ₹19 (group:313368953, choice:150715074), 2 Plate + 2 Spoon ₹29 (group:313368953, choice:150715101)]\n   Addons (Addon Kebabs Non-veg): [Chicken Ghee Roast [250 Gms] ₹439 (group:313368954, choice:150715089), Chicken 65 [250 Gms] ₹429 (group:313368954, choice:150715095), Chicken Seekh Kebab [250 Gms] ₹399 (group:313368954, choice:150715070), Mutton Galouti Kebab [6 Pcs] ₹629 (group:313368954, choice:150715063)]\n   Addons (Addon Kebabs Veg): [Paneer 65 [250 Gms] ₹419 (group:313368956, choice:150715064), Veg Galouti Kebab [6 Pcs] ₹329 (group:313368956, choice:150715087), Crispy Corn Stick [6 Pcs] ₹299 (group:313368956, choice:150715088)]\n   Addons (Extra Accompaniments ): [Raita [200 Ml] ₹69 (group:313368958, choice:150715092), Salan [200 Ml] ₹69 (group:313368958, choice:150715075), Extra Onion ₹15 (group:313368958, choice:150715100), Extra Chutney ₹20 (group:313368958, choice:150715079)]\n   Addons (Dessert & Beverages): [Imli Adraki Lemonade ₹80 (group:313368960, choice:150715085), Coolberg Ginger Non-alcoholic Beer ₹94.29 (group:313368960, choice:150715066), Coolberg Cranberry Non-alcoholic Beer ₹94.29 (group:313368960, choice:150715062), Gulab Jamun With Rabri [1pc] ₹99 (group:313368960, choice:150715080), Matka Phirni (250 Gms) ₹199 (group:313368960, choice:150715078), Gulab Jamun | 1 Pc ₹75 (group:313368960, choice:150715061), Masala Chaas ₹99 (group:313368960, choice:150715097), Sweet Lassi ₹99 (group:313368960, choice:150715093)]\n7. Tandoori Chicken Full [8 Pcs] — ₹699 | 4.4★ (8) (ID: 137926700)\n   Addons (Meal Essentials): [Biryani Handi Aanch Box ₹10 (group:313369131, choice:150715073), 1 Plate + 1 Spoon ₹19 (group:313369131, choice:150715074), 2 Plate + 2 Spoon ₹29 (group:313369131, choice:150715101)]\n   Addons (Extra Accompaniments ): [Raita [200 Ml] ₹69 (group:313369132, choice:150715092), Salan [200 Ml] ₹69 (group:313369132, choice:150715075), Extra Onion ₹15 (group:313369132, choice:150715100), Extra Chutney ₹20 (group:313369132, choice:150715079)]\n   Addons (Dessert & Beverages): [Imli Adraki Lemonade ₹80 (group:313369135, choice:150715085), Coolberg Ginger Non-alcoholic Beer ₹94.29 (group:313369135, choice:150715066), Coolberg Cranberry Non-alcoholic Beer ₹94.29 (group:313369135, choice:150715062), Gulab Jamun With Rabri [1pc] ₹99 (group:313369135, choice:150715080), Matka Phirni (250 Gms) ₹199 (group:313369135, choice:150715078), Gulab Jamun 1 Pc ₹75 (group:313369135, choice:150715103)]\n8. Chicken Hyderabadi Dum Biryani [1/2 Kg] Serves 1-2 — ₹519 |  (ID: 206520479)\n   Addons (Choose Your Accompaniments): [Add Raita For Biryani ₹0 (group:313368978, choice:150715096), Add Salan For Biryani ₹5 (group:313368978, choice:150715084), No Raita /Salan ₹0 (group:313368978, choice:150715091)]\n   Addons (Meal Essentials): [Biryani Handi Aanch Box ₹10 (group:313368979, choice:150715073), 1 Plate + 1 Spoon ₹19 (group:313368979, choice:150715074), 2 Plate + 2 Spoon ₹29 (group:313368979, choice:150715101)]\n   Addons (Addon Kebabs Non-veg): [Chicken Ghee Roast [250 Gms] ₹439 (group:313368980, choice:150715089), Chicken 65 [250 Gms] ₹429 (group:313368980, choice:150715095), Chicken Seekh Kebab [250 Gms] ₹399 (group:313368980, choice:150715070), Mutton Galouti Kebab [6 Pcs] ₹629 (group:313368980, choice:150715063)]\n   Addons (Addon Kebabs Veg): [Paneer 65 [250 Gms] ₹419 (group:313368981, choice:150715064), Veg Galouti Kebab [6 Pcs] ₹329 (group:313368981, choice:150715087), Crispy Corn Stick [6 Pcs] ₹299 (group:313368981, choice:150715088)]\n   Addons (Extra Accompaniments ): [Raita [200 Ml] ₹69 (group:313368982, choice:150715092), Salan [200 Ml] ₹69 (group:313368982, choice:150715075), Extra Onion ₹15 (group:313368982, choice:150715100), Extra Chutney ₹20 (group:313368982, choice:150715079)]\n   Addons (Dessert & Beverages): [Imli Adraki Lemonade ₹80 (group:313368984, choice:150715085), Coolberg Ginger Non-alcoholic Beer ₹94.29 (group:313368984, choice:150715066), Coolberg Cranberry Non-alcoholic Beer ₹94.29 (group:313368984, choice:150715062), Gulab Jamun With Rabri [1pc] ₹99 (group:313368984, choice:150715080), Matka Phirni (250 Gms) ₹199 (group:313368984, choice:150715078), Gulab Jamun | 1 Pc ₹75 (group:313368984, choice:150715061), Masala Chaas ₹99 (group:313368984, choice:150715097), Sweet Lassi ₹99 (group:313368984, choice:150715093)]\n9. Chicken 65 Biryani [1/2 Kg] Serves 1-2 — ₹499 |  (ID: 206520478)\n   Addons (Choose Your Accompaniments): [Add Raita For Biryani ₹0 (group:313368940, choice:150715096), Add Salan For Biryani ₹5 (group:313368940, choice:150715084), No Raita /Salan ₹0 (group:313368940, choice:150715091)]\n   Addons (Meal Essentials): [Biryani Handi Aanch Box ₹10 (group:313368942, choice:150715073), 1 Plate + 1 Spoon ₹19 (group:313368942, choice:150715074), 2 Plate + 2 Spoon ₹29 (group:313368942, choice:150715101)]\n   Addons (Addon Kebabs Non-veg): [Chicken Ghee Roast [250 Gms] ₹439 (group:313368943, choice:150715089), Chicken 65 [250 Gms] ₹429 (group:313368943, choice:150715095), Chicken Seekh Kebab [250 Gms] ₹399 (group:313368943, choice:150715070), Mutton Galouti Kebab [6 Pcs] ₹629 (group:313368943, choice:150715063)]\n   Addons (Addon Kebabs Veg): [Paneer 65 [250 Gms] ₹419 (group:313368944, choice:150715064), Veg Galouti Kebab [6 Pcs] ₹329 (group:313368944, choice:150715087), Crispy Corn Stick [6 Pcs] ₹299 (group:313368944, choice:150715088)]\n   Addons (Extra Accompaniments ): [Raita [200 Ml] ₹69 (group:313368945, choice:150715092), Salan [200 Ml] ₹69 (group:313368945, choice:150715075), Extra Onion ₹15 (group:313368945, choice:150715100), Extra Chutney ₹20 (group:313368945, choice:150715079)]\n   Addons (Dessert & Beverages): [Imli Adraki Lemonade ₹80 (group:313368946, choice:150715085), Coolberg Ginger Non-alcoholic Beer ₹94.29 (group:313368946, choice:150715066), Coolberg Cranberry Non-alcoholic Beer ₹94.29 (group:313368946, choice:150715062), Gulab Jamun With Rabri [1pc] ₹99 (group:313368946, choice:150715080), Matka Phirni (250 Gms) ₹199 (group:313368946, choice:150715078), Gulab Jamun | 1 Pc ₹75 (group:313368946, choice:150715061), Masala Chaas ₹99 (group:313368946, choice:150715097), Sweet Lassi ₹99 (group:313368946, choice:150715093)]\n10. Chicken Lucknowi Dum Biryani | [1/2 Kg] Serves 1-2 — ₹519 |  (ID: 206520481)\n   Addons (Choose Your Accompaniments): [Add Raita For Biryani ₹0 (group:313368988, choice:150715096), Add Salan For Biryani ₹5 (group:313368988, choice:150715084), No Raita /Salan ₹0 (group:313368988, choice:150715091)]\n   Addons (Meal Essentials): [Biryani Handi Aanch Box ₹10 (group:313368989, choice:150715073), 1 Plate + 1 Spoon ₹19 (group:313368989, choice:150715074), 2 Plate + 2 Spoon ₹29 (group:313368989, choice:150715101)]\n   Addons (Addon Kebabs Non-veg): [Chicken Ghee Roast [250 Gms] ₹439 (group:313368991, choice:150715089), Chicken 65 [250 Gms] ₹429 (group:313368991, choice:150715095), Chicken Seekh Kebab [250 Gms] ₹399 (group:313368991, choice:150715070), Mutton Galouti Kebab [6 Pcs] ₹629 (group:313368991, choice:150715063)]\n   Addons (Addon Kebabs Veg): [Paneer 65 [250 Gms] ₹419 (group:313368994, choice:150715064), Veg Galouti Kebab [6 Pcs] ₹329 (group:313368994, choice:150715087), Crispy Corn Stick [6 Pcs] ₹299 (group:313368994, choice:150715088)]\n   Addons (Extra Accompaniments ): [Raita [200 Ml] ₹69 (group:313368996, choice:150715092), Salan [200 Ml] ₹69 (group:313368996, choice:150715075), Extra Onion ₹15 (group:313368996, choice:150715100), Extra Chutney ₹20 (group:313368996, choice:150715079)]\n   Addons (Dessert & Beverages): [Imli Adraki Lemonade ₹80 (group:313368998, choice:150715085), Coolberg Ginger Non-alcoholic Beer ₹94.29 (group:313368998, choice:150715066), Coolberg Cranberry Non-alcoholic Beer ₹94.29 (group:313368998, choice:150715062), Gulab Jamun With Rabri [1pc] ₹99 (group:313368998, choice:150715080), Matka Phirni (250 Gms) ₹199 (group:313368998, choice:150715078), Gulab Jamun | 1 Pc ₹75 (group:313368998, choice:150715061), Masala Chaas ₹99 (group:313368998, choice:150715097), Sweet Lassi ₹99 (group:313368998, choice:150715093)]\n\nSome items have customisation options (variants/add-ons). Briefly ask the user which variant/size they prefer or if they want any add-ons. Keep it concise, e.g. \"Chicken Biryani has size options (Reg/Large) — which do you prefer? Any add-ons?\"\n\n⚠️ A rich UI widget may be shown to the user with this data. Avoid restating everything the widget already displays — instead, provide a brief recommendation or ask what they'd like to do next."
+        "text": "Found 8 menu items for \"Spring Roll [10 Pieces]\":\n1. Spring Roll [10 Pieces] — ₹189 | Veg (ID: 181605476)\n   Addons (Choose Your Accompaniment.): [Hot Garlic Sauce 125ml ₹29 (group:269977584, choice:143940498), Mint Chutney 125 ML ₹25 (group:269977584, choice:143940513), Mint Chutney 300 ML ₹69 (group:269977584, choice:143940516)]\n2. Kurkure Spring Roll — ₹189 | Veg (ID: 181605481)\n   Variants (Quantity): [FULL (10 Pcs) ₹289 (group:67360446, var:202841437), Half( 5pcs) ₹189 (group:67360446, var:202841436)]\n   Addons (Choose Your Accompaniment.): [Hot Garlic Sauce 125ml ₹29 (group:269977553, choice:143940498), Mint Chutney 125 ML ₹25 (group:269977553, choice:143940513), Mint Chutney 300 ML ₹69 (group:269977553, choice:143940516)]\n3. Hot Garlic Sauce 125ml — ₹29 | Veg (ID: 143940498)\n4. Mint Chutney 125 ML — ₹25 | Veg (ID: 143940513)\n5. Mint Chutney 300 ML — ₹69 | Veg (ID: 143940516)\n6. Quantity |  (ID: undefined)\n   Variants: [FULL (10 Pcs) ₹289 (group:?, var:202841437), Half( 5pcs) ₹189 (group:?, var:202841436)]\n7. FULL (10 Pcs) — ₹289 | Veg (ID: 202841437)\n8. Half( 5pcs) — ₹189 | Veg (ID: 202841436)\n\nSome items have customisation options (variants/add-ons). Briefly ask the user which variant/size they prefer or if they want any add-ons. Keep it concise, e.g. \"Chicken Biryani has size options (Reg/Large) — which do you prefer? Any add-ons?\"\n\n⚠️ A rich UI widget may be shown to the user with this data. Avoid restating everything the widget already displays — instead, provide a brief recommendation or ask what they'd like to do next."
       }
     ],
     "structuredContent": {
       "items": [
         {
-          "name": "Chicken Tikka Roll",
-          "price": 299,
-          "menu_item_id": "176039374",
+          "name": "Spring Roll [10 Pieces]",
+          "price": 189,
+          "isVeg": true,
+          "menu_item_id": "181605476",
           "inStock": 1,
-          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/4/9/d37a3d87-b140-4cb3-958f-3f0188f85290_7bddde25-ec21-4c59-bbe2-becdb8abb0b4.jpg",
-          "rating": "4.4",
-          "totalRatings": "21",
           "hasVariants": false,
           "hasAddons": true,
           "addons": [
             {
-              "groupId": "313369290",
-              "groupName": "Meal Essentials",
+              "groupId": "269977584",
+              "groupName": "Choose Your Accompaniment.",
               "choices": [
                 {
-                  "id": "150715074",
-                  "name": "1 Plate + 1 Spoon",
-                  "price": 19
-                },
-                {
-                  "id": "150715101",
-                  "name": "2 Plate + 2 Spoon",
+                  "id": "143940498",
+                  "name": "Hot Garlic Sauce 125ml",
                   "price": 29
-                }
-              ],
-              "maxAddons": 2,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313369292",
-              "groupName": "Extra Accompaniments ",
-              "choices": [
+                },
                 {
-                  "id": "150715092",
-                  "name": "Raita [200 Ml]",
+                  "id": "143940513",
+                  "name": "Mint Chutney 125 ML",
+                  "price": 25
+                },
+                {
+                  "id": "143940516",
+                  "name": "Mint Chutney 300 ML",
                   "price": 69
-                },
-                {
-                  "id": "150715075",
-                  "name": "Salan [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715100",
-                  "name": "Extra Onion",
-                  "price": 15
-                },
-                {
-                  "id": "150715079",
-                  "name": "Extra Chutney",
-                  "price": 20
-                }
-              ],
-              "maxAddons": 2,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313369294",
-              "groupName": "Addon Kebabs Non-veg",
-              "choices": [
-                {
-                  "id": "150715094",
-                  "name": "Tandoori Chicken (4 Pcs)",
-                  "price": 419
-                },
-                {
-                  "id": "150715089",
-                  "name": "Chicken Ghee Roast [250 Gms]",
-                  "price": 439
-                },
-                {
-                  "id": "150715095",
-                  "name": "Chicken 65 [250 Gms]",
-                  "price": 429
-                },
-                {
-                  "id": "150715070",
-                  "name": "Chicken Seekh Kebab [250 Gms]",
-                  "price": 399
-                },
-                {
-                  "id": "150715063",
-                  "name": "Mutton Galouti Kebab [6 Pcs]",
-                  "price": 629
-                }
-              ],
-              "maxAddons": 5,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313369296",
-              "groupName": "Addon Kebabs Veg",
-              "choices": [
-                {
-                  "id": "150715064",
-                  "name": "Paneer 65 [250 Gms]",
-                  "price": 419
-                },
-                {
-                  "id": "150715087",
-                  "name": "Veg Galouti Kebab [6 Pcs]",
-                  "price": 329
-                },
-                {
-                  "id": "150715088",
-                  "name": "Crispy Corn Stick [6 Pcs]",
-                  "price": 299
                 }
               ],
               "maxAddons": 3,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313369297",
-              "groupName": "Dessert & Beverages",
-              "choices": [
-                {
-                  "id": "150715085",
-                  "name": "Imli Adraki Lemonade",
-                  "price": 80
-                },
-                {
-                  "id": "150715066",
-                  "name": "Coolberg Ginger Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715062",
-                  "name": "Coolberg Cranberry Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715080",
-                  "name": "Gulab Jamun With Rabri [1pc]",
-                  "price": 99
-                },
-                {
-                  "id": "150715078",
-                  "name": "Matka Phirni (250 Gms)",
-                  "price": 199
-                },
-                {
-                  "id": "150715097",
-                  "name": "Masala Chaas",
-                  "price": 99
-                },
-                {
-                  "id": "150715093",
-                  "name": "Sweet Lassi",
-                  "price": 99
-                }
-              ],
-              "maxAddons": 7,
               "maxFreeAddons": -1
             }
           ]
         },
         {
-          "name": "2 Chicken Tikka Rolls + 2 Pepsi",
-          "price": 599,
-          "menu_item_id": "204942833",
+          "name": "Kurkure Spring Roll",
+          "price": 189,
+          "isVeg": true,
+          "menu_item_id": "181605481",
           "inStock": 1,
-          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/6/3/e052bb58-f2ac-4a09-b430-bb87802edef4_b0c476f1-c4a8-433a-be15-a901c8187b27.jpg",
-          "hasVariants": false,
+          "hasVariants": true,
           "hasAddons": true,
+          "variantsV2": [
+            {
+              "groupId": "67360446",
+              "name": "Quantity",
+              "variations": [
+                {
+                  "name": "FULL (10 Pcs)",
+                  "price": 289,
+                  "id": "202841437",
+                  "inStock": 1
+                },
+                {
+                  "name": "Half( 5pcs)",
+                  "price": 189,
+                  "id": "202841436",
+                  "inStock": 1,
+                  "default": 1
+                }
+              ]
+            }
+          ],
           "addons": [
             {
-              "groupId": "313369274",
-              "groupName": "Meal Essentials",
+              "groupId": "269977553",
+              "groupName": "Choose Your Accompaniment.",
               "choices": [
                 {
-                  "id": "150715074",
-                  "name": "1 Plate + 1 Spoon",
-                  "price": 19
-                },
-                {
-                  "id": "150715101",
-                  "name": "2 Plate + 2 Spoon",
+                  "id": "143940498",
+                  "name": "Hot Garlic Sauce 125ml",
                   "price": 29
-                }
-              ],
-              "maxAddons": 2,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313369276",
-              "groupName": "Extra Accompaniments ",
-              "choices": [
+                },
                 {
-                  "id": "150715092",
-                  "name": "Raita [200 Ml]",
+                  "id": "143940513",
+                  "name": "Mint Chutney 125 ML",
+                  "price": 25
+                },
+                {
+                  "id": "143940516",
+                  "name": "Mint Chutney 300 ML",
                   "price": 69
-                },
-                {
-                  "id": "150715075",
-                  "name": "Salan [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715100",
-                  "name": "Extra Onion",
-                  "price": 15
-                },
-                {
-                  "id": "150715079",
-                  "name": "Extra Chutney",
-                  "price": 20
-                }
-              ],
-              "maxAddons": 2,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313369277",
-              "groupName": "Addon Kebabs Non-veg",
-              "choices": [
-                {
-                  "id": "150715094",
-                  "name": "Tandoori Chicken (4 Pcs)",
-                  "price": 419
-                },
-                {
-                  "id": "150715089",
-                  "name": "Chicken Ghee Roast [250 Gms]",
-                  "price": 439
-                },
-                {
-                  "id": "150715095",
-                  "name": "Chicken 65 [250 Gms]",
-                  "price": 429
-                },
-                {
-                  "id": "150715070",
-                  "name": "Chicken Seekh Kebab [250 Gms]",
-                  "price": 399
-                },
-                {
-                  "id": "150715063",
-                  "name": "Mutton Galouti Kebab [6 Pcs]",
-                  "price": 629
-                }
-              ],
-              "maxAddons": 5,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313369278",
-              "groupName": "Addon Kebabs Veg",
-              "choices": [
-                {
-                  "id": "150715064",
-                  "name": "Paneer 65 [250 Gms]",
-                  "price": 419
-                },
-                {
-                  "id": "150715087",
-                  "name": "Veg Galouti Kebab [6 Pcs]",
-                  "price": 329
-                },
-                {
-                  "id": "150715088",
-                  "name": "Crispy Corn Stick [6 Pcs]",
-                  "price": 299
                 }
               ],
               "maxAddons": 3,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313369279",
-              "groupName": "Dessert & Beverages",
-              "choices": [
-                {
-                  "id": "150715085",
-                  "name": "Imli Adraki Lemonade",
-                  "price": 80
-                },
-                {
-                  "id": "150715066",
-                  "name": "Coolberg Ginger Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715062",
-                  "name": "Coolberg Cranberry Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715080",
-                  "name": "Gulab Jamun With Rabri [1pc]",
-                  "price": 99
-                },
-                {
-                  "id": "150715078",
-                  "name": "Matka Phirni (250 Gms)",
-                  "price": 199
-                },
-                {
-                  "id": "150715097",
-                  "name": "Masala Chaas",
-                  "price": 99
-                },
-                {
-                  "id": "150715093",
-                  "name": "Sweet Lassi",
-                  "price": 99
-                }
-              ],
-              "maxAddons": 7,
               "maxFreeAddons": -1
             }
           ]
         },
         {
-          "name": "Chicken Tikka Roll + 1 Pepsi + Gulab Jamun [1 Pc]",
-          "price": 359,
-          "menu_item_id": "204942828",
+          "name": "Hot Garlic Sauce 125ml",
+          "price": 29,
+          "isVeg": true,
+          "menu_item_id": "143940498",
           "inStock": 1,
-          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/6/3/03c97eb1-09a0-4f94-a8c7-26e7e8ed649e_5f697a80-9667-4431-87d6-dc0442ff2372.jpg",
           "hasVariants": false,
-          "hasAddons": true,
-          "addons": [
+          "hasAddons": false
+        },
+        {
+          "name": "Mint Chutney 125 ML",
+          "price": 25,
+          "isVeg": true,
+          "menu_item_id": "143940513",
+          "inStock": 1,
+          "hasVariants": false,
+          "hasAddons": false
+        },
+        {
+          "name": "Mint Chutney 300 ML",
+          "price": 69,
+          "isVeg": true,
+          "menu_item_id": "143940516",
+          "inStock": 1,
+          "hasVariants": false,
+          "hasAddons": false
+        },
+        {
+          "name": "Quantity",
+          "hasVariants": true,
+          "hasAddons": false,
+          "variations": [
             {
-              "groupId": "313369238",
-              "groupName": "Meal Essentials",
-              "choices": [
-                {
-                  "id": "150715074",
-                  "name": "1 Plate + 1 Spoon",
-                  "price": 19
-                },
-                {
-                  "id": "150715101",
-                  "name": "2 Plate + 2 Spoon",
-                  "price": 29
-                }
-              ],
-              "maxAddons": 2,
-              "maxFreeAddons": -1
+              "name": "FULL (10 Pcs)",
+              "price": 289,
+              "isVeg": true,
+              "id": "202841437",
+              "inStock": 1
             },
             {
-              "groupId": "313369240",
-              "groupName": "Extra Accompaniments ",
-              "choices": [
-                {
-                  "id": "150715092",
-                  "name": "Raita [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715075",
-                  "name": "Salan [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715100",
-                  "name": "Extra Onion",
-                  "price": 15
-                },
-                {
-                  "id": "150715079",
-                  "name": "Extra Chutney",
-                  "price": 20
-                }
-              ],
-              "maxAddons": 2,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313369242",
-              "groupName": "Addon Kebabs Non-veg",
-              "choices": [
-                {
-                  "id": "150715094",
-                  "name": "Tandoori Chicken (4 Pcs)",
-                  "price": 419
-                },
-                {
-                  "id": "150715089",
-                  "name": "Chicken Ghee Roast [250 Gms]",
-                  "price": 439
-                },
-                {
-                  "id": "150715095",
-                  "name": "Chicken 65 [250 Gms]",
-                  "price": 429
-                },
-                {
-                  "id": "150715070",
-                  "name": "Chicken Seekh Kebab [250 Gms]",
-                  "price": 399
-                },
-                {
-                  "id": "150715063",
-                  "name": "Mutton Galouti Kebab [6 Pcs]",
-                  "price": 629
-                }
-              ],
-              "maxAddons": 5,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313369244",
-              "groupName": "Addon Kebabs Veg",
-              "choices": [
-                {
-                  "id": "150715064",
-                  "name": "Paneer 65 [250 Gms]",
-                  "price": 419
-                },
-                {
-                  "id": "150715087",
-                  "name": "Veg Galouti Kebab [6 Pcs]",
-                  "price": 329
-                },
-                {
-                  "id": "150715088",
-                  "name": "Crispy Corn Stick [6 Pcs]",
-                  "price": 299
-                }
-              ],
-              "maxAddons": 3,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313369245",
-              "groupName": "Dessert & Beverages",
-              "choices": [
-                {
-                  "id": "150715085",
-                  "name": "Imli Adraki Lemonade",
-                  "price": 80
-                },
-                {
-                  "id": "150715066",
-                  "name": "Coolberg Ginger Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715062",
-                  "name": "Coolberg Cranberry Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715080",
-                  "name": "Gulab Jamun With Rabri [1pc]",
-                  "price": 99
-                },
-                {
-                  "id": "150715078",
-                  "name": "Matka Phirni (250 Gms)",
-                  "price": 199
-                },
-                {
-                  "id": "150715097",
-                  "name": "Masala Chaas",
-                  "price": 99
-                },
-                {
-                  "id": "150715093",
-                  "name": "Sweet Lassi",
-                  "price": 99
-                }
-              ],
-              "maxAddons": 7,
-              "maxFreeAddons": -1
+              "name": "Half( 5pcs)",
+              "price": 189,
+              "isVeg": true,
+              "id": "202841436",
+              "default": 1,
+              "inStock": 1
             }
           ]
         },
         {
-          "name": "Malamaal Chicken Dum Biryani [1/2 Kg] Serves 1-2",
-          "price": 699,
-          "menu_item_id": "137926650",
+          "name": "FULL (10 Pcs)",
+          "price": 289,
+          "isVeg": true,
+          "menu_item_id": "202841437",
           "inStock": 1,
-          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/16/d6b88d98-0ceb-459a-b018-37c24630440a_388dd901-de44-4c3b-a5f5-d8ce6322aaee.jpg",
-          "rating": "4.3",
-          "totalRatings": "17",
           "hasVariants": false,
-          "hasAddons": true,
-          "addons": [
-            {
-              "groupId": "313368964",
-              "groupName": "Choose Your Accompaniments",
-              "choices": [
-                {
-                  "id": "150715096",
-                  "name": "Add Raita For Biryani",
-                  "price": 0
-                },
-                {
-                  "id": "150715084",
-                  "name": "Add Salan For Biryani",
-                  "price": 5
-                },
-                {
-                  "id": "150715091",
-                  "name": "No Raita /Salan",
-                  "price": 0
-                }
-              ],
-              "minAddons": 1,
-              "maxAddons": 1,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368966",
-              "groupName": "Meal Essentials",
-              "choices": [
-                {
-                  "id": "150715073",
-                  "name": "Biryani Handi Aanch Box",
-                  "price": 10
-                },
-                {
-                  "id": "150715074",
-                  "name": "1 Plate + 1 Spoon",
-                  "price": 19
-                },
-                {
-                  "id": "150715101",
-                  "name": "2 Plate + 2 Spoon",
-                  "price": 29
-                }
-              ],
-              "maxAddons": 3,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368968",
-              "groupName": "Addon Kebabs Non-veg",
-              "choices": [
-                {
-                  "id": "150715089",
-                  "name": "Chicken Ghee Roast [250 Gms]",
-                  "price": 439
-                },
-                {
-                  "id": "150715095",
-                  "name": "Chicken 65 [250 Gms]",
-                  "price": 429
-                },
-                {
-                  "id": "150715070",
-                  "name": "Chicken Seekh Kebab [250 Gms]",
-                  "price": 399
-                },
-                {
-                  "id": "150715063",
-                  "name": "Mutton Galouti Kebab [6 Pcs]",
-                  "price": 629
-                }
-              ],
-              "maxAddons": 4,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368971",
-              "groupName": "Addon Kebabs Veg",
-              "choices": [
-                {
-                  "id": "150715064",
-                  "name": "Paneer 65 [250 Gms]",
-                  "price": 419
-                },
-                {
-                  "id": "150715087",
-                  "name": "Veg Galouti Kebab [6 Pcs]",
-                  "price": 329
-                },
-                {
-                  "id": "150715088",
-                  "name": "Crispy Corn Stick [6 Pcs]",
-                  "price": 299
-                }
-              ],
-              "maxAddons": 3,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368972",
-              "groupName": "Extra Accompaniments ",
-              "choices": [
-                {
-                  "id": "150715092",
-                  "name": "Raita [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715075",
-                  "name": "Salan [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715100",
-                  "name": "Extra Onion",
-                  "price": 15
-                },
-                {
-                  "id": "150715079",
-                  "name": "Extra Chutney",
-                  "price": 20
-                }
-              ],
-              "maxAddons": 4,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368973",
-              "groupName": "Dessert & Beverages",
-              "choices": [
-                {
-                  "id": "150715085",
-                  "name": "Imli Adraki Lemonade",
-                  "price": 80
-                },
-                {
-                  "id": "150715066",
-                  "name": "Coolberg Ginger Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715062",
-                  "name": "Coolberg Cranberry Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715080",
-                  "name": "Gulab Jamun With Rabri [1pc]",
-                  "price": 99
-                },
-                {
-                  "id": "150715078",
-                  "name": "Matka Phirni (250 Gms)",
-                  "price": 199
-                },
-                {
-                  "id": "150715061",
-                  "name": "Gulab Jamun | 1 Pc",
-                  "price": 75
-                },
-                {
-                  "id": "150715097",
-                  "name": "Masala Chaas",
-                  "price": 99
-                },
-                {
-                  "id": "150715093",
-                  "name": "Sweet Lassi",
-                  "price": 99
-                }
-              ],
-              "maxAddons": 8,
-              "maxFreeAddons": -1
-            }
-          ]
+          "hasAddons": false
         },
         {
-          "name": "Chicken Ghee Roast [250 Gms]",
-          "price": 439,
-          "menu_item_id": "137926691",
+          "name": "Half( 5pcs)",
+          "price": 189,
+          "isVeg": true,
+          "menu_item_id": "202841436",
           "inStock": 1,
-          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/3/31/8652ff6c-8455-481c-ac21-924f3d153dbd_17cb1db0-26d0-4884-9640-09faffb4a472.jpg",
-          "rating": "4.8",
-          "totalRatings": "33",
           "hasVariants": false,
-          "hasAddons": true,
-          "addons": [
-            {
-              "groupId": "313369118",
-              "groupName": "Meal Essentials",
-              "choices": [
-                {
-                  "id": "150715073",
-                  "name": "Biryani Handi Aanch Box",
-                  "price": 10
-                },
-                {
-                  "id": "150715074",
-                  "name": "1 Plate + 1 Spoon",
-                  "price": 19
-                },
-                {
-                  "id": "150715101",
-                  "name": "2 Plate + 2 Spoon",
-                  "price": 29
-                }
-              ],
-              "maxAddons": 3,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313369120",
-              "groupName": "Extra Accompaniments ",
-              "choices": [
-                {
-                  "id": "150715092",
-                  "name": "Raita [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715075",
-                  "name": "Salan [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715100",
-                  "name": "Extra Onion",
-                  "price": 15
-                },
-                {
-                  "id": "150715079",
-                  "name": "Extra Chutney",
-                  "price": 20
-                }
-              ],
-              "maxAddons": 4,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313369122",
-              "groupName": "Dessert & Beverages",
-              "choices": [
-                {
-                  "id": "150715085",
-                  "name": "Imli Adraki Lemonade",
-                  "price": 80
-                },
-                {
-                  "id": "150715066",
-                  "name": "Coolberg Ginger Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715062",
-                  "name": "Coolberg Cranberry Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715080",
-                  "name": "Gulab Jamun With Rabri [1pc]",
-                  "price": 99
-                },
-                {
-                  "id": "150715078",
-                  "name": "Matka Phirni (250 Gms)",
-                  "price": 199
-                },
-                {
-                  "id": "150715103",
-                  "name": "Gulab Jamun 1 Pc",
-                  "price": 75
-                }
-              ],
-              "maxAddons": 6,
-              "maxFreeAddons": -1
-            }
-          ]
-        },
-        {
-          "name": "Chicken Boneless Dum Biryani [1/2 Kg] Serves 1-2",
-          "price": 569,
-          "menu_item_id": "137926716",
-          "inStock": 1,
-          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/16/f7789a10-4039-4012-9415-59057a382bb3_a65986d5-14fc-41c5-ba34-e9864d05d044.jpg",
-          "rating": "4.5",
-          "totalRatings": "86",
-          "hasVariants": false,
-          "hasAddons": true,
-          "addons": [
-            {
-              "groupId": "313368952",
-              "groupName": "Choose Your Accompaniments",
-              "choices": [
-                {
-                  "id": "150715096",
-                  "name": "Add Raita For Biryani",
-                  "price": 0
-                },
-                {
-                  "id": "150715084",
-                  "name": "Add Salan For Biryani",
-                  "price": 5
-                },
-                {
-                  "id": "150715091",
-                  "name": "No Raita /Salan",
-                  "price": 0
-                }
-              ],
-              "minAddons": 1,
-              "maxAddons": 1,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368953",
-              "groupName": "Meal Essentials",
-              "choices": [
-                {
-                  "id": "150715073",
-                  "name": "Biryani Handi Aanch Box",
-                  "price": 10
-                },
-                {
-                  "id": "150715074",
-                  "name": "1 Plate + 1 Spoon",
-                  "price": 19
-                },
-                {
-                  "id": "150715101",
-                  "name": "2 Plate + 2 Spoon",
-                  "price": 29
-                }
-              ],
-              "maxAddons": 3,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368954",
-              "groupName": "Addon Kebabs Non-veg",
-              "choices": [
-                {
-                  "id": "150715089",
-                  "name": "Chicken Ghee Roast [250 Gms]",
-                  "price": 439
-                },
-                {
-                  "id": "150715095",
-                  "name": "Chicken 65 [250 Gms]",
-                  "price": 429
-                },
-                {
-                  "id": "150715070",
-                  "name": "Chicken Seekh Kebab [250 Gms]",
-                  "price": 399
-                },
-                {
-                  "id": "150715063",
-                  "name": "Mutton Galouti Kebab [6 Pcs]",
-                  "price": 629
-                }
-              ],
-              "maxAddons": 4,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368956",
-              "groupName": "Addon Kebabs Veg",
-              "choices": [
-                {
-                  "id": "150715064",
-                  "name": "Paneer 65 [250 Gms]",
-                  "price": 419
-                },
-                {
-                  "id": "150715087",
-                  "name": "Veg Galouti Kebab [6 Pcs]",
-                  "price": 329
-                },
-                {
-                  "id": "150715088",
-                  "name": "Crispy Corn Stick [6 Pcs]",
-                  "price": 299
-                }
-              ],
-              "maxAddons": 3,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368958",
-              "groupName": "Extra Accompaniments ",
-              "choices": [
-                {
-                  "id": "150715092",
-                  "name": "Raita [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715075",
-                  "name": "Salan [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715100",
-                  "name": "Extra Onion",
-                  "price": 15
-                },
-                {
-                  "id": "150715079",
-                  "name": "Extra Chutney",
-                  "price": 20
-                }
-              ],
-              "maxAddons": 4,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368960",
-              "groupName": "Dessert & Beverages",
-              "choices": [
-                {
-                  "id": "150715085",
-                  "name": "Imli Adraki Lemonade",
-                  "price": 80
-                },
-                {
-                  "id": "150715066",
-                  "name": "Coolberg Ginger Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715062",
-                  "name": "Coolberg Cranberry Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715080",
-                  "name": "Gulab Jamun With Rabri [1pc]",
-                  "price": 99
-                },
-                {
-                  "id": "150715078",
-                  "name": "Matka Phirni (250 Gms)",
-                  "price": 199
-                },
-                {
-                  "id": "150715061",
-                  "name": "Gulab Jamun | 1 Pc",
-                  "price": 75
-                },
-                {
-                  "id": "150715097",
-                  "name": "Masala Chaas",
-                  "price": 99
-                },
-                {
-                  "id": "150715093",
-                  "name": "Sweet Lassi",
-                  "price": 99
-                }
-              ],
-              "maxAddons": 8,
-              "maxFreeAddons": -1
-            }
-          ]
-        },
-        {
-          "name": "Tandoori Chicken Full [8 Pcs]",
-          "price": 699,
-          "menu_item_id": "137926700",
-          "inStock": 1,
-          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/16/10250ea3-1476-4cdd-b903-d21aeeb6cacd_cefa7b71-b1f6-448a-92c6-5765357b226e.jpg",
-          "rating": "4.4",
-          "totalRatings": "8",
-          "hasVariants": false,
-          "hasAddons": true,
-          "addons": [
-            {
-              "groupId": "313369131",
-              "groupName": "Meal Essentials",
-              "choices": [
-                {
-                  "id": "150715073",
-                  "name": "Biryani Handi Aanch Box",
-                  "price": 10
-                },
-                {
-                  "id": "150715074",
-                  "name": "1 Plate + 1 Spoon",
-                  "price": 19
-                },
-                {
-                  "id": "150715101",
-                  "name": "2 Plate + 2 Spoon",
-                  "price": 29
-                }
-              ],
-              "maxAddons": 3,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313369132",
-              "groupName": "Extra Accompaniments ",
-              "choices": [
-                {
-                  "id": "150715092",
-                  "name": "Raita [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715075",
-                  "name": "Salan [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715100",
-                  "name": "Extra Onion",
-                  "price": 15
-                },
-                {
-                  "id": "150715079",
-                  "name": "Extra Chutney",
-                  "price": 20
-                }
-              ],
-              "maxAddons": 4,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313369135",
-              "groupName": "Dessert & Beverages",
-              "choices": [
-                {
-                  "id": "150715085",
-                  "name": "Imli Adraki Lemonade",
-                  "price": 80
-                },
-                {
-                  "id": "150715066",
-                  "name": "Coolberg Ginger Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715062",
-                  "name": "Coolberg Cranberry Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715080",
-                  "name": "Gulab Jamun With Rabri [1pc]",
-                  "price": 99
-                },
-                {
-                  "id": "150715078",
-                  "name": "Matka Phirni (250 Gms)",
-                  "price": 199
-                },
-                {
-                  "id": "150715103",
-                  "name": "Gulab Jamun 1 Pc",
-                  "price": 75
-                }
-              ],
-              "maxAddons": 6,
-              "maxFreeAddons": -1
-            }
-          ]
-        },
-        {
-          "name": "Chicken Hyderabadi Dum Biryani [1/2 Kg] Serves 1-2",
-          "price": 519,
-          "menu_item_id": "206520479",
-          "inStock": 1,
-          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/16/bd339be5-163b-4284-9214-29411f84914a_ca88bf94-a8e0-4ee2-ad95-3c3dad4c322e.jpg",
-          "hasVariants": false,
-          "hasAddons": true,
-          "addons": [
-            {
-              "groupId": "313368978",
-              "groupName": "Choose Your Accompaniments",
-              "choices": [
-                {
-                  "id": "150715096",
-                  "name": "Add Raita For Biryani",
-                  "price": 0
-                },
-                {
-                  "id": "150715084",
-                  "name": "Add Salan For Biryani",
-                  "price": 5
-                },
-                {
-                  "id": "150715091",
-                  "name": "No Raita /Salan",
-                  "price": 0
-                }
-              ],
-              "minAddons": 1,
-              "maxAddons": 1,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368979",
-              "groupName": "Meal Essentials",
-              "choices": [
-                {
-                  "id": "150715073",
-                  "name": "Biryani Handi Aanch Box",
-                  "price": 10
-                },
-                {
-                  "id": "150715074",
-                  "name": "1 Plate + 1 Spoon",
-                  "price": 19
-                },
-                {
-                  "id": "150715101",
-                  "name": "2 Plate + 2 Spoon",
-                  "price": 29
-                }
-              ],
-              "maxAddons": 3,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368980",
-              "groupName": "Addon Kebabs Non-veg",
-              "choices": [
-                {
-                  "id": "150715089",
-                  "name": "Chicken Ghee Roast [250 Gms]",
-                  "price": 439
-                },
-                {
-                  "id": "150715095",
-                  "name": "Chicken 65 [250 Gms]",
-                  "price": 429
-                },
-                {
-                  "id": "150715070",
-                  "name": "Chicken Seekh Kebab [250 Gms]",
-                  "price": 399
-                },
-                {
-                  "id": "150715063",
-                  "name": "Mutton Galouti Kebab [6 Pcs]",
-                  "price": 629
-                }
-              ],
-              "maxAddons": 4,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368981",
-              "groupName": "Addon Kebabs Veg",
-              "choices": [
-                {
-                  "id": "150715064",
-                  "name": "Paneer 65 [250 Gms]",
-                  "price": 419
-                },
-                {
-                  "id": "150715087",
-                  "name": "Veg Galouti Kebab [6 Pcs]",
-                  "price": 329
-                },
-                {
-                  "id": "150715088",
-                  "name": "Crispy Corn Stick [6 Pcs]",
-                  "price": 299
-                }
-              ],
-              "maxAddons": 3,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368982",
-              "groupName": "Extra Accompaniments ",
-              "choices": [
-                {
-                  "id": "150715092",
-                  "name": "Raita [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715075",
-                  "name": "Salan [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715100",
-                  "name": "Extra Onion",
-                  "price": 15
-                },
-                {
-                  "id": "150715079",
-                  "name": "Extra Chutney",
-                  "price": 20
-                }
-              ],
-              "maxAddons": 4,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368984",
-              "groupName": "Dessert & Beverages",
-              "choices": [
-                {
-                  "id": "150715085",
-                  "name": "Imli Adraki Lemonade",
-                  "price": 80
-                },
-                {
-                  "id": "150715066",
-                  "name": "Coolberg Ginger Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715062",
-                  "name": "Coolberg Cranberry Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715080",
-                  "name": "Gulab Jamun With Rabri [1pc]",
-                  "price": 99
-                },
-                {
-                  "id": "150715078",
-                  "name": "Matka Phirni (250 Gms)",
-                  "price": 199
-                },
-                {
-                  "id": "150715061",
-                  "name": "Gulab Jamun | 1 Pc",
-                  "price": 75
-                },
-                {
-                  "id": "150715097",
-                  "name": "Masala Chaas",
-                  "price": 99
-                },
-                {
-                  "id": "150715093",
-                  "name": "Sweet Lassi",
-                  "price": 99
-                }
-              ],
-              "maxAddons": 8,
-              "maxFreeAddons": -1
-            }
-          ]
-        },
-        {
-          "name": "Chicken 65 Biryani [1/2 Kg] Serves 1-2",
-          "price": 499,
-          "menu_item_id": "206520478",
-          "inStock": 1,
-          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/16/f752673e-bd9b-4dea-83a2-cca95f96b653_c8c34c23-e021-410e-b2f6-8b1e6cba8bf8.jpg",
-          "hasVariants": false,
-          "hasAddons": true,
-          "addons": [
-            {
-              "groupId": "313368940",
-              "groupName": "Choose Your Accompaniments",
-              "choices": [
-                {
-                  "id": "150715096",
-                  "name": "Add Raita For Biryani",
-                  "price": 0
-                },
-                {
-                  "id": "150715084",
-                  "name": "Add Salan For Biryani",
-                  "price": 5
-                },
-                {
-                  "id": "150715091",
-                  "name": "No Raita /Salan",
-                  "price": 0
-                }
-              ],
-              "minAddons": 1,
-              "maxAddons": 1,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368942",
-              "groupName": "Meal Essentials",
-              "choices": [
-                {
-                  "id": "150715073",
-                  "name": "Biryani Handi Aanch Box",
-                  "price": 10
-                },
-                {
-                  "id": "150715074",
-                  "name": "1 Plate + 1 Spoon",
-                  "price": 19
-                },
-                {
-                  "id": "150715101",
-                  "name": "2 Plate + 2 Spoon",
-                  "price": 29
-                }
-              ],
-              "maxAddons": 3,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368943",
-              "groupName": "Addon Kebabs Non-veg",
-              "choices": [
-                {
-                  "id": "150715089",
-                  "name": "Chicken Ghee Roast [250 Gms]",
-                  "price": 439
-                },
-                {
-                  "id": "150715095",
-                  "name": "Chicken 65 [250 Gms]",
-                  "price": 429
-                },
-                {
-                  "id": "150715070",
-                  "name": "Chicken Seekh Kebab [250 Gms]",
-                  "price": 399
-                },
-                {
-                  "id": "150715063",
-                  "name": "Mutton Galouti Kebab [6 Pcs]",
-                  "price": 629
-                }
-              ],
-              "maxAddons": 4,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368944",
-              "groupName": "Addon Kebabs Veg",
-              "choices": [
-                {
-                  "id": "150715064",
-                  "name": "Paneer 65 [250 Gms]",
-                  "price": 419
-                },
-                {
-                  "id": "150715087",
-                  "name": "Veg Galouti Kebab [6 Pcs]",
-                  "price": 329
-                },
-                {
-                  "id": "150715088",
-                  "name": "Crispy Corn Stick [6 Pcs]",
-                  "price": 299
-                }
-              ],
-              "maxAddons": 3,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368945",
-              "groupName": "Extra Accompaniments ",
-              "choices": [
-                {
-                  "id": "150715092",
-                  "name": "Raita [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715075",
-                  "name": "Salan [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715100",
-                  "name": "Extra Onion",
-                  "price": 15
-                },
-                {
-                  "id": "150715079",
-                  "name": "Extra Chutney",
-                  "price": 20
-                }
-              ],
-              "maxAddons": 4,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368946",
-              "groupName": "Dessert & Beverages",
-              "choices": [
-                {
-                  "id": "150715085",
-                  "name": "Imli Adraki Lemonade",
-                  "price": 80
-                },
-                {
-                  "id": "150715066",
-                  "name": "Coolberg Ginger Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715062",
-                  "name": "Coolberg Cranberry Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715080",
-                  "name": "Gulab Jamun With Rabri [1pc]",
-                  "price": 99
-                },
-                {
-                  "id": "150715078",
-                  "name": "Matka Phirni (250 Gms)",
-                  "price": 199
-                },
-                {
-                  "id": "150715061",
-                  "name": "Gulab Jamun | 1 Pc",
-                  "price": 75
-                },
-                {
-                  "id": "150715097",
-                  "name": "Masala Chaas",
-                  "price": 99
-                },
-                {
-                  "id": "150715093",
-                  "name": "Sweet Lassi",
-                  "price": 99
-                }
-              ],
-              "maxAddons": 8,
-              "maxFreeAddons": -1
-            }
-          ]
-        },
-        {
-          "name": "Chicken Lucknowi Dum Biryani | [1/2 Kg] Serves 1-2",
-          "price": 519,
-          "menu_item_id": "206520481",
-          "inStock": 1,
-          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/16/a5347ce9-8116-4a6a-ab1f-0fca77b2b07d_82a0aebc-363d-4d0b-8a39-9f93db9aaca1.jpg",
-          "hasVariants": false,
-          "hasAddons": true,
-          "addons": [
-            {
-              "groupId": "313368988",
-              "groupName": "Choose Your Accompaniments",
-              "choices": [
-                {
-                  "id": "150715096",
-                  "name": "Add Raita For Biryani",
-                  "price": 0
-                },
-                {
-                  "id": "150715084",
-                  "name": "Add Salan For Biryani",
-                  "price": 5
-                },
-                {
-                  "id": "150715091",
-                  "name": "No Raita /Salan",
-                  "price": 0
-                }
-              ],
-              "minAddons": 1,
-              "maxAddons": 1,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368989",
-              "groupName": "Meal Essentials",
-              "choices": [
-                {
-                  "id": "150715073",
-                  "name": "Biryani Handi Aanch Box",
-                  "price": 10
-                },
-                {
-                  "id": "150715074",
-                  "name": "1 Plate + 1 Spoon",
-                  "price": 19
-                },
-                {
-                  "id": "150715101",
-                  "name": "2 Plate + 2 Spoon",
-                  "price": 29
-                }
-              ],
-              "maxAddons": 3,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368991",
-              "groupName": "Addon Kebabs Non-veg",
-              "choices": [
-                {
-                  "id": "150715089",
-                  "name": "Chicken Ghee Roast [250 Gms]",
-                  "price": 439
-                },
-                {
-                  "id": "150715095",
-                  "name": "Chicken 65 [250 Gms]",
-                  "price": 429
-                },
-                {
-                  "id": "150715070",
-                  "name": "Chicken Seekh Kebab [250 Gms]",
-                  "price": 399
-                },
-                {
-                  "id": "150715063",
-                  "name": "Mutton Galouti Kebab [6 Pcs]",
-                  "price": 629
-                }
-              ],
-              "maxAddons": 4,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368994",
-              "groupName": "Addon Kebabs Veg",
-              "choices": [
-                {
-                  "id": "150715064",
-                  "name": "Paneer 65 [250 Gms]",
-                  "price": 419
-                },
-                {
-                  "id": "150715087",
-                  "name": "Veg Galouti Kebab [6 Pcs]",
-                  "price": 329
-                },
-                {
-                  "id": "150715088",
-                  "name": "Crispy Corn Stick [6 Pcs]",
-                  "price": 299
-                }
-              ],
-              "maxAddons": 3,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368996",
-              "groupName": "Extra Accompaniments ",
-              "choices": [
-                {
-                  "id": "150715092",
-                  "name": "Raita [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715075",
-                  "name": "Salan [200 Ml]",
-                  "price": 69
-                },
-                {
-                  "id": "150715100",
-                  "name": "Extra Onion",
-                  "price": 15
-                },
-                {
-                  "id": "150715079",
-                  "name": "Extra Chutney",
-                  "price": 20
-                }
-              ],
-              "maxAddons": 4,
-              "maxFreeAddons": -1
-            },
-            {
-              "groupId": "313368998",
-              "groupName": "Dessert & Beverages",
-              "choices": [
-                {
-                  "id": "150715085",
-                  "name": "Imli Adraki Lemonade",
-                  "price": 80
-                },
-                {
-                  "id": "150715066",
-                  "name": "Coolberg Ginger Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715062",
-                  "name": "Coolberg Cranberry Non-alcoholic Beer",
-                  "price": 94.29
-                },
-                {
-                  "id": "150715080",
-                  "name": "Gulab Jamun With Rabri [1pc]",
-                  "price": 99
-                },
-                {
-                  "id": "150715078",
-                  "name": "Matka Phirni (250 Gms)",
-                  "price": 199
-                },
-                {
-                  "id": "150715061",
-                  "name": "Gulab Jamun | 1 Pc",
-                  "price": 75
-                },
-                {
-                  "id": "150715097",
-                  "name": "Masala Chaas",
-                  "price": 99
-                },
-                {
-                  "id": "150715093",
-                  "name": "Sweet Lassi",
-                  "price": 99
-                }
-              ],
-              "maxAddons": 8,
-              "maxFreeAddons": -1
-            }
-          ]
+          "hasAddons": false
         }
       ],
-      "total": 10,
-      "query": "Chicken Tikka Roll",
-      "restaurantIdOfAddedItem": "866575"
+      "total": 8,
+      "query": "Spring Roll [10 Pieces]",
+      "restaurantIdOfAddedItem": "1193792",
+      "hasMore": false,
+      "totalItems": 8
     }
   }
 }

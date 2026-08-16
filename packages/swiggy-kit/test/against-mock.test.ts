@@ -59,15 +59,29 @@ describe('the same normalizer, against the mock', () => {
     expect(Array.isArray(result.data.addresses)).toBe(true);
   });
 
-  it('reads the envelope mode', async () => {
+  it('reads both halves of the Instamart asymmetry with one reader', async () => {
+    // Re-measured 2026-08-16: these tools moved their SUCCESS path from the
+    // JSON envelope to structuredContent while keeping the envelope on
+    // FAILURE. The normalizer needed no change for that, which is the point of
+    // it trying all three shapes rather than switching on the tool name.
     session = await connect('instamart');
-    const result = normalize<{ products: unknown[] }>(
+
+    const success = normalize<{ products: unknown[] }>(
       await session.call('search_products', { addressId: HOME, query: 'milk' }),
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.source).toBe('jsonEnvelope');
-    expect(Array.isArray(result.data.products)).toBe(true);
+    expect(success.ok).toBe(true);
+    if (!success.ok) return;
+    expect(success.source).toBe('structuredContent');
+    expect(Array.isArray(success.data.products)).toBe(true);
+
+    // A bad address, not a missing one — a missing required argument is a
+    // protocol-level rejection and never reaches the envelope renderer.
+    const failure = normalize(
+      await session.call('search_products', { addressId: 'addr_does_not_exist', query: 'milk' }),
+    );
+    expect(failure.ok).toBe(false);
+    if (failure.ok) return;
+    expect(failure.source).toBe('jsonEnvelope');
   });
 
   it('classifies the mock domain failures the kit will actually branch on', async () => {

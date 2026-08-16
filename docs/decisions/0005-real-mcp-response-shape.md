@@ -134,3 +134,76 @@ Order ids are plain numeric strings; address ids are opaque
 - Several findings are worth reporting to Swiggy: the `get_food_cart` internal
   leak, the RFC 9728 metadata endpoint returning HTML, the reference pages
   omitting required parameters, and documented-but-absent Instamart tools.
+
+---
+
+## Correction, 2026-08-16 — the shape moved, and the harness cried wolf
+
+A conformance run against production, one week after the measurements above,
+returned **7 high-severity divergences**. Two things came out of chasing them
+down, and the second matters more than the first.
+
+### 1. Instamart did not "move to structured" — it started sending both
+
+The finding as first read was that `search_products`, `your_go_to_items` and
+`get_cart` had moved from `envelope` to `structured`. That was wrong, and the
+corrected measurement is:
+
+| | `content[0].text` | `structuredContent` |
+| --- | --- | --- |
+| Food success | prose | payload, unwrapped |
+| Food failure | prose + Report ID | `{}` — present but empty |
+| Instamart success | envelope JSON | payload, unwrapped |
+| Instamart failure | envelope JSON + `reportId`/`reportHint` | **the whole envelope** |
+
+So: **every** Instamart tool now ships the envelope *and* a structured payload,
+not three of them shipping the envelope alone. The two carry different shapes
+for the same response — the text block is wrapped, `structuredContent` is not.
+
+The sharpest consequence is on failures. This ADR's original headline was that
+`structuredContent` is present-but-empty on failure, so presence cannot mean
+success. On Instamart it is now present, **non-empty**, and contains
+`success: false`. The rule is not just unsafe; it is confidently wrong.
+
+`normalize()` needed no change for any of this — it checks `isError` first,
+then `structuredContent`, then the envelope, and the new shapes fall out
+correctly. One gap did surface: Instamart carries `reportId` as a **top-level
+envelope field** rather than in the prose, so the parser never saw it and every
+Instamart failure lost the id Swiggy support traces by. Fixed.
+
+### 2. Absence is not provable from a single sample — the harness was wrong
+
+Of the 7 high-severity findings, **6 were false alarms**, all the same shape:
+the mock models something the live sample happened not to contain.
+
+- `subcategories` — real, on 2 of 20 categories across four live menus.
+- `similarProducts` — real, returned for `paneer` and not for `milk`.
+- Five `search_menu` fields — the probe hit the *scoped* variant, which this
+  ADR already documents as returning a different shape.
+
+Acting on any of them would have deleted correctly-modelled production
+behaviour. The cause was the severity table: `FICTIONAL_IN_MOCK` was `high`,
+and it is the one finding built entirely on **absence**. One request proves a
+field exists; it can never prove one does not, because the field may be
+conditional on the query, the account, the catalogue, or the variant.
+
+So `FICTIONAL_IN_MOCK` is now `medium` — investigate with more samples, never
+fail a build. `TYPE_MISMATCH` stays `high`: both sides had the field and
+disagreed about its type, which is provable from one sample and is what
+actually breaks parsing. Two probe queries were also changed to exercise the
+conditional branches they were meant to check.
+
+### What was actually fixed in the mock
+
+Delivery split by server and outcome; the coupon response reshaped to
+`coupon_sections`/`summary`; pagination (`hasMore`, `nextOffset`,
+`totalRestaurants`/`totalItems`) added to both searches; `veg` added to
+restaurants, which live returns and nothing downstream could previously filter
+on. Fixtures re-recorded. Conformance: **0 high**, stable across repeated runs.
+
+### The standing lesson
+
+The envelope table in `swiggy-kit`'s README is dated for a reason. It moved
+within a week, silently, and only a scheduled comparison against production
+caught it. Do not hard-code a per-tool delivery mode — including the modes in
+this ADR.

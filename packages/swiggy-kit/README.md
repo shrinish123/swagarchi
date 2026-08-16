@@ -16,19 +16,30 @@ pnpm add @bawarchi/swiggy-kit
 
 ## The problem it solves
 
-Swiggy documents a uniform `{success, data, message}` envelope. Over MCP, that
-envelope reaches a client for **three tools out of thirty-two**. Measured on
-2026-08-09:
+Swiggy documents a uniform `{success, data, message}` envelope. What arrives
+over MCP is four different shapes, split by **server** and by **outcome**.
+Measured 2026-08-16:
 
-| Mode | `content[0].text` | `structuredContent` | Used by |
-| --- | --- | --- | --- |
-| structured | prose written for the LLM | the payload, **unwrapped** | most reads |
-| envelope | `{success,data,message}` JSON | **absent** | 3 Instamart tools |
-| failure | prose + `Report ID: ERR-…` | **`{}` — present but empty** | every failure |
+| | `content[0].text` | `structuredContent` |
+| --- | --- | --- |
+| **Food** success | prose written for the LLM | the payload, **unwrapped** |
+| **Food** failure | prose + `Report ID: ERR-…` | **`{}` — present but empty** |
+| **Instamart** success | `{success,data,message}` JSON | the payload, **unwrapped** |
+| **Instamart** failure | `{success,error,reportId}` JSON | **the whole envelope** |
 
-Both success modes appear **within the Instamart server**, so you cannot pick
-one strategy per server. And because failures ship an empty-but-present
-`structuredContent`, "structuredContent exists ⇒ success" is wrong.
+Read the bottom-right cell again. On an Instamart failure `structuredContent`
+is present, non-empty, and contains `success: false` — so
+"structuredContent exists ⇒ success" is not merely wrong, it is confidently
+wrong in the direction that costs you. On Instamart the text block and
+`structuredContent` also carry *different shapes* for the same response: one
+wrapped, one not.
+
+> **This table moved once already.** On 2026-08-09 those Instamart tools sent
+> the envelope with **no** `structuredContent` at all, and only three of them
+> did it. A week later every Instamart tool sends both. Nothing announced the
+> change; a conformance run caught it. Whatever you build, do not hard-code a
+> per-tool mode — which is exactly the mistake this table would have led you
+> into if you had read the previous version of it.
 
 ```ts
 import { normalize } from '@bawarchi/swiggy-kit';

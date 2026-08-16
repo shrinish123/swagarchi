@@ -165,7 +165,12 @@ export const PROBES: Probe[] = [
     rationale:
       'Whether variants are keyed `variations` (reference) or `variants` (recipe), and the real ' +
       'spinId/skuId shape. Also whether `similarProducts` is omitted or empty when absent.',
-    args: (ctx) => (ctx.addressId ? { addressId: ctx.addressId, query: 'milk' } : undefined),
+    // 'paneer', not 'milk': `similarProducts` is emitted only when similar
+    // items exist, and a query that does not trigger it makes the harness
+    // report the field as fictional in the mock when it is real in both.
+    // Probe queries have to exercise the conditional branches, or the run
+    // produces false positives that read exactly like drift.
+    args: (ctx) => (ctx.addressId ? { addressId: ctx.addressId, query: 'paneer' } : undefined),
   },
   {
     name: 'instamart/your_go_to_items',

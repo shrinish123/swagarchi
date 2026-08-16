@@ -70,17 +70,27 @@ describe('recorded fixtures — faithful to production', () => {
     const modes = new Set(all.map((f) => f.delivery));
     // If a future Swiggy change collapsed these into one, the whole three-step
     // normalizer rule would need revisiting — so assert both are still real.
+    // They have already moved once: on 2026-08-16 Instamart began sending the
+    // envelope AND structuredContent together, having previously sent the
+    // envelope alone.
     expect(modes.has('structured')).toBe(true);
     expect(modes.has('envelope')).toBe(true);
   });
 
-  it('keeps Instamart split across both modes within one server', async () => {
+  it('shows the two servers using different wire shapes for the same job', async () => {
+    // Re-measured 2026-08-16: the split is per SERVER now, not per tool.
+    // Instamart puts the envelope in the text block on every tool; Food puts
+    // prose there. Both also send structuredContent.
     const instamart = (await loadFixtures('instamart')).filter((f) => f.isErrorCase !== true);
-    const byTool = new Map(instamart.map((f) => [f.tool, f.delivery]));
-    expect(byTool.get('get_addresses')).toBe('structured');
-    expect(byTool.get('get_orders')).toBe('structured');
-    expect(byTool.get('search_products')).toBe('envelope');
-    expect(byTool.get('get_cart')).toBe('envelope');
+    for (const fixture of instamart) {
+      expect(fixture.delivery, `instamart/${fixture.tool}`).toBe('envelope');
+      expect(fixture.result.structuredContent, `instamart/${fixture.tool}`).toBeDefined();
+    }
+
+    const food = (await loadFixtures('food')).filter((f) => f.isErrorCase !== true);
+    for (const fixture of food) {
+      expect(fixture.delivery, `food/${fixture.tool}`).toBe('structured');
+    }
   });
 
   it('preserves the field types that surprised us', async () => {
@@ -148,7 +158,11 @@ describe('the three-step reader, against real production output', () => {
   it('picks the source that matches the recorded delivery mode', async () => {
     for (const fixture of (await loadFixtures()).filter((f) => f.isErrorCase !== true)) {
       const reading = read(fixture.result);
-      const expected = fixture.delivery === 'structured' ? 'structuredContent' : 'jsonEnvelope';
+      // `delivery` records what came down the wire; the reader's choice is a
+      // different question, because a response can carry both shapes. Where it
+      // does, structuredContent wins — it is the payload already unwrapped.
+      const expected =
+        fixture.result.structuredContent !== undefined ? 'structuredContent' : 'jsonEnvelope';
       expect(reading.source, `${fixture.domain}/${fixture.tool}`).toBe(expected);
     }
   });

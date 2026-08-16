@@ -284,11 +284,13 @@ describe('Food — coupons', () => {
   it('flags which coupons require online payment before the caller commits', async () => {
     h = await harness('food');
     await seedCart(h);
-    const result = expectOk<{ coupons: Array<{ code: string; requiresOnlinePayment: boolean }> }>(
-      await h.call('fetch_food_coupons', { addressId: HOME_ADDRESS_ID, restaurantId: MEGHANA_ID }),
-    );
-    expect(result.coupons.find((c) => c.code === 'UPIFIRST')?.requiresOnlinePayment).toBe(true);
-    expect(result.coupons.find((c) => c.code === 'TRYNEW')?.requiresOnlinePayment).toBe(false);
+    const result = expectOk<{
+      coupon_sections: Array<{ coupons: Array<{ code: string; requiresOnlinePayment: boolean }> }>;
+    }>(await h.call('fetch_food_coupons', { addressId: HOME_ADDRESS_ID, restaurantId: MEGHANA_ID }));
+    // Coupons live one level down, inside a section — re-measured 2026-08-16.
+    const coupons = result.coupon_sections.flatMap((section) => section.coupons);
+    expect(coupons.find((c) => c.code === 'UPIFIRST')?.requiresOnlinePayment).toBe(true);
+    expect(coupons.find((c) => c.code === 'TRYNEW')?.requiresOnlinePayment).toBe(false);
   });
 });
 

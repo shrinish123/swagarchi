@@ -3,18 +3,14 @@
   "isErrorCase": false,
   "tool": "get_orders",
   "domain": "instamart",
-  "recordedAt": "2026-08-09",
+  "recordedAt": "2026-08-16",
   "request": {},
-  "delivery": "structured",
+  "delivery": "envelope",
   "result": {
     "content": [
       {
         "type": "text",
-        "text": "Found 0 orders from the last 15 days. Each order includes full tracking details."
-      },
-      {
-        "type": "text",
-        "text": "{\n  \"orders\": [],\n  \"hasMore\": false\n}"
+        "text": "{\n  \"success\": true,\n  \"data\": {\n    \"orders\": [],\n    \"hasMore\": false\n  },\n  \"message\": \"Found 0 orders from the last 15 days. Each order includes full tracking details.\"\n}"
       }
     ],
     "structuredContent": {

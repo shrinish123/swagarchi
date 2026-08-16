@@ -3,7 +3,7 @@
   "isErrorCase": false,
   "tool": "get_food_cart",
   "domain": "food",
-  "recordedAt": "2026-08-09",
+  "recordedAt": "2026-08-16",
   "request": {
     "addressId": "addr_fixture_01"
   },

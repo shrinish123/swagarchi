@@ -143,10 +143,32 @@ export interface Finding {
   severity: 'high' | 'medium' | 'low';
 }
 
+/**
+ * Severity tracks how much a SINGLE live sample can actually prove.
+ *
+ * One request proves **presence**, never **absence**. If live returned a field,
+ * that field exists; if it did not, the field may simply be conditional — on
+ * the query, the account, the catalogue, or which variant of the tool ran.
+ *
+ * `FICTIONAL_IN_MOCK` used to be `high`, which had it exactly backwards: it is
+ * the one finding built entirely on absence. On 2026-08-16 it cried wolf three
+ * times in a single session — `subcategories` (real, on 2 of 20 live menu
+ * categories), `similarProducts` (real, appears for "paneer" and not for
+ * "milk"), and five `search_menu` fields (the probe happened to hit the
+ * scoped variant, which returns a different shape). Acting on it would have
+ * deleted three correctly-modelled behaviours.
+ *
+ * So it is `medium`: worth investigating with more samples, never worth
+ * failing a build on. `TYPE_MISMATCH` stays `high` because both sides had the
+ * field and disagreed about its type — that is provable from one sample, and
+ * it is the one that actually breaks parsing.
+ */
 const SEVERITY: Record<FindingKind, Finding['severity']> = {
-  FICTIONAL_IN_MOCK: 'high',
   TYPE_MISMATCH: 'high',
+  // Live returned it and we do not model it — presence, so strong evidence.
   MISSING_IN_MOCK: 'medium',
+  // Live did not return it in THIS sample — absence, so weak evidence.
+  FICTIONAL_IN_MOCK: 'medium',
   OPTIONALITY_MISMATCH: 'low',
 };
 

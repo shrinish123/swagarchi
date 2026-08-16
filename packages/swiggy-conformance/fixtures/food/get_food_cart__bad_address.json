@@ -3,7 +3,7 @@
   "isErrorCase": true,
   "tool": "get_food_cart",
   "domain": "food",
-  "recordedAt": "2026-08-09",
+  "recordedAt": "2026-08-16",
   "request": {
     "addressId": "not-a-real-address"
   },
@@ -12,7 +12,7 @@
     "content": [
       {
         "type": "text",
-        "text": "Address with ID not-a-real-address not found\nReport ID: ERR-MSM1M3T2-0Y0A\nSomething went wrong. If this persists, quote report ID: ERR-MSM1M3T2-0Y0A when contacting support at mcp-support@swiggy.in."
+        "text": "Address with ID not-a-real-address not found\nReport ID: ERR-MSVMAD1K-VOU0\nSomething went wrong. If this persists, quote report ID: ERR-MSVMAD1K-VOU0 when contacting support at mcp-support@swiggy.in."
       }
     ],
     "structuredContent": {},

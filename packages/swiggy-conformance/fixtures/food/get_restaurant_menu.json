@@ -3,259 +3,319 @@
   "isErrorCase": false,
   "tool": "get_restaurant_menu",
   "domain": "food",
-  "recordedAt": "2026-08-09",
+  "recordedAt": "2026-08-16",
   "request": {
     "addressId": "addr_fixture_01",
-    "restaurantId": "866575"
+    "restaurantId": "1193792"
   },
   "delivery": "structured",
   "result": {
     "content": [
       {
         "type": "text",
-        "text": "Menu for Biryani By Kilo (ID: 866575) [image: https://media-assets.swiggy.com/swiggy/image/upload/RX_THUMBNAIL/IMAGES/VENDOR/2026/7/28/2555c87e-a37f-41c4-b293-609cad007673_866575.jpg]\nPage 1 — 5 of 14 categories. Use page=2 for more.\n\n## Minimum 50% off\n  - Chicken Tikka Roll — ₹299 | Non-veg, Bestseller, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/4/9/d37a3d87-b140-4cb3-958f-3f0188f85290_7bddde25-ec21-4c59-bbe2-becdb8abb0b4.jpg] (ID: 176039374)\n  - Paneer Tikka Roll — ₹299 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/4/9/5202a2cf-f34d-4774-a4ec-c27fb40397ba_08c20ba2-51c5-4f0c-84ff-222516a06e0e.jpg] (ID: 176039375)\n  - Chicken Seekh Roll — ₹299 | Non-veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/4/9/a92782c7-fdf6-4e0d-bb4d-487aeea1a764_f7e966cc-e8fa-40da-8bb0-b60aea9dff8b.jpg] (ID: 158654522)\n## Items starting at 200\n  - Veg Sattvik Biryani — ₹399 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/7/28/0e480d3b-c367-4bfa-8e37-79ca72b2b551_83e0309e-5efa-44cc-965b-a892f7aafe32.jpeg] (ID: 206262419)\n  - Paneer Sattvik Biryani — ₹419 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/7/28/67a96b69-d873-46c1-ab92-83e39dc88e94_057d19a1-b752-4f3d-a564-6a3592fd1462.jpeg] (ID: 206262420)\n## Recommended\n  - Veg Hyderabadi Dum Biryani [1/2 Kg] Serves 1-2 — ₹399 | Veg, Bestseller, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/21/783dca91-47a2-4bd3-a2ce-ddc33ac3988d_c2caded3-25db-4c2d-befa-b087ffbab4ce.jpg] (ID: 137926710)\n  - Kathal  Dum Biryani [1/2 Kg] Serves 1-2 — ₹469 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/16/0c7c4d42-7f6e-4a01-93a5-efa49fb52b5c_9a70b148-6701-4f30-ba5c-7ec0818eea49.jpg] (ID: 206520475)\n  - Paneer  Dum Biryani [1/2 Kg] Serves 1-2 — ₹419 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/16/ae7ce08f-4c9d-468f-9272-b472de9ed8c9_8652677a-6743-41f2-938b-ad6f0bb39d29.jpg] (ID: 206520474)\n  - Veg Hyderabadi Dum Biryani - [1kg] Serves 2-3 — ₹699 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/21/200573fe-e08d-4f36-aaa8-5c68cef59d95_fcfbfd41-465e-491c-861c-17a6faa92525.jpg] (ID: 206520483)\n  - Paneer 65 Biryani [1/2 Kg] — ₹439 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/16/f1f8ed9c-5594-43d1-8b58-3e54781be350_a055c327-5a05-47e9-922b-c7d56d88665b.jpg] (ID: 175066402)\n  - Soya Chaap Dum Biryani [1/2 Kg] — ₹459 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/5/20/25e3f730-f808-4ccd-afa0-7eda716b0022_dbfa8ac1-1654-4333-acd5-0809dd872e56.jpg_compressed] (ID: 137926722)\n  - Veg Galouti Kebab [6 Pcs] — ₹329 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/21/af48c4ed-b551-4eaa-9051-1b5af17e5969_8698b10e-b2b0-4ac9-9cd4-95fdcef1862f.jpg] (ID: 206520486)\n  - Paneer Tikka Roll — ₹299 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/4/9/5202a2cf-f34d-4774-a4ec-c27fb40397ba_08c20ba2-51c5-4f0c-84ff-222516a06e0e.jpg] (ID: 176039375)\n  - Veg Platter — ₹649 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/21/f97df4e0-1303-4034-90b2-9dd729e1223f_87f00e67-f262-4e45-aaf5-0161c36a7a7d.jpg] (ID: 184982391)\n  - Crispy Corn Stick [6 Pcs] — ₹299 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/16/24bbb6e7-8213-4ed8-9709-6978797b3bb0_547a86d0-23a3-4258-b9fd-ff167e39a5ca.jpg] (ID: 206520487)\n## No-onion, No-garlic Sattvik Biryanis\n  - Veg Sattvik Biryani — ₹399 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/7/28/0e480d3b-c367-4bfa-8e37-79ca72b2b551_83e0309e-5efa-44cc-965b-a892f7aafe32.jpeg] (ID: 206262419)\n  - Paneer Sattvik Biryani — ₹419 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/7/28/67a96b69-d873-46c1-ab92-83e39dc88e94_057d19a1-b752-4f3d-a564-6a3592fd1462.jpeg] (ID: 206262420)\n## Hyderabadi Biryani (Single Portion)\n  - Veg Hyderabadi Biryani - Single Portion — ₹249 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/11/6/776146f4-5b0b-4a35-842a-4fd6732b63b7_44c44867-ac1e-43a3-855e-bbcbea5c3e44.jpg_compressed] (ID: 137926646)\n  - Chicken Hyderabadi Boneless Biryani - Single Portion — ₹329 | Non-veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/11/6/b075f584-7ff5-4192-8658-1e16c688543a_c20a418a-3c07-4a27-a05a-141d227c2c8d.jpg_compressed] (ID: 137926643)\n\nTo order an item, use search_menu with the item name and restaurantId to get full customization details."
+        "text": "Menu for Dum Biryani by Punjabi Angithi (ID: 1193792) [image: https://media-assets.swiggy.com/swiggy/image/upload/RX_THUMBNAIL/IMAGES/VENDOR/2025/9/2/147698cc-f4be-4f91-b037-5e30961151f5_1193792.jpg]\nPage 1 — 5 of 13 categories. Use page=2 for more.\n\n## 99 Store\n  - Spring Roll [10 Pieces] — ₹189 | Veg, has addons (ID: 181605476)\n## Minimum 50% off\n  - Plain Dum Biryani — ₹299 | Veg, has variants, has addons (ID: 181605418)\n  - Potato Dum Biryani — ₹329 | Veg, has variants, has addons (ID: 181605419)\n  - Chaap Tikka Dum Biryani — ₹329 | Veg, Bestseller, has variants, has addons (ID: 181605422)\n  - Chilly Soya Chaap Tikka Dum Biryani — ₹339 | Veg, Bestseller, has variants, has addons (ID: 181605423)\n  - Vegetable Subz Dum Biryani — ₹359 | Veg, Bestseller, has variants, has addons (ID: 181605420)\n  - Paneer Tikka Dum Biryani — ₹369 | Veg, Bestseller, has variants, has addons (ID: 181605421)\n  - Matki Chaap Tikka Dum Biryani (serves 1-2) — ₹729 | Veg, has addons (ID: 181605424)\n  - Matki Vegetable Dum Biryani (serves 1-2) — ₹729 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/8/6/df584c26-ce79-47ed-8330-c5f77cbf1d4f_42f59a8b-de2c-4530-8358-7d67f18070bc.JPG] (ID: 181605426)\n  - Matki Chilly Chaap Tikka Dum Biryani — ₹729 | Veg, Bestseller, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/9/19/87bb44e7-b483-4f17-abc9-805eabe13067_ac303074-5d42-47c0-a118-72264a789df0.JPG] (ID: 182469143)\n  - Matki Paneer Tikka Dum Biryani (serves 1-2) — ₹749 | Veg, Bestseller, has addons (ID: 181605425)\n## Recommended\n  - Matki Vegetable Dum Biryani (serves 1-2) — ₹729 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/8/6/df584c26-ce79-47ed-8330-c5f77cbf1d4f_42f59a8b-de2c-4530-8358-7d67f18070bc.JPG] (ID: 181605426)\n  - Paneer Lababdar — ₹239 | Veg, has variants, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/5/2/47f810bb-d221-43c1-b036-1ec379c95b88_697e495d-17fc-48ab-a256-7da904af8f7f.jpeg] (ID: 181605438)\n  - Tandoori Maharaja Party Box — ₹899 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/12/15/89af1679-c1aa-4882-8e82-766da1464aa7_6a733e5b-074d-4148-8f33-2e342a48fb87.jpeg] (ID: 189344469)\n  - Chinese Maharja Party Box — ₹899 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/12/15/32cdf544-10f0-4a71-88d5-17307bd7a492_12402206-4201-4dab-9b5b-bcec40c618f0.jpeg] (ID: 189344467)\n  - Matki Chilly Chaap Tikka Dum Biryani — ₹729 | Veg, Bestseller, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/9/19/87bb44e7-b483-4f17-abc9-805eabe13067_ac303074-5d42-47c0-a118-72264a789df0.JPG] (ID: 182469143)\n  - Angithi Spl. Handi Chaap — ₹262 | Veg, has variants, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/5/2/733ca757-2e6a-4790-9e7c-79c5d629fd75_4790fdf6-d0e6-40ec-ab32-a0988dbb551a.jpeg] (ID: 181605452)\n  - Paneer Butter Masala — ₹239 | Veg, has variants, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/5/2/fba19d7f-8742-4e04-9dea-6ce0179a2d24_01951445-f962-40a6-ae1e-28a65918539e.jpeg] (ID: 181605437)\n  - Tawa Paneer Masala — ₹329 | Veg, has variants, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/5/2/15cb8bea-7ad1-4ec7-9736-9e5b31829cda_6dd3a784-e668-42fb-8a5b-a8e4ef94c8bb.jpeg] (ID: 181605445)\n  - Angithi Special Handi Paneer — ₹239 | Veg, has variants, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/5/2/501c14cd-9602-473c-aa66-a2ac489e7762_709504b3-79b9-47c0-baa9-dfa6f6f2c7af.jpeg] (ID: 181605441)\n  - Kadhai Paneer — ₹239 | Veg, has variants, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/5/2/a622911e-f7fd-42d3-986c-d6fd14f30768_03e64fb3-b9b5-437d-a2db-9d9017388296.jpeg] (ID: 181605436)\n## Festival Party Packs\n  - Chinese Maharja Party Box — ₹899 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/12/15/32cdf544-10f0-4a71-88d5-17307bd7a492_12402206-4201-4dab-9b5b-bcec40c618f0.jpeg] (ID: 189344467)\n  - Tandoori Maharaja Party Box — ₹899 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/12/15/89af1679-c1aa-4882-8e82-766da1464aa7_6a733e5b-074d-4148-8f33-2e342a48fb87.jpeg] (ID: 189344469)\n## Dum Biryani In Matki\n  - Matki Chaap Tikka Dum Biryani (serves 1-2) — ₹729 | Veg, has addons (ID: 181605424)\n  - Matki Paneer Tikka Dum Biryani (serves 1-2) — ₹749 | Veg, Bestseller, has addons (ID: 181605425)\n  - Matki Vegetable Dum Biryani (serves 1-2) — ₹729 | Veg, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/8/6/df584c26-ce79-47ed-8330-c5f77cbf1d4f_42f59a8b-de2c-4530-8358-7d67f18070bc.JPG] (ID: 181605426)\n  - Matki Chilly Chaap Tikka Dum Biryani — ₹729 | Veg, Bestseller, has addons [image: https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/9/19/87bb44e7-b483-4f17-abc9-805eabe13067_ac303074-5d42-47c0-a118-72264a789df0.JPG] (ID: 182469143)\n\nTo order an item, use search_menu with the item name and restaurantId to get full customization details."
       }
     ],
     "structuredContent": {
       "restaurant": {
-        "id": "866575",
-        "name": "Biryani By Kilo",
-        "city": "Delhi",
-        "areaName": "Mayur Vihar",
+        "id": "1193792",
+        "name": "Dum Biryani by Punjabi Angithi",
+        "city": "Region9 1",
+        "areaName": "Region8 18",
         "cuisines": [
           "Biryani",
-          "Hyderabadi"
+          "Tandoor"
         ],
-        "avgRating": 4.3,
-        "avgRatingString": "4.3",
-        "totalRatingsString": "1.9K+ ratings",
-        "costForTwoMessage": "₹700 for two",
+        "avgRating": 4,
+        "avgRatingString": "4.0",
+        "totalRatingsString": "43 ratings",
+        "costForTwoMessage": "₹300 for two",
         "isOpen": true,
-        "deliveryTime": 51,
-        "slaString": "50-60 MINS",
-        "address": "First floor plot no-230, khasra no-20 Patparganj, Mayur Vihar-1, East New Delhi, Delhi 110091",
-        "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/RX_THUMBNAIL/IMAGES/VENDOR/2026/7/28/2555c87e-a37f-41c4-b293-609cad007673_866575.jpg"
+        "deliveryTime": 24,
+        "slaString": "20-25 MINS",
+        "address": "A -102, Region8 4 Region9 ,Region9 CITY ZONE-1,Gautam Buddha Nagar ,Region10 Region6-201301",
+        "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/RX_THUMBNAIL/IMAGES/VENDOR/2025/9/2/147698cc-f4be-4f91-b037-5e30961151f5_1193792.jpg"
       },
       "categories": [
+        {
+          "title": "99 Store",
+          "categoryId": "1234567",
+          "items": [
+            {
+              "id": "181605476",
+              "name": "Spring Roll [10 Pieces]",
+              "description": "A delight for delhi-ites! Golden fried rolls stuffed with garden fresh vegetables served with a hot ...",
+              "price": 189,
+              "inStock": 1,
+              "isVeg": true,
+              "hasVariants": false,
+              "hasAddons": true
+            }
+          ],
+          "totalItems": 1,
+          "hasMoreItems": false
+        },
         {
           "title": "Minimum 50% off",
           "categoryId": "0",
           "items": [
             {
-              "id": "176039374",
-              "name": "Chicken Tikka Roll",
-              "description": "Serves 1 | succulent chicken tikka wrapped in flaky paratha with laccha pyaaz & flavourful chutney. ",
+              "id": "181605418",
+              "name": "Plain Dum Biryani",
+              "description": "(Served with Raita or Gravy) A yleaf-scented Dum flavoured biriyani rice mixed with signature spice ...",
               "price": 299,
               "inStock": 1,
-              "isVeg": false,
+              "isVeg": true,
+              "hasVariants": true,
+              "hasAddons": true
+            },
+            {
+              "id": "181605419",
+              "name": "Potato Dum Biryani",
+              "description": "(Served with Raita or Gravy) Potato Dum Biryani features tender, spiced potatoes layered with fragra...",
+              "price": 329,
+              "inStock": 1,
+              "isVeg": true,
+              "hasVariants": true,
+              "hasAddons": true
+            },
+            {
+              "id": "181605422",
+              "name": "Chaap Tikka Dum Biryani",
+              "description": "(Served with Raita or Gravy) Soya Chaap Dum Biryani features marinated soya chaap and fragrant basma...",
+              "price": 329,
+              "inStock": 1,
+              "isVeg": true,
               "isBestseller": true,
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/4/9/d37a3d87-b140-4cb3-958f-3f0188f85290_7bddde25-ec21-4c59-bbe2-becdb8abb0b4.jpg",
-              "hasVariants": false,
+              "hasVariants": true,
               "hasAddons": true
             },
             {
-              "id": "176039375",
-              "name": "Paneer Tikka Roll",
-              "description": "Serves 1 | juicy paneer tikka wrapped in flaky paratha with crunchy laccha pyaaz & tangy chutney. ",
-              "price": 299,
+              "id": "181605423",
+              "name": "Chilly Soya Chaap Tikka Dum Biryani",
+              "description": "(Served with Raita or Gravy) Chilly Chaap Dum Biryani combines spicy, marinated soya chaap and fragr...",
+              "price": 339,
               "inStock": 1,
               "isVeg": true,
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/4/9/5202a2cf-f34d-4774-a4ec-c27fb40397ba_08c20ba2-51c5-4f0c-84ff-222516a06e0e.jpg",
+              "isBestseller": true,
+              "hasVariants": true,
+              "hasAddons": true
+            },
+            {
+              "id": "181605420",
+              "name": "Vegetable Subz Dum Biryani",
+              "description": "(Served with Raita or Gravy) Vegetable Dum Biryani is a fragrant, layered rice dish made with basmat...",
+              "price": 359,
+              "inStock": 1,
+              "isVeg": true,
+              "isBestseller": true,
+              "hasVariants": true,
+              "hasAddons": true
+            },
+            {
+              "id": "181605421",
+              "name": "Paneer Tikka Dum Biryani",
+              "description": "(Served with Raita or Gravy) Paneer Tikka Dum Biryani combines marinated, smoky paneer tikka with ar...",
+              "price": 369,
+              "inStock": 1,
+              "isVeg": true,
+              "isBestseller": true,
+              "hasVariants": true,
+              "hasAddons": true
+            },
+            {
+              "id": "181605424",
+              "name": "Matki Chaap Tikka Dum Biryani (serves 1-2)",
+              "description": "Matki Chaap Tikka Dum Biryani is a flavorful mix of spiced matki  and chaap (soy or plant-based prot...",
+              "price": 729,
+              "inStock": 1,
+              "isVeg": true,
               "hasVariants": false,
               "hasAddons": true
             },
             {
-              "id": "158654522",
-              "name": "Chicken Seekh Roll",
-              "description": "Serves 1 | tender chicken seekh kebab rolled in flaky paratha with laccha pyaaz & spicy chutney. ",
-              "price": 299,
+              "id": "181605426",
+              "name": "Matki Vegetable Dum Biryani (serves 1-2)",
+              "description": "Matki Vegetable Dum Biryani blends spiced matki  with mixed vegetables and aromatic basmati rice. Pa...",
+              "price": 729,
               "inStock": 1,
-              "isVeg": false,
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/4/9/a92782c7-fdf6-4e0d-bb4d-487aeea1a764_f7e966cc-e8fa-40da-8bb0-b60aea9dff8b.jpg",
+              "isVeg": true,
+              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/8/6/df584c26-ce79-47ed-8330-c5f77cbf1d4f_42f59a8b-de2c-4530-8358-7d67f18070bc.JPG",
+              "hasVariants": false,
+              "hasAddons": true
+            },
+            {
+              "id": "182469143",
+              "name": "Matki Chilly Chaap Tikka Dum Biryani",
+              "description": "Matki Chilly Chaap Tikka Dum Biryani is a spicy, flavorful biryani featuring tender soya chaap tikka...",
+              "price": 729,
+              "inStock": 1,
+              "isVeg": true,
+              "isBestseller": true,
+              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/9/19/87bb44e7-b483-4f17-abc9-805eabe13067_ac303074-5d42-47c0-a118-72264a789df0.JPG",
+              "hasVariants": false,
+              "hasAddons": true
+            },
+            {
+              "id": "181605425",
+              "name": "Matki Paneer Tikka Dum Biryani (serves 1-2)",
+              "description": "Matki Paneer Tikka Dum Biryani is a rich blend of spiced matki  and paneer cubes marinated in tikka ...",
+              "price": 749,
+              "inStock": 1,
+              "isVeg": true,
+              "isBestseller": true,
               "hasVariants": false,
               "hasAddons": true
             }
           ],
-          "totalItems": 3,
-          "hasMoreItems": false
-        },
-        {
-          "title": "Items starting at 200",
-          "categoryId": "123456",
-          "items": [
-            {
-              "id": "206262419",
-              "name": "Veg Sattvik Biryani",
-              "description": "1/2 kg | serves 1 | a pure, no onion-no garlic vegetable biryani slow-cooked with fragrant spices an...",
-              "price": 399,
-              "inStock": 1,
-              "isVeg": true,
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/7/28/0e480d3b-c367-4bfa-8e37-79ca72b2b551_83e0309e-5efa-44cc-965b-a892f7aafe32.jpeg",
-              "hasVariants": false,
-              "hasAddons": true
-            },
-            {
-              "id": "206262420",
-              "name": "Paneer Sattvik Biryani",
-              "description": "1/2 kg | serves 1 | soft paneer cubes slow-cooked with aromatic long-grain rice and fragrant spices,...",
-              "price": 419,
-              "inStock": 1,
-              "isVeg": true,
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/7/28/67a96b69-d873-46c1-ab92-83e39dc88e94_057d19a1-b752-4f3d-a564-6a3592fd1462.jpeg",
-              "hasVariants": false,
-              "hasAddons": true
-            }
-          ],
-          "totalItems": 2,
+          "totalItems": 10,
           "hasMoreItems": false
         },
         {
           "title": "Recommended",
           "items": [
             {
-              "id": "137926710",
-              "name": "Veg Hyderabadi Dum Biryani [1/2 Kg] Serves 1-2",
-              "description": "1/2 kg | serves 1-2 | fresh seasonal vegetables marinated in bbk spices, layered with basmati rice a...",
-              "price": 399,
+              "id": "181605426",
+              "name": "Matki Vegetable Dum Biryani (serves 1-2)",
+              "description": "Matki Vegetable Dum Biryani blends spiced matki  with mixed vegetables and aromatic basmati rice. Pa...",
+              "price": 729,
+              "inStock": 1,
+              "isVeg": true,
+              "rating": "4.3",
+              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/8/6/df584c26-ce79-47ed-8330-c5f77cbf1d4f_42f59a8b-de2c-4530-8358-7d67f18070bc.JPG",
+              "hasVariants": false,
+              "hasAddons": true
+            },
+            {
+              "id": "181605438",
+              "name": "Paneer Lababdar",
+              "description": "Combination of cottage cheese and exotic gravy made from tomato puree, chopped onions, cashew nuts a...",
+              "price": 239,
+              "inStock": 1,
+              "isVeg": true,
+              "rating": "3.5",
+              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/5/2/47f810bb-d221-43c1-b036-1ec379c95b88_697e495d-17fc-48ab-a256-7da904af8f7f.jpeg",
+              "hasVariants": true,
+              "hasAddons": true
+            },
+            {
+              "id": "189344469",
+              "name": "Tandoori Maharaja Party Box",
+              "description": "The Tandoor Maharaja Party Box lets you choose any four premium tandoori delights, including juicy T...",
+              "price": 899,
+              "inStock": 1,
+              "isVeg": true,
+              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/12/15/89af1679-c1aa-4882-8e82-766da1464aa7_6a733e5b-074d-4148-8f33-2e342a48fb87.jpeg",
+              "hasVariants": false,
+              "hasAddons": true
+            },
+            {
+              "id": "189344467",
+              "name": "Chinese Maharja Party Box",
+              "description": "The Chinese Maharaja Party Box offers a flavorful feast with your choice of four favourites, includi...",
+              "price": 899,
+              "inStock": 1,
+              "isVeg": true,
+              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/12/15/32cdf544-10f0-4a71-88d5-17307bd7a492_12402206-4201-4dab-9b5b-bcec40c618f0.jpeg",
+              "hasVariants": false,
+              "hasAddons": true
+            },
+            {
+              "id": "182469143",
+              "name": "Matki Chilly Chaap Tikka Dum Biryani",
+              "description": "Matki Chilly Chaap Tikka Dum Biryani is a spicy, flavorful biryani featuring tender soya chaap tikka...",
+              "price": 729,
               "inStock": 1,
               "isVeg": true,
               "isBestseller": true,
-              "rating": "4.4",
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/21/783dca91-47a2-4bd3-a2ce-ddc33ac3988d_c2caded3-25db-4c2d-befa-b087ffbab4ce.jpg",
+              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/9/19/87bb44e7-b483-4f17-abc9-805eabe13067_ac303074-5d42-47c0-a118-72264a789df0.JPG",
               "hasVariants": false,
               "hasAddons": true
             },
             {
-              "id": "206520475",
-              "name": "Kathal  Dum Biryani [1/2 Kg] Serves 1-2",
-              "description": "1/2 kg | serves 1-2 | fresh jackfruit pieces marinated in bbk spices, layered with rice and dum-cook...",
-              "price": 469,
-              "inStock": 1,
-              "isVeg": true,
-              "rating": "4.0",
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/16/0c7c4d42-7f6e-4a01-93a5-efa49fb52b5c_9a70b148-6701-4f30-ba5c-7ec0818eea49.jpg",
-              "hasVariants": false,
-              "hasAddons": true
-            },
-            {
-              "id": "206520474",
-              "name": "Paneer  Dum Biryani [1/2 Kg] Serves 1-2",
-              "description": "1/2 kg | serves 1-2 | paneer marinated in bbk spices, layered with long-grain basmati rice and dum-c...",
-              "price": 419,
-              "inStock": 1,
-              "isVeg": true,
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/16/ae7ce08f-4c9d-468f-9272-b472de9ed8c9_8652677a-6743-41f2-938b-ad6f0bb39d29.jpg",
-              "hasVariants": false,
-              "hasAddons": true
-            },
-            {
-              "id": "206520483",
-              "name": "Veg Hyderabadi Dum Biryani - [1kg] Serves 2-3",
-              "description": "1 kg | serves 2-3 | fresh seasonal veggies marinated in bbk spices, layered with rice and slow-cooke...",
-              "price": 699,
-              "inStock": 1,
-              "isVeg": true,
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/21/200573fe-e08d-4f36-aaa8-5c68cef59d95_fcfbfd41-465e-491c-861c-17a6faa92525.jpg",
-              "hasVariants": false,
-              "hasAddons": true
-            },
-            {
-              "id": "175066402",
-              "name": "Paneer 65 Biryani [1/2 Kg]",
-              "description": "1/2 kg | serves 1-2 | spicy & tangy paneer 65 layered with basmati rice, dum-cooked in handi for a r...",
-              "price": 439,
-              "inStock": 1,
-              "isVeg": true,
-              "rating": "3.8",
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/16/f1f8ed9c-5594-43d1-8b58-3e54781be350_a055c327-5a05-47e9-922b-c7d56d88665b.jpg",
-              "hasVariants": false,
-              "hasAddons": true
-            },
-            {
-              "id": "137926722",
-              "name": "Soya Chaap Dum Biryani [1/2 Kg]",
-              "description": "1/2 kg | serves 1-2 | 8 pcs soya chaap + 1 aloo (cut in 4 pcs) | tender soya chaap & potato marinate...",
-              "price": 459,
-              "inStock": 1,
-              "isVeg": true,
-              "rating": "4.6",
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/5/20/25e3f730-f808-4ccd-afa0-7eda716b0022_dbfa8ac1-1654-4333-acd5-0809dd872e56.jpg_compressed",
-              "hasVariants": false,
-              "hasAddons": true
-            },
-            {
-              "id": "206520486",
-              "name": "Veg Galouti Kebab [6 Pcs]",
-              "description": "6 pcs | lucknowi-style vegetarian galoutis made with ground vegetables and spices, served with lacch...",
-              "price": 329,
-              "inStock": 1,
-              "isVeg": true,
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/21/af48c4ed-b551-4eaa-9051-1b5af17e5969_8698b10e-b2b0-4ac9-9cd4-95fdcef1862f.jpg",
-              "hasVariants": false,
-              "hasAddons": true
-            },
-            {
-              "id": "176039375",
-              "name": "Paneer Tikka Roll",
-              "description": "Serves 1 | juicy paneer tikka wrapped in flaky paratha with crunchy laccha pyaaz & tangy chutney. ",
-              "price": 299,
-              "inStock": 1,
-              "isVeg": true,
-              "rating": "4.4",
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/4/9/5202a2cf-f34d-4774-a4ec-c27fb40397ba_08c20ba2-51c5-4f0c-84ff-222516a06e0e.jpg",
-              "hasVariants": false,
-              "hasAddons": true
-            },
-            {
-              "id": "184982391",
-              "name": "Veg Platter",
-              "description": "Serves 2 | a mix of paneer tikka (4 pcs) + veg galouti (4 pcs) + crispy corn stick (3 pcs) + chaap m...",
-              "price": 649,
+              "id": "181605452",
+              "name": "Angithi Spl. Handi Chaap",
+              "description": "Soyabean chops tossed with fresh veggies, infused with indian spices & cooked to perfection in handi",
+              "price": 262,
               "inStock": 1,
               "isVeg": true,
               "rating": "5.0",
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/21/f97df4e0-1303-4034-90b2-9dd729e1223f_87f00e67-f262-4e45-aaf5-0161c36a7a7d.jpg",
-              "hasVariants": false,
+              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/5/2/733ca757-2e6a-4790-9e7c-79c5d629fd75_4790fdf6-d0e6-40ec-ab32-a0988dbb551a.jpeg",
+              "hasVariants": true,
               "hasAddons": true
             },
             {
-              "id": "206520487",
-              "name": "Crispy Corn Stick [6 Pcs]",
-              "description": "6 pcs | sweet corn blended with paneer, potato and chef�s spices, coated in crumbs and served on woo...",
-              "price": 299,
+              "id": "181605437",
+              "name": "Paneer Butter Masala",
+              "description": "Cottage cheese cooked in a rich tomato gravy and tempered with butter",
+              "price": 239,
               "inStock": 1,
               "isVeg": true,
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/16/24bbb6e7-8213-4ed8-9709-6978797b3bb0_547a86d0-23a3-4258-b9fd-ff167e39a5ca.jpg",
-              "hasVariants": false,
+              "rating": "3.0",
+              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/5/2/fba19d7f-8742-4e04-9dea-6ce0179a2d24_01951445-f962-40a6-ae1e-28a65918539e.jpeg",
+              "hasVariants": true,
+              "hasAddons": true
+            },
+            {
+              "id": "181605445",
+              "name": "Tawa Paneer Masala",
+              "description": "Semi-dry cottage cheese tossed with onion, tomato and finished in a pan with butter in gravy",
+              "price": 329,
+              "inStock": 1,
+              "isVeg": true,
+              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/5/2/15cb8bea-7ad1-4ec7-9736-9e5b31829cda_6dd3a784-e668-42fb-8a5b-a8e4ef94c8bb.jpeg",
+              "hasVariants": true,
+              "hasAddons": true
+            },
+            {
+              "id": "181605441",
+              "name": "Angithi Special Handi Paneer",
+              "description": "Handi paneer is a popular and flavorful Indian dish made with paneer (Indian cottage cheese) cooked ...",
+              "price": 239,
+              "inStock": 1,
+              "isVeg": true,
+              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/5/2/501c14cd-9602-473c-aa66-a2ac489e7762_709504b3-79b9-47c0-baa9-dfa6f6f2c7af.jpeg",
+              "hasVariants": true,
+              "hasAddons": true
+            },
+            {
+              "id": "181605436",
+              "name": "Kadhai Paneer",
+              "description": "Fingers of cottage cheese with tomato, capsicum, and green chilies tossed in kadhai masala",
+              "price": 239,
+              "inStock": 1,
+              "isVeg": true,
+              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/5/2/a622911e-f7fd-42d3-986c-d6fd14f30768_03e64fb3-b9b5-437d-a2db-9d9017388296.jpeg",
+              "hasVariants": true,
               "hasAddons": true
             }
           ],
-          "totalItems": 20,
+          "totalItems": 13,
           "hasMoreItems": true
         },
         {
-          "title": "No-onion, No-garlic Sattvik Biryanis",
-          "categoryId": "78073609",
+          "title": "Festival Party Packs",
+          "categoryId": "69868953",
           "items": [
             {
-              "id": "206262419",
-              "name": "Veg Sattvik Biryani",
-              "description": "1/2 kg | serves 1 | a pure, no onion-no garlic vegetable biryani slow-cooked with fragrant spices an...",
-              "price": 399,
+              "id": "189344467",
+              "name": "Chinese Maharja Party Box",
+              "description": "The Chinese Maharaja Party Box offers a flavorful feast with your choice of four favourites, includi...",
+              "price": 899,
               "inStock": 1,
               "isVeg": true,
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/7/28/0e480d3b-c367-4bfa-8e37-79ca72b2b551_83e0309e-5efa-44cc-965b-a892f7aafe32.jpeg",
+              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/12/15/32cdf544-10f0-4a71-88d5-17307bd7a492_12402206-4201-4dab-9b5b-bcec40c618f0.jpeg",
               "hasVariants": false,
               "hasAddons": true
             },
             {
-              "id": "206262420",
-              "name": "Paneer Sattvik Biryani",
-              "description": "1/2 kg | serves 1 | soft paneer cubes slow-cooked with aromatic long-grain rice and fragrant spices,...",
-              "price": 419,
+              "id": "189344469",
+              "name": "Tandoori Maharaja Party Box",
+              "description": "The Tandoor Maharaja Party Box lets you choose any four premium tandoori delights, including juicy T...",
+              "price": 899,
               "inStock": 1,
               "isVeg": true,
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/7/28/67a96b69-d873-46c1-ab92-83e39dc88e94_057d19a1-b752-4f3d-a564-6a3592fd1462.jpeg",
+              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/12/15/89af1679-c1aa-4882-8e82-766da1464aa7_6a733e5b-074d-4148-8f33-2e342a48fb87.jpeg",
               "hasVariants": false,
               "hasAddons": true
             }
@@ -264,39 +324,60 @@
           "hasMoreItems": false
         },
         {
-          "title": "Hyderabadi Biryani (Single Portion)",
-          "categoryId": "78073610",
+          "title": "Dum Biryani In Matki",
+          "categoryId": "67737101",
           "items": [
             {
-              "id": "137926646",
-              "name": "Veg Hyderabadi Biryani - Single Portion",
-              "description": "350 gms | serves 1 | fresh seasonal vegetables marinated in bbk spices, layered with basmati rice an...",
-              "price": 249,
+              "id": "181605424",
+              "name": "Matki Chaap Tikka Dum Biryani (serves 1-2)",
+              "description": "Matki Chaap Tikka Dum Biryani is a flavorful mix of spiced matki  and chaap (soy or plant-based prot...",
+              "price": 729,
               "inStock": 1,
               "isVeg": true,
-              "rating": "4.3",
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/11/6/776146f4-5b0b-4a35-842a-4fd6732b63b7_44c44867-ac1e-43a3-855e-bbcbea5c3e44.jpg_compressed",
               "hasVariants": false,
               "hasAddons": true
             },
             {
-              "id": "137926643",
-              "name": "Chicken Hyderabadi Boneless Biryani - Single Portion",
-              "description": "350 gms | serves 1 | juicy chicken marinated in bbk spices, layered with fragrant basmati rice and s...",
-              "price": 329,
+              "id": "181605425",
+              "name": "Matki Paneer Tikka Dum Biryani (serves 1-2)",
+              "description": "Matki Paneer Tikka Dum Biryani is a rich blend of spiced matki  and paneer cubes marinated in tikka ...",
+              "price": 749,
               "inStock": 1,
-              "isVeg": false,
+              "isVeg": true,
+              "isBestseller": true,
+              "hasVariants": false,
+              "hasAddons": true
+            },
+            {
+              "id": "181605426",
+              "name": "Matki Vegetable Dum Biryani (serves 1-2)",
+              "description": "Matki Vegetable Dum Biryani blends spiced matki  with mixed vegetables and aromatic basmati rice. Pa...",
+              "price": 729,
+              "inStock": 1,
+              "isVeg": true,
               "rating": "4.3",
-              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/11/6/b075f584-7ff5-4192-8658-1e16c688543a_c20a418a-3c07-4a27-a05a-141d227c2c8d.jpg_compressed",
+              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/8/6/df584c26-ce79-47ed-8330-c5f77cbf1d4f_42f59a8b-de2c-4530-8358-7d67f18070bc.JPG",
+              "hasVariants": false,
+              "hasAddons": true
+            },
+            {
+              "id": "182469143",
+              "name": "Matki Chilly Chaap Tikka Dum Biryani",
+              "description": "Matki Chilly Chaap Tikka Dum Biryani is a spicy, flavorful biryani featuring tender soya chaap tikka...",
+              "price": 729,
+              "inStock": 1,
+              "isVeg": true,
+              "isBestseller": true,
+              "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/9/19/87bb44e7-b483-4f17-abc9-805eabe13067_ac303074-5d42-47c0-a118-72264a789df0.JPG",
               "hasVariants": false,
               "hasAddons": true
             }
           ],
-          "totalItems": 2,
+          "totalItems": 4,
           "hasMoreItems": false
         }
       ],
-      "totalCategories": 14,
+      "totalCategories": 13,
       "page": 1,
       "pageSize": 5,
       "hasMore": true

@@ -32,6 +32,17 @@ export interface Substitution {
   replace: string;
   /** What kind of data this is — used in the recording summary. */
   label: string;
+  /**
+   * Match regardless of case.
+   *
+   * Set for place and name tokens, because the catalogue does not echo the
+   * account's own casing: an address reading "Sector 122" turns up in
+   * restaurant data as "SECTOR-122". The leak detector lowercases before it
+   * compares, so a case-sensitive substituter produced a deadlock — the
+   * detector could see the value the substituter had just failed to replace,
+   * and the recorder refused to write anything at all.
+   */
+  caseInsensitive?: boolean;
 }
 
 /** Values pulled out of live responses that identify the account holder. */
@@ -204,10 +215,10 @@ export function buildSubstitutions(facts: AccountFacts): Substitution[] {
   const subs: Substitution[] = [];
 
   // Longest-first so a longer string is replaced before any substring of it.
-  const add = (find: string, replace: string, label: string): void => {
+  const add = (find: string, replace: string, label: string, caseInsensitive = false): void => {
     if (find.length === 0) return;
     if (subs.some((s) => s.find === find)) return;
-    subs.push({ find, replace, label });
+    subs.push({ find, replace, label, ...(caseInsensitive ? { caseInsensitive } : {}) });
   };
 
   for (const [i, line] of facts.addressLines.entries()) {
@@ -233,7 +244,7 @@ export function buildSubstitutions(facts: AccountFacts): Substitution[] {
   // Finally, every distinctive name/place word — including where it appears in
   // catalogue data, which is geographically correlated with the account.
   for (const [i, token] of identifyingTokens(facts).entries()) {
-    add(token, `Region${i + 1}`, 'nameOrPlaceToken');
+    add(token, `Region${i + 1}`, 'nameOrPlaceToken', true);
   }
 
   return subs.sort((a, b) => b.find.length - a.find.length);
@@ -243,8 +254,17 @@ export function buildSubstitutions(facts: AccountFacts): Substitution[] {
 
 export function applyToString(text: string, subs: readonly Substitution[]): string {
   let out = text;
-  for (const sub of subs) out = out.split(sub.find).join(sub.replace);
+  for (const sub of subs) {
+    out = sub.caseInsensitive
+      ? out.replace(new RegExp(escapeRegExp(sub.find), 'gi'), sub.replace)
+      : out.split(sub.find).join(sub.replace);
+  }
   return out;
+}
+
+/** The find values come from live data, so they can contain regex metacharacters. */
+function escapeRegExp(literal: string): string {
+  return literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /** Deep copy with every string passed through the substitution map. */

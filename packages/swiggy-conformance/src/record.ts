@@ -60,15 +60,24 @@ function asTransport(t: unknown): Parameters<Client['connect']>[0] {
 }
 
 function deliveryOf(result: CallToolResult): Fixture['delivery'] {
-  if (result.structuredContent !== undefined) return 'structured';
+  // Envelope is checked FIRST, before `structuredContent`. It used to be the
+  // other way round, which was safe only while the two were mutually
+  // exclusive — and since 2026-08-16 they are not: an Instamart failure ships
+  // the envelope in the text block AND repeats it in `structuredContent`, so
+  // a structuredContent-first check labelled those fixtures 'structured' and
+  // hid the very mode they were recorded to demonstrate.
+  //
+  // A text block that parses to JSON carrying `success` is unambiguous;
+  // `structuredContent` present is not.
   const first = result.content?.[0];
   const text = first && first.type === 'text' ? first.text : '';
   try {
     const parsed = JSON.parse(text) as Record<string, unknown>;
     if (typeof parsed === 'object' && parsed !== null && 'success' in parsed) return 'envelope';
   } catch {
-    /* prose */
+    /* not JSON — prose or structured */
   }
+  if (result.structuredContent !== undefined) return 'structured';
   return 'prose';
 }
 

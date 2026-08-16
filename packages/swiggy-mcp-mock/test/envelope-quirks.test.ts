@@ -50,30 +50,54 @@ describe('delivery mode varies per tool — the headline finding', () => {
     expect(result.structuredContent).not.toHaveProperty('data');
   });
 
-  it('ships three Instamart tools as JSON envelope in text, with NO structuredContent', async () => {
+  it('splits delivery by outcome on three Instamart tools: structured success, envelope failure', async () => {
+    // The headline finding, as re-measured 2026-08-16. It used to be that
+    // these three shipped the JSON envelope for everything. Swiggy moved the
+    // success path to structuredContent and left failures on the envelope, so
+    // the mode is chosen per OUTCOME, not per tool — and a client that cached
+    // "search_products is an envelope tool" now reads success wrongly.
     h = await harness('instamart');
-    for (const tool of ['search_products', 'your_go_to_items', 'get_cart']) {
-      const args =
-        tool === 'get_cart' ? {} : { addressId: HOME_ADDRESS_ID, query: 'milk' };
-      const result = await h.raw(tool, args);
 
-      // Opposite of the Food tools above — same protocol, same session.
-      expect(result.structuredContent, `${tool} should have no structuredContent`).toBeUndefined();
+    for (const tool of ['search_products', 'your_go_to_items', 'get_cart']) {
+      const args = tool === 'get_cart' ? {} : { addressId: HOME_ADDRESS_ID, query: 'milk' };
+      const result = await h.raw(tool, args);
+      expect(result.structuredContent, `${tool} success should be structured`).toBeDefined();
+    }
+
+    // Failure on the same tools still carries the documented envelope as JSON
+    // text — no Report ID prose, unlike every Food tool.
+    //
+    // A *bad* address rather than a missing one: omitting a required argument
+    // is rejected by the schema at the protocol layer and never reaches the
+    // envelope renderer at all.
+    for (const tool of ['search_products', 'your_go_to_items']) {
+      const result = await h.raw(tool, { addressId: 'addr_does_not_exist', query: 'milk' });
+      expect(result.isError, `${tool} failure should set isError`).toBe(true);
       const parsed = JSON.parse((result.content?.[0] as { text: string }).text) as {
         success: boolean;
-        data: unknown;
+        error: { message: string };
       };
-      expect(parsed.success, `${tool} should carry the documented envelope`).toBe(true);
-      expect(parsed.data).toBeDefined();
+      expect(parsed.success, `${tool} failure should carry the envelope`).toBe(false);
+      expect(parsed.error.message).toBeTruthy();
     }
   });
 
-  it('mixes both modes within the Instamart server', () => {
-    // This is why a client cannot pick one strategy per server.
-    expect(deliveryFor('instamart', 'get_addresses')).toBe('structured');
-    expect(deliveryFor('instamart', 'search_products')).toBe('envelope');
-    expect(deliveryFor('instamart', 'get_orders')).toBe('structured');
-    expect(deliveryFor('instamart', 'get_cart')).toBe('envelope');
+  it('mixes modes within the Instamart server, and within a single tool', () => {
+    // Why a client cannot pick one strategy per server — or per tool.
+    // Re-measured 2026-08-16: the split is per SERVER, and per OUTCOME within
+    // it. Instamart sends the envelope AND a structured payload on success;
+    // on failure it repeats the whole envelope in structuredContent.
+    for (const tool of ['get_addresses', 'get_orders', 'search_products', 'get_cart']) {
+      expect(deliveryFor('instamart', tool), tool).toEqual({
+        success: 'both',
+        failure: 'envelopeBoth',
+      });
+    }
+    // Food is the other shape entirely, on the same protocol.
+    expect(deliveryFor('food', 'get_addresses')).toEqual({
+      success: 'structured',
+      failure: 'toolError',
+    });
   });
 
   it('is readable by the three-step rule a real normalizer needs', async () => {
@@ -110,17 +134,27 @@ describe('list payloads are keyed, never bare arrays', () => {
     expect(data.query).toBe('biryani');
   });
 
-  it('returns a bare {} from fetch_food_coupons when there are none', async () => {
+  it('returns the sectioned coupon wrapper even when there are no coupons', async () => {
     h = await harness('food', { seed: 'no-coupons' });
     h.mock.world.foodCoupons.length = 0;
-    const data = expectOk<Record<string, unknown>>(
+    const data = expectOk<{
+      status_message: string;
+      coupon_sections: unknown[];
+      summary: { total_coupons: number; sections_count: number };
+    }>(
       await h.call('fetch_food_coupons', {
         addressId: HOME_ADDRESS_ID,
         restaurantId: MEGHANA_ID,
       }),
     );
-    // Not `{coupons: []}` — an empty object, as production returns.
-    expect(Object.keys(data)).toHaveLength(0);
+    // Re-measured 2026-08-16: production wraps coupons in `coupon_sections`
+    // and reports counts under `summary`. The empty case still carries the
+    // wrapper — it is an empty array, not an absent one, so a client keying on
+    // `coupon_sections` works whether or not coupons exist.
+    expect(data.coupon_sections).toHaveLength(0);
+    expect(data.summary.total_coupons).toBe(0);
+    expect(data.summary.sections_count).toBe(0);
+    expect(data.status_message).toBeTruthy();
   });
 });
 

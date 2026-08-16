@@ -32,12 +32,18 @@ describe('shape extraction', () => {
 });
 
 describe('diffing', () => {
-  it('flags a field the mock invents as high severity', () => {
-    const findings = diffShapes(shapeOf({ a: 1 }), shapeOf({ a: 1, madeUp: 'x' }));
-    expect(findings).toHaveLength(1);
-    expect(findings[0]?.kind).toBe('FICTIONAL_IN_MOCK');
-    expect(findings[0]?.severity).toBe('high');
-    expect(findings[0]?.path).toBe('$.madeUp');
+  it('treats a field the mock invents as medium — absence is not provable from one sample', () => {
+    // Deliberately NOT high. A single live response proves a field exists; it
+    // cannot prove one does not, because the field may be conditional on the
+    // query, the account, or which variant of the tool ran. Three findings of
+    // exactly this kind were false alarms on 2026-08-16. See `SEVERITY`.
+    const findings = diffShapes(
+      shapeOf({ a: 1 }),
+      shapeOf({ a: 1, invented: 'x' }),
+    );
+    const invented = findings.find((f) => f.path.includes('invented'));
+    expect(invented?.kind).toBe('FICTIONAL_IN_MOCK');
+    expect(invented?.severity).toBe('medium');
   });
 
   it('flags a field production returns but the mock omits as medium', () => {

@@ -3,7 +3,7 @@
   "isErrorCase": false,
   "tool": "search_restaurants",
   "domain": "food",
-  "recordedAt": "2026-08-09",
+  "recordedAt": "2026-08-16",
   "request": {
     "addressId": "addr_fixture_01",
     "query": "biryani"
@@ -13,30 +13,29 @@
     "content": [
       {
         "type": "text",
-        "text": "Found 10 restaurants for \"biryani\":\n1. Biryani By Kilo (Ad) — Biryani, Hyderabadi, Kebabs, Mughlai, Desserts | 4.3★ | 51 min | ₹700 for two (ID: 866575)\n2. Thalairaj Biryani — Andhra, Biryani, South Indian, Hyderabadi, Indian, Kebabs, Snacks, Beverages | 4.6★ | 31 min | ₹250 for two (ID: 940009)\n3. Charcoal Eats - Biryani & Beyond (Ad) — Biryani, Kebabs, Desserts | 4.3★ | 36 min | ₹500 for two (ID: 902577)\n4. Biryani Blues — Biryani, Hyderabadi, Lucknowi, Kebabs, Desserts, Beverages | 4.2★ | 38 min | ₹400 for two (ID: 30569)\n5. Dum Safar Biryani (Ad) — Biryani, Hyderabadi, Kebabs, North Indian, barbeque | 4.2★ | 41 min | ₹500 for two (ID: 591303)\n6. Bikkgane Biryani — Biryani,  Hyderabadi,  Andhra,  Lucknowi,  Kolkata,  Desserts, Beverages | 4.4★ | 44 min | ₹400 for two (ID: 12556)\n7. Oudh 1590 (Ad) — Biryani, Mughlai, North Indian, Awadhi, Kebabs, Lucknowi | 4.2★ | 47 min | ₹800 for two (ID: 605800)\n8. Biryani Mahal — Biryani, Mughlai, Chinese, North Indian | 4.3★ | 33 min | ₹500 for two (ID: 58216)\n9. Khadak Singh Da Dhaba (Ad) — North Indian, Biryani, Chinese | 4.2★ | 36 min | ₹300 for two (ID: 797070)\n10. Behrouz Biryani — Biryani, North Indian, Kebabs, Mughlai, Beverages, Desserts | 4.3★ | 31 min | ₹500 for two (ID: 34341)\n\n⚠️ A rich UI widget may be shown to the user with this data. Avoid restating everything the widget already displays — instead, provide a brief recommendation or ask what they'd like to do next."
+        "text": "Found 10 restaurants for \"biryani\":\n1. Dum Biryani by Punjabi Angithi (Ad) — Biryani, Tandoor, North Indian | 4★ | 24 min | ₹300 for two (ID: 1193792)\n2. Thalairaj Biryani — Andhra, Biryani, South Indian, Hyderabadi, Indian, Kebabs, Snacks, Beverages | 4.6★ | 20 min | ₹250 for two (ID: 940009)\n3. Biryani By Kilo (Ad) — Biryani, Hyderabadi, Kebabs, Mughlai, Desserts | 4.3★ | 41 min | ₹700 for two (ID: 866575)\n4. Biryani Blues — Biryani, Hyderabadi, Lucknowi, Kebabs, Desserts, Beverages | 3.9★ | 22 min | ₹400 for two (ID: 75004)\n5. Dum Safar Biryani (Ad) — Biryani, Hyderabadi, Kebabs, North Indian, barbeque | 4.2★ | 27 min | ₹500 for two (ID: 591304)\n6. Bikkgane Biryani — Biryani,  Hyderabadi,  Andhra,  Lucknowi,  Kolkata,  Desserts, Beverages | 4.4★ | 37 min | ₹400 for two (ID: 12556)\n7. Oudh 1590 (Ad) — Biryani, Mughlai, North Indian, Awadhi, Kebabs, Lucknowi | 4.2★ | 33 min | ₹800 for two (ID: 605800)\n8. Biryanwi.com — Biryani | 4.4★ | 29 min | ₹300 for two (ID: 1267937)\n9. Khan Biryani (Ad) — Biryani, Indian | 4.3★ | 22 min | ₹250 for two (ID: 834678)\n10. Biryani Mahal — Biryani, Mughlai, Chinese, North Indian | 4.3★ | 25 min | ₹500 for two (ID: 58216)\n\n⚠️ A rich UI widget may be shown to the user with this data. Avoid restating everything the widget already displays — instead, provide a brief recommendation or ask what they'd like to do next."
       }
     ],
     "structuredContent": {
       "restaurants": [
         {
-          "id": "866575",
-          "name": "Biryani By Kilo (Ad)",
+          "id": "1193792",
+          "name": "Dum Biryani by Punjabi Angithi (Ad)",
           "cuisines": [
             "Biryani",
-            "Hyderabadi",
-            "Kebabs",
-            "Mughlai",
-            "Desserts"
+            "Tandoor",
+            "North Indian"
           ],
-          "avgRating": 4.3,
-          "totalRatings": "1.9K+",
-          "costForTwo": "₹700 for two",
-          "areaName": "Mayur Vihar",
-          "distanceKm": 7,
-          "deliveryTimeMinutes": 51,
-          "deliveryTimeRange": "50-60 MINS",
-          "offer": "60% OFF UPTO ₹120",
-          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/21/783dca91-47a2-4bd3-a2ce-ddc33ac3988d_c2caded3-25db-4c2d-befa-b087ffbab4ce.jpg",
+          "avgRating": 4,
+          "totalRatings": "43",
+          "costForTwo": "₹300 for two",
+          "areaName": "Region8 18",
+          "distanceKm": 3.7,
+          "deliveryTimeMinutes": 24,
+          "deliveryTimeRange": "20-25 MINS",
+          "veg": true,
+          "offer": "50% OFF",
+          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/8/6/df584c26-ce79-47ed-8330-c5f77cbf1d4f_42f59a8b-de2c-4530-8358-7d67f18070bc.JPG",
           "availabilityStatus": "OPEN"
         },
         {
@@ -57,33 +56,35 @@
           "costForTwo": "₹250 for two",
           "areaName": "Region8 25",
           "distanceKm": 3,
-          "deliveryTimeMinutes": 31,
-          "deliveryTimeRange": "30-35 MINS",
+          "deliveryTimeMinutes": 20,
+          "deliveryTimeRange": "20-25 MINS",
           "offer": "ITEMS AT ₹59",
           "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/4/2/92c02d38-8436-4ec2-9462-6399cfcbe01b_df7ed699-fbeb-4da2-aead-9df62014f461.jpg",
           "availabilityStatus": "OPEN"
         },
         {
-          "id": "902577",
-          "name": "Charcoal Eats - Biryani & Beyond (Ad)",
+          "id": "866575",
+          "name": "Biryani By Kilo (Ad)",
           "cuisines": [
             "Biryani",
+            "Hyderabadi",
             "Kebabs",
+            "Mughlai",
             "Desserts"
           ],
           "avgRating": 4.3,
-          "totalRatings": "781",
-          "costForTwo": "₹500 for two",
-          "areaName": "Region8 66",
-          "distanceKm": 5,
-          "deliveryTimeMinutes": 36,
-          "deliveryTimeRange": "35-40 MINS",
-          "offer": "50% OFF",
-          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/5/23/364eb00e-b639-4118-b324-960ab6164712_b3265ac2-ab70-4695-82bf-5197efa2e5fa.jpg",
+          "totalRatings": "1.9K+",
+          "costForTwo": "₹700 for two",
+          "areaName": "Mayur Vihar",
+          "distanceKm": 7,
+          "deliveryTimeMinutes": 41,
+          "deliveryTimeRange": "40-45 MINS",
+          "offer": "60% OFF UPTO ₹120",
+          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/21/783dca91-47a2-4bd3-a2ce-ddc33ac3988d_c2caded3-25db-4c2d-befa-b087ffbab4ce.jpg",
           "availabilityStatus": "OPEN"
         },
         {
-          "id": "30569",
+          "id": "75004",
           "name": "Biryani Blues",
           "cuisines": [
             "Biryani",
@@ -93,19 +94,19 @@
             "Desserts",
             "Beverages"
           ],
-          "avgRating": 4.2,
-          "totalRatings": "15K+",
+          "avgRating": 3.9,
+          "totalRatings": "3.1K+",
           "costForTwo": "₹400 for two",
           "areaName": "Region8 2",
           "distanceKm": 4.1,
-          "deliveryTimeMinutes": 38,
-          "deliveryTimeRange": "35-40 MINS",
+          "deliveryTimeMinutes": 22,
+          "deliveryTimeRange": "20-25 MINS",
           "offer": "70% OFF UPTO ₹140",
           "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2024/8/3/4212e047-b31c-4448-bc23-c2330abeeb37_f81c1236-0b5f-4b60-b220-7722c3878f3c.jpg",
           "availabilityStatus": "OPEN"
         },
         {
-          "id": "591303",
+          "id": "591304",
           "name": "Dum Safar Biryani (Ad)",
           "cuisines": [
             "Biryani",
@@ -115,12 +116,12 @@
             "barbeque"
           ],
           "avgRating": 4.2,
-          "totalRatings": "2.7K+",
+          "totalRatings": "2.8K+",
           "costForTwo": "₹500 for two",
-          "areaName": "Region8 16",
-          "distanceKm": 4.7,
-          "deliveryTimeMinutes": 41,
-          "deliveryTimeRange": "40-45 MINS",
+          "areaName": "Region8 62",
+          "distanceKm": 4.8,
+          "deliveryTimeMinutes": 27,
+          "deliveryTimeRange": "25-30 MINS",
           "offer": "60% OFF UPTO ₹120",
           "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/8/19/df808c26-afab-4d22-8a55-ac265460e318_757a05a0-c746-41fe-87e3-4a18002ed0fa.png",
           "availabilityStatus": "OPEN"
@@ -142,8 +143,8 @@
           "costForTwo": "₹400 for two",
           "areaName": "Region8 18",
           "distanceKm": 6,
-          "deliveryTimeMinutes": 44,
-          "deliveryTimeRange": "40-45 MINS",
+          "deliveryTimeMinutes": 37,
+          "deliveryTimeRange": "35-40 MINS",
           "offer": "50% OFF",
           "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/6/26/3ef9dc87-96f7-46cd-ad5c-5c1eed8e5a72_ddd664ea-12aa-4f63-8a59-87804fb02d0d.jpg_compressed",
           "availabilityStatus": "OPEN"
@@ -164,10 +165,44 @@
           "costForTwo": "₹800 for two",
           "areaName": "Region8 18",
           "distanceKm": 5.9,
-          "deliveryTimeMinutes": 47,
-          "deliveryTimeRange": "45-50 MINS",
-          "offer": "ITEMS AT ₹164",
-          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/7/22/3e77e017-4c45-4f34-ab1d-7bcf5a97c315_8094bf0b-7a2a-4014-86ce-620ed1034dea.jpg",
+          "deliveryTimeMinutes": 33,
+          "deliveryTimeRange": "30-35 MINS",
+          "offer": "ITEMS AT ₹95",
+          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/7/22/914a2bb8-3599-4b1c-ae7e-0cdc537879d1_b3e7b731-9b7c-48c4-bb16-0db3f1ea4bed.png",
+          "availabilityStatus": "OPEN"
+        },
+        {
+          "id": "1267937",
+          "name": "Biryanwi.com",
+          "cuisines": [
+            "Biryani"
+          ],
+          "avgRating": 4.4,
+          "totalRatings": "2.3K+",
+          "costForTwo": "₹300 for two",
+          "areaName": "Indirapuram",
+          "distanceKm": 7.7,
+          "deliveryTimeMinutes": 29,
+          "deliveryTimeRange": "25-30 MINS",
+          "offer": "ITEMS AT ₹119",
+          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2025/12/20/8af62702-f5ee-4b6e-ad20-194d4fb6e4ea_10d6de1c-f11b-4793-8b90-fb6c7d4db397.jpg",
+          "availabilityStatus": "OPEN"
+        },
+        {
+          "id": "834678",
+          "name": "Khan Biryani (Ad)",
+          "cuisines": [
+            "Biryani",
+            "Indian"
+          ],
+          "avgRating": 4.3,
+          "totalRatings": "2.0K+",
+          "costForTwo": "₹250 for two",
+          "areaName": "Region8 64",
+          "distanceKm": 5.6,
+          "deliveryTimeMinutes": 22,
+          "deliveryTimeRange": "20-25 MINS",
+          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2024/11/22/b76103d9-a4e2-4d7b-8cd8-e2305c57f400_a42f2840-74e6-42c4-a87a-4d438a79bcd7.jpg",
           "availabilityStatus": "OPEN"
         },
         {
@@ -184,56 +219,18 @@
           "costForTwo": "₹500 for two",
           "areaName": "Region8 6",
           "distanceKm": 3.9,
-          "deliveryTimeMinutes": 33,
-          "deliveryTimeRange": "30-35 MINS",
+          "deliveryTimeMinutes": 25,
+          "deliveryTimeRange": "20-25 MINS",
           "offer": "60% OFF UPTO ₹120",
           "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/df90812f3a4d443f27d49def4dc2150d",
-          "availabilityStatus": "OPEN"
-        },
-        {
-          "id": "797070",
-          "name": "Khadak Singh Da Dhaba (Ad)",
-          "cuisines": [
-            "North Indian",
-            "Biryani",
-            "Chinese"
-          ],
-          "avgRating": 4.2,
-          "totalRatings": "4.2K+",
-          "costForTwo": "₹300 for two",
-          "areaName": "Region8 62",
-          "distanceKm": 5.5,
-          "deliveryTimeMinutes": 36,
-          "deliveryTimeRange": "35-40 MINS",
-          "offer": "50% OFF",
-          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/7/4/a3e7982e-7ae6-4e30-96a6-3795bac3ead8_f8cfdf06-bc08-4b51-a259-495efc1fda66.jpg",
-          "availabilityStatus": "OPEN"
-        },
-        {
-          "id": "34341",
-          "name": "Behrouz Biryani",
-          "cuisines": [
-            "Biryani",
-            "North Indian",
-            "Kebabs",
-            "Mughlai",
-            "Beverages",
-            "Desserts"
-          ],
-          "avgRating": 4.3,
-          "totalRatings": "11K+",
-          "costForTwo": "₹500 for two",
-          "areaName": "Mayur Vihar Phase 3",
-          "distanceKm": 2.1,
-          "deliveryTimeMinutes": 31,
-          "deliveryTimeRange": "30-35 MINS",
-          "offer": "65% OFF UPTO ₹125",
-          "imageUrl": "https://media-assets.swiggy.com/swiggy/image/upload/FOOD_CATALOG/IMAGES/CMS/2026/2/2/8579fdd2-d448-4b34-8b6c-19a9d99649ad_324a5c58-910f-4567-83e5-174d560438ee.jpeg",
           "availabilityStatus": "OPEN"
         }
       ],
       "total": 10,
-      "query": "biryani"
+      "query": "biryani",
+      "hasMore": true,
+      "nextOffset": 10,
+      "totalRestaurants": 307
     }
   }
 }

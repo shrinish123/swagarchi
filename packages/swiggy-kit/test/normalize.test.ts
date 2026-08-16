@@ -30,7 +30,11 @@ describe('normalize — against every recorded production response', () => {
     for (const fixture of await loadFixtures()) {
       if (fixture.isErrorCase === true) continue;
       const result = normalize(fixture.result);
-      const expected = fixture.delivery === 'structured' ? 'structuredContent' : 'jsonEnvelope';
+      // Instamart ships the envelope in the text block AND a structured
+      // payload; `normalize` prefers structuredContent, which is both the
+      // cleaner payload and the one production keeps unwrapped.
+      const expected =
+        fixture.result.structuredContent !== undefined ? 'structuredContent' : 'jsonEnvelope';
       expect(result.source, `${fixture.domain}/${fixture.tool}`).toBe(expected);
     }
   });
@@ -83,27 +87,40 @@ describe('normalize — the structured mode (most tools)', () => {
   });
 });
 
-describe('normalize — the envelope mode (three Instamart tools)', () => {
-  it('unwraps data out of the JSON envelope in the text block', async () => {
+describe('normalize — Instamart sends both shapes at once', () => {
+  it('prefers structuredContent when the envelope is also in the text block', async () => {
+    // Re-measured 2026-08-16. Instamart did not move from envelope to
+    // structured — it started sending BOTH: the envelope pretty-printed in the
+    // text block, and the unwrapped payload in structuredContent. The two
+    // carry different shapes, and structuredContent is the one already
+    // unwrapped, so that is the one to read.
     const fixture = await loadFixture('instamart', 'search_products');
-    expect(fixture.result.structuredContent).toBeUndefined();
+    expect(fixture.result.structuredContent).toBeDefined();
+
+    const text = (fixture.result.content?.[0] as { text: string }).text;
+    const inText = JSON.parse(text) as Record<string, unknown>;
+    expect(inText).toHaveProperty('success');
 
     const result = normalize<{ products: unknown[]; nextOffset: string }>(fixture.result);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.source).toBe('jsonEnvelope');
+    expect(result.source).toBe('structuredContent');
     expect(Array.isArray(result.data.products)).toBe(true);
-    // `data` is unwrapped — the caller gets the payload, not the envelope.
+    // Either way the caller gets the payload, never the wrapper.
     expect(result.data).not.toHaveProperty('success');
   });
 
-  it('handles both modes on the SAME server without per-tool branching', async () => {
-    const structured = normalize(await loadFixture('instamart', 'get_addresses').then((f) => f.result));
-    const envelope = normalize(await loadFixture('instamart', 'get_cart').then((f) => f.result));
+  it('reads both servers through one reader, despite different wire shapes', async () => {
+    // Food puts prose in the text block; Instamart puts the envelope there.
+    // Neither call site needs to know which.
+    const food = normalize(await loadFixture('food', 'get_addresses').then((f) => f.result));
+    const instamart = normalize(
+      await loadFixture('instamart', 'get_addresses').then((f) => f.result),
+    );
 
-    expect(structured.source).toBe('structuredContent');
-    expect(envelope.source).toBe('jsonEnvelope');
-    expect(structured.ok && envelope.ok).toBe(true);
+    expect(food.source).toBe('structuredContent');
+    expect(instamart.source).toBe('structuredContent');
+    expect(food.ok && instamart.ok).toBe(true);
   });
 });
 
@@ -141,8 +158,18 @@ describe('normalize — failures, as production actually reports them', () => {
     }
   });
 
-  it('reports the same failure shape on the envelope-mode server', async () => {
+  it('sees through a NON-EMPTY structuredContent on an Instamart failure', async () => {
+    // The sharpest version of the trap. On Food a failure carries
+    // `structuredContent: {}` — empty, so "present ⇒ success" merely fails on
+    // a technicality. On Instamart the failure carries the whole failure
+    // envelope in structuredContent: present, non-empty, and containing
+    // `success: false`. A reader keying on presence is confidently wrong.
     const fixture = await loadFixture('instamart', 'search_products__bad_address');
+    expect(fixture.result.isError).toBe(true);
+    expect(fixture.result.structuredContent).toBeDefined();
+    expect(Object.keys(fixture.result.structuredContent ?? {}).length).toBeGreaterThan(0);
+    expect(fixture.result.structuredContent).toHaveProperty('success', false);
+
     const result = normalize(fixture.result);
     expect(result.ok).toBe(false);
     if (result.ok) return;

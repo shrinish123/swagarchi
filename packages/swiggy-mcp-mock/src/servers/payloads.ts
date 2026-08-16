@@ -90,6 +90,12 @@ export function serializeRestaurant(r: Restaurant): Record<string, unknown> {
     offer: r.offer,
     imageUrl: `https://media-assets.swiggy.com/swiggy/image/upload/RX_THUMBNAIL/IMAGES/VENDOR/${r.id}.jpg`,
     availabilityStatus: r.availabilityStatus,
+    // Live returns this and the mock did not, so nothing downstream could ever
+    // filter on it — which for a household food agent in India is close to the
+    // most useful bit on the record. Live treats it as optional (it was absent
+    // across 20 restaurants in one sample and present in another); the mock
+    // knows it for every seeded restaurant and always emits it.
+    veg: r.isVeg,
   };
 }
 
