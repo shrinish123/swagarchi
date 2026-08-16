@@ -24,6 +24,13 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
+function firstString(...values: unknown[]): string | undefined {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim() !== '') return value.trim();
+  }
+  return undefined;
+}
+
 function stringsFrom(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 }
@@ -91,11 +98,29 @@ export function instamartCartToSnapshot(
     const id = item['spinId'];
     if (typeof id !== 'string') continue;
 
+    // Measured against a live populated cart. The recorded fixture was an empty
+    // one, so these names were previously guessed — `name` and `lineTotal`,
+    // neither of which Instamart sends. Every line therefore rendered as its
+    // spinId at ₹0 while the total came out right, which is the worst possible
+    // shape for a card someone taps to spend money.
+    const quantity = typeof item['quantity'] === 'number' ? item['quantity'] : 1;
+    const unitPrice = item['discountedFinalPrice'] ?? item['mrp'];
+    const named = firstString(item['itemName'], item['name'], item['displayName']);
+    const variant = firstString(item['itemVariant']);
+
     lines.push({
       id,
-      name: typeof item['name'] === 'string' ? item['name'] : id,
-      quantity: typeof item['quantity'] === 'number' ? item['quantity'] : 1,
-      linePaise: toPaise(item['lineTotal'] ?? item['total']),
+      // The variant is the difference between "Onion" and "Onion, 1 kg", and on
+      // a grocery card that is most of what tells you the price is sane.
+      name: named ? (variant ? `${named} (${variant})` : named) : id,
+      quantity,
+      // `discountedFinalPrice` sits beside `mrp`, so it is a per-unit price and
+      // is multiplied out. `lineTotal`/`total` stay as fallbacks in case a cart
+      // ever sends a pre-multiplied figure instead.
+      linePaise:
+        unitPrice !== undefined
+          ? toPaise(unitPrice) * quantity
+          : toPaise(item['lineTotal'] ?? item['total']),
     });
   }
   if (lines.length === 0) return undefined;

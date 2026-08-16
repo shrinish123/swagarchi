@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { confirmArgs, runPaymentFlow, toPlacedUpiOrder } from '../src/payment.js';
+import { MIN_POLL_INTERVAL_MS, confirmArgs, runPaymentFlow, toPlacedUpiOrder } from '../src/payment.js';
 import type { PaymentStatusRead, PlacedUpiOrder } from '../src/payment.js';
 import type { SwiggyResult } from '../src/result.js';
 
@@ -278,5 +278,34 @@ describe('toPlacedUpiOrder', () => {
     const parsed = toPlacedUpiOrder({ orderId: '241', paasId: 'p' });
     expect(parsed?.pollingIntervalInMs).toBe(5_000);
     expect(parsed?.maxTimeToPollForInMs).toBe(60_000);
+  });
+});
+
+describe('poll interval floor', () => {
+  it('does not obey a server interval that would breach the rate limit', () => {
+    // Measured: Swiggy sends 1000 here. Across a five-minute QR window that is
+    // ~200 calls at ~43/min, against a documented 70/min/user/server — one
+    // person paying for one order eating most of the household's allowance.
+    const order = toPlacedUpiOrder({
+      orderId: 'o1',
+      paasId: 'p1',
+      pollingIntervalInMs: 1_000,
+      maxTimeToPollForInMs: 300_000,
+    });
+    expect(order?.pollingIntervalInMs).toBe(MIN_POLL_INTERVAL_MS);
+  });
+
+  it('leaves a slower interval alone — the floor is a floor, not a target', () => {
+    const order = toPlacedUpiOrder({ orderId: 'o', paasId: 'p', pollingIntervalInMs: 8_000 });
+    expect(order?.pollingIntervalInMs).toBe(8_000);
+  });
+
+  it('leaves most of the per-server budget for everything else', () => {
+    // 70/min is the documented limit. A household paying for one order should
+    // not be most of it — a trigger firing mid-payment must still fit.
+    const order = toPlacedUpiOrder({ orderId: 'o', paasId: 'p', pollingIntervalInMs: 1_000 });
+    const perMinute = 60_000 / (order?.pollingIntervalInMs ?? 1);
+    expect(perMinute).toBe(24);
+    expect(70 - perMinute).toBeGreaterThanOrEqual(45);
   });
 });

@@ -202,6 +202,17 @@ export function confirmArgs(
   return { orderId: order.orderId, paasId: order.paasId };
 }
 
+/**
+ * The fastest we will poll a payment, whatever the server asks for.
+ *
+ * 2.5s puts a five-minute QR wait at 24 calls a minute — responsive enough to
+ * catch someone finishing a UPI payment, and roughly a third of the 70/min
+ * per-server budget, leaving ~46 for everything else that household might be
+ * doing while it pays. The old behaviour was 43/min, which left almost
+ * nothing.
+ */
+export const MIN_POLL_INTERVAL_MS = 2_500;
+
 /** Pull the UPI handoff fields out of a place-order payload. */
 export function toPlacedUpiOrder(payload: unknown): PlacedUpiOrder | undefined {
   if (typeof payload !== 'object' || payload === null) return undefined;
@@ -213,8 +224,20 @@ export function toPlacedUpiOrder(payload: unknown): PlacedUpiOrder | undefined {
     paasId: p['paasId'],
     bridgeUrl: typeof p['bridgeUrl'] === 'string' ? p['bridgeUrl'] : '',
     isQrFlow: p['isQrFlow'] === true,
-    // Defaults match the documented windows if the server omits them.
-    pollingIntervalInMs: typeof p['pollingIntervalInMs'] === 'number' ? p['pollingIntervalInMs'] : 5_000,
+    // Defaults match the documented windows if the server omits them, and the
+    // server's own figure is floored rather than taken as given.
+    //
+    // Measured: Swiggy returns 1000 here, and obeying it literally across a
+    // five-minute QR window costs ~200 calls at ~43/min — against a documented
+    // budget of 70/min/user/server. One person paying for one order therefore
+    // eats most of the allowance, and anything else happening for that
+    // household at the same time breaches it. The two limits are Swiggy's own
+    // and they contradict each other; the rate limit is the one with teeth, so
+    // that is the one to respect.
+    pollingIntervalInMs: Math.max(
+      MIN_POLL_INTERVAL_MS,
+      typeof p['pollingIntervalInMs'] === 'number' ? p['pollingIntervalInMs'] : 5_000,
+    ),
     maxTimeToPollForInMs:
       typeof p['maxTimeToPollForInMs'] === 'number' ? p['maxTimeToPollForInMs'] : 60_000,
     addressId: typeof p['addressId'] === 'string' ? p['addressId'] : undefined,
