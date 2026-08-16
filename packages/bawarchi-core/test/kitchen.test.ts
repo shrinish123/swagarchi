@@ -506,9 +506,9 @@ describe('fetchPage keeps the caption', () => {
       <meta property="og:description" content="1 cup rice, 2 cups curd, salt, mustard seeds, curry leaves - a quick south indian lunch" />
       </head><body><p>Log in to see this reel</p></body></html>`;
     const result = await fetchPage('https://www.instagram.com/reel/abc123/', {
-      fetchImpl: (async () =>
-        new Response(html, { status: 200, headers: { 'content-type': 'text/html' } })) as typeof fetch,
-      lookup: async () => [{ address: '93.184.216.34', family: 4 }],
+      fetchImpl: () =>
+        Promise.resolve(new Response(html, { status: 200, headers: { 'content-type': 'text/html' } })),
+      lookup: () => Promise.resolve([{ address: '93.184.216.34', family: 4 }]),
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
