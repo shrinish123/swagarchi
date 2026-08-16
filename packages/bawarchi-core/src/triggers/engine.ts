@@ -60,9 +60,23 @@ export interface TriggerStore {
   }): void;
 }
 
+/** What the engine needs from an agent. Structural, so tests stay light. */
+export interface TriggerAgent {
+  turn(input: TurnInput): Promise<AgentTurn>;
+}
+
 export interface TriggerEngineOptions {
   store: TriggerStore;
-  agent: { turn(input: TurnInput): Promise<AgentTurn> };
+  /**
+   * The agent for a given job kind.
+   *
+   * A function rather than one agent, because each trigger runs on its own
+   * narrowed tool surface — a grocery restock has no business holding Food
+   * tools, and a headless run has nobody to stop it misusing them. See
+   * `surfaces.ts`. Returning undefined fails the run loudly rather than
+   * quietly falling back to a wider surface.
+   */
+  agentFor: (kind: string) => TriggerAgent | undefined;
   sender: ServiceWindowSender;
   /** Needed to unseal the phone number — triggers are the reason it is stored. */
   secrets: IdentitySecrets;
@@ -163,6 +177,9 @@ export class TriggerEngine {
     const handler = this.handlers.get(job.kind);
     if (!handler) return { status: 'failed', reason: `no handler for kind ${job.kind}` };
 
+    const agent = this.options.agentFor(job.kind);
+    if (!agent) return { status: 'failed', reason: `no agent surface for kind ${job.kind}` };
+
     const user = store.user(job.userId);
     if (!user) return { status: 'failed', reason: 'user row is missing' };
 
@@ -200,7 +217,7 @@ export class TriggerEngine {
       return { status: 'nudged' };
     }
 
-    const turn = await this.options.agent.turn({ actorId: job.userId, text: plan.brief });
+    const turn = await agent.turn({ actorId: job.userId, text: plan.brief });
 
     if (turn.outcome !== 'proposal' || !turn.proposal) {
       // The agent could not build a cart worth proposing. Tell the household

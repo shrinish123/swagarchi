@@ -13,15 +13,17 @@ import { OrderExecutor } from '../executor.js';
 import { ConfirmationGate } from '../gate.js';
 import { renderContext } from '../prompt.js';
 import { providerFromEnv } from '../provider/from-env.js';
+import { surfaceOptions } from '../surfaces.js';
+import type { SurfaceName } from '../surfaces.js';
 import { careTools } from '../care/tools.js';
 import { kitchenTools } from '../kitchen/tools.js';
 import { TrajectoryRecorder, recordGateAudit } from '../trajectory.js';
 import { fileSink } from '../trajectory-sink.js';
 import { TriggerEngine } from '../triggers/engine.js';
-import { pantryTrigger } from '../triggers/pantry.js';
+import { PANTRY_TRIGGER_KIND, pantryTrigger } from '../triggers/pantry.js';
 import { pantryTools } from '../triggers/pantry-tools.js';
 import { scheduleTools } from '../triggers/schedule-tools.js';
-import { tiffinTrigger } from '../triggers/tiffin.js';
+import { TIFFIN_TRIGGER_KIND, tiffinTrigger } from '../triggers/tiffin.js';
 import { ExecutorEvents, InboundRouter } from './router.js';
 import { KapsoSender, KapsoTemplateSender, ServiceWindowSender } from './sender.js';
 import { EVENT_HEADER, SIGNATURE_HEADER, parseInbound, verifySignature } from './webhook.js';
@@ -120,20 +122,37 @@ export function startBawarchi(options: ServeOptions = {}): Server {
   const provider = providerFromEnv(env);
   log(`model provider: ${provider.id}/${provider.model}`);
 
-  const agent = new BawarchiAgent({
-    provider,
-    call,
-    gate,
-    recorder,
-    // Local tools — our own state, no Swiggy call, no money. They read the
-    // household from the async actor scope rather than an argument.
-    localTools: [
-      ...pantryTools(store),
-      ...scheduleTools(store),
-      ...kitchenTools({ store }),
-      ...careTools(store),
-    ],
-  });
+  // Local tools — our own state, no Swiggy call, no money. They read the
+  // household from the async actor scope rather than an argument.
+  const allLocalTools = [
+    ...pantryTools(store),
+    ...scheduleTools(store),
+    ...kitchenTools({ store }),
+    ...careTools(store),
+  ];
+
+  // One agent per surface, each on the tools its job actually needs. Chat holds
+  // everything because a person can ask for anything; a scheduled restock holds
+  // Instamart and the pantry and nothing else. See `surfaces.ts`.
+  const agentFor = (surface: SurfaceName): BawarchiAgent =>
+    new BawarchiAgent({
+      provider,
+      call,
+      gate,
+      recorder,
+      ...surfaceOptions(surface, allLocalTools),
+    });
+
+  const agent = agentFor('chat');
+  const triggerAgents: Record<string, BawarchiAgent> = {
+    [PANTRY_TRIGGER_KIND]: agentFor('pantry_check'),
+    [TIFFIN_TRIGGER_KIND]: agentFor('tiffin'),
+  };
+  const surfaceSizes = [`chat=${agent.toolSurface.definitions.length}`];
+  for (const [kind, triggerAgent] of Object.entries(triggerAgents)) {
+    surfaceSizes.push(`${kind}=${triggerAgent.toolSurface.definitions.length}`);
+  }
+  log(`tool surfaces: ${surfaceSizes.join(' ')}`);
   const executorEvents = new ExecutorEvents();
   const executor = new OrderExecutor({
     call,
@@ -185,7 +204,7 @@ export function startBawarchi(options: ServeOptions = {}): Server {
   // the webhook and runs the one placement path everything else runs.
   const triggers = new TriggerEngine({
     store,
-    agent,
+    agentFor: (kind) => triggerAgents[kind],
     sender: proactive,
     secrets,
     handlers: [pantryTrigger, tiffinTrigger],

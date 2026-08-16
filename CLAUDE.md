@@ -312,6 +312,15 @@ tools) → daily check → low-stock proposal → one-tap confirm → Instamart 
 Tiffin mode (weekday 12:15, cuisine rotation on the job row, price cap).
 Scheduling from chat via `trigger_*` + `address_remember`. See ADR 0010.
 
+Each surface runs on **its own narrowed tool surface** (`src/surfaces.ts`): chat
+holds all 38 tools because a person can ask for anything; a pantry check holds
+Instamart plus three pantry tools (12 tools, −75% of the catalogue); tiffin holds
+Food only (13 tools, −43%). The reason is reachability more than tokens — a
+headless restock should not be able to reach `household_unlink`, and "the gate
+would catch it" is the wrong thing to rely on when nobody is watching. Cost: three
+cache prefixes instead of one, which is why surfaces are a fixed named set rather
+than computed per turn.
+
 `TriggerEngine` holds **no executor and no gate** — a trigger's job ends at the
 confirmation card, and the tap comes back through the ordinary webhook to the
 one placement path. The trigger decides *whether* (an integer comparison, before

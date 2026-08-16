@@ -206,8 +206,11 @@ export {
 } from './schedule.js';
 export type { Schedule } from './schedule.js';
 
+export { SURFACES, localToolsFor, surfaceOptions } from './surfaces.js';
+export type { SurfaceName, SurfaceDefinition } from './surfaces.js';
+
 export { TriggerEngine } from './triggers/engine.js';
-export type { TriggerEngineOptions, TriggerStore, RunOutcome } from './triggers/engine.js';
+export type { TriggerEngineOptions, TriggerStore, TriggerAgent, RunOutcome } from './triggers/engine.js';
 export { jobConfig, formatTenths } from './triggers/plan.js';
 export type { TriggerPlan, TriggerContext, TriggerHandler } from './triggers/plan.js';
 export { pantryTrigger, summarise, PANTRY_TRIGGER_KIND } from './triggers/pantry.js';

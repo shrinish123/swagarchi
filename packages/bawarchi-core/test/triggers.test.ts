@@ -371,7 +371,7 @@ describe('TriggerEngine', () => {
     const agent = fakeAgent(() => proposalTurn(userId));
     const engine = new TriggerEngine({
       store,
-      agent,
+      agentFor: () => agent,
       sender,
       secrets,
       handlers: [pantryTrigger, tiffinTrigger],
@@ -412,7 +412,7 @@ describe('TriggerEngine', () => {
     const { store, secrets } = setup({ inWindow: true });
     const broken = new TriggerEngine({
       store,
-      agent: { turn: () => Promise.reject(new Error('model unavailable')) },
+      agentFor: () => ({ turn: () => Promise.reject(new Error('model unavailable')) }),
       sender: new ServiceWindowSender({ sender: new RecordingSender() }),
       secrets,
       handlers: [pantryTrigger],
@@ -451,7 +451,7 @@ describe('TriggerEngine', () => {
     const { store, wire, secrets } = setup({ inWindow: true });
     const engine = new TriggerEngine({
       store,
-      agent: fakeAgent(() => ({
+      agentFor: () => fakeAgent(() => ({
         outcome: 'reply',
         text: 'Nothing in stock worth ordering.',
         messages: [],
