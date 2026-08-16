@@ -145,9 +145,20 @@ export async function fetchPage(
     const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
     const raw = await readCapped(response, maxBytes);
 
+    // Social pages keep the thing we came for in the head, not the body: a reel
+    // or a short shows a login wall to anyone not signed in, while `og:description`
+    // still carries the caption — which for a recipe reel is the recipe. Stripping
+    // markup alone reads the wall and misses it entirely.
+    //
+    // Prepended rather than substituted, because on an ordinary recipe page the
+    // same tag is a one-line blurb and the body is the real content. Cheap either
+    // way: it sits in the head, so the byte cap never cuts it off.
+    const social = socialText(raw.text);
+    const body = stripMarkup(raw.text);
+
     return {
       ok: true,
-      text: stripMarkup(raw.text),
+      text: social ? `${social}\n\n${body}` : body,
       finalUrl: url.toString(),
       truncated: raw.truncated,
     };
@@ -205,20 +216,74 @@ async function readCapped(
  * boilerplate either way, and the model is better at finding an ingredient list
  * in noisy text than we are at writing an extractor for every site.
  */
-export function stripMarkup(html: string): string {
-  return html
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, ' ')
-    .replace(/<\/(?:p|div|li|tr|h[1-6])>/gi, '\n')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
+/**
+ * The Open Graph title and description, when a page carries them.
+ *
+ * This is what makes a shared reel readable at all. Instagram, YouTube and the
+ * rest serve a login wall or an empty app shell to a plain fetch, but they still
+ * render `og:description` for link previews — and on a cooking reel that is the
+ * caption, which is where the ingredients actually are.
+ *
+ * Returns undefined when the tags are missing or too short to be content, so an
+ * ordinary page does not get a duplicated headline stapled to the top.
+ */
+export function socialText(html: string): string | undefined {
+  const head = html.slice(0, 200_000);
+  const title = metaContent(head, 'og:title');
+  const description = metaContent(head, 'og:description');
+  if (!description || description.length < 40) return undefined;
+  return title ? `${title}\n\n${description}` : description;
+}
+
+function metaContent(html: string, property: string): string | undefined {
+  // Attribute order varies by site, so match both ways round rather than
+  // assuming `property` comes first.
+  const patterns = [
+    new RegExp(`<meta[^>]+(?:property|name)=["']${property}["'][^>]*content=["']([^"']*)["']`, 'i'),
+    new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${property}["']`, 'i'),
+  ];
+  for (const pattern of patterns) {
+    const match = pattern.exec(html);
+    const value = match?.[1];
+    if (value) return decodeEntities(value).trim();
+  }
+  return undefined;
+}
+
+/**
+ * HTML entities back to text.
+ *
+ * Hex escapes matter as much as decimal here: the sites whose head we read for
+ * captions emit `&#x2022;` and `&#x27;` freely, and leaving them raw puts
+ * literal `&#x27;` in the middle of an ingredient line.
+ */
+function decodeEntities(text: string): string {
+  return text
     .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
-    .replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code)))
+    .replace(/&#0*(\d+);/g, (_, code: string) => safeCodePoint(Number(code)))
+    .replace(/&#x0*([0-9a-f]+);/gi, (_, code: string) => safeCodePoint(parseInt(code, 16)))
+    // Last, so a doubly-encoded `&amp;#39;` does not become a live entity that
+    // an earlier rule would then decode.
+    .replace(/&amp;/gi, '&');
+}
+
+function safeCodePoint(code: number): string {
+  return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
+}
+
+export function stripMarkup(html: string): string {
+  return decodeEntities(
+    html
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, ' ')
+      .replace(/<\/(?:p|div|li|tr|h[1-6])>/gi, '\n')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<[^>]+>/g, ' '),
+  )
     .replace(/[ \t]+/g, ' ')
     // Tag stripping leaves a space either side of every newline it created.
     // Collapsing them keeps ingredient lines flush left, which is how a model

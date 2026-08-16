@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PantryItemRow } from '../src/db/schema.js';
 import { compareCookVsOrder, LINE_BALL_PAISE } from '../src/kitchen/arbitrage.js';
-import { fetchPage, isPrivateAddress, stripMarkup } from '../src/kitchen/fetch-page.js';
+import { fetchPage, isPrivateAddress, socialText, stripMarkup } from '../src/kitchen/fetch-page.js';
 import { describePlan, planRecipe, quantityTenths } from '../src/kitchen/recipe.js';
 import { allocateProportionally, settle } from '../src/group/settle.js';
 import { splitAcrossCap } from '../src/group/split.js';
@@ -450,5 +450,71 @@ describe('settle', () => {
       const sum = result.shares.reduce((total, s) => total + s.owedPaise, 0);
       expect(sum, `charged ${charged}`).toBe(charged);
     }
+  });
+});
+
+/**
+ * Reading a shared reel.
+ *
+ * The caption is the recipe, and it is not in the body — a signed-out fetch of
+ * a reel gets a login wall, while `og:description` still carries the text
+ * because that is what link previews render.
+ */
+describe('socialText', () => {
+  const reel = `<html><head>
+    <meta property="og:title" content="Curd Rice in 10 mins" />
+    <meta property="og:description" content="1 cup rice, 2 cups curd, 1 tsp salt, mustard seeds, curry leaves, ginger. Boil the rice soft, cool it, mix the curd in." />
+    </head><body><div>Log in to Instagram</div></body></html>`;
+
+  it('reads the caption out of the head', () => {
+    const text = socialText(reel);
+    expect(text).toContain('Curd Rice in 10 mins');
+    expect(text).toContain('2 cups curd');
+    expect(text).toContain('curry leaves');
+  });
+
+  it('matches whichever order the attributes come in', () => {
+    const reversed = `<meta content="${'x'.repeat(60)}" property="og:description">`;
+    expect(socialText(reversed)).toContain('x'.repeat(60));
+  });
+
+  it('accepts name= as well as property=, which some sites use', () => {
+    const named = `<meta name="og:description" content="${'y'.repeat(60)}">`;
+    expect(socialText(named)).toContain('y'.repeat(60));
+  });
+
+  it('stays quiet when there is nothing worth having', () => {
+    // An ordinary page's og:description is a one-line blurb the body already
+    // says better; stapling it on top is noise.
+    expect(socialText('<meta property="og:description" content="A recipe blog.">')).toBeUndefined();
+    expect(socialText('<html><body>no tags</body></html>')).toBeUndefined();
+  });
+
+  it('decodes hex entities, which these pages emit constantly', () => {
+    const html = `<meta property="og:description" content="rice &#x2022; curd &#x27;fresh&#x27; &#x2022; salt and a tempering of seeds">`;
+    const text = socialText(html) ?? '';
+    expect(text).toContain('•');
+    expect(text).toContain("'fresh'");
+    expect(text).not.toContain('&#x');
+  });
+});
+
+describe('fetchPage keeps the caption', () => {
+  it('puts the caption above the login wall, not instead of the page', async () => {
+    const html = `<html><head>
+      <meta property="og:title" content="Curd Rice" />
+      <meta property="og:description" content="1 cup rice, 2 cups curd, salt, mustard seeds, curry leaves - a quick south indian lunch" />
+      </head><body><p>Log in to see this reel</p></body></html>`;
+    const result = await fetchPage('https://www.instagram.com/reel/abc123/', {
+      fetchImpl: (async () =>
+        new Response(html, { status: 200, headers: { 'content-type': 'text/html' } })) as typeof fetch,
+      lookup: async () => [{ address: '93.184.216.34', family: 4 }],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.text).toContain('2 cups curd');
+    // The body is still there. The caption is additive, not a replacement.
+    expect(result.text).toContain('Log in to see this reel');
+    expect(result.text.indexOf('2 cups curd')).toBeLessThan(result.text.indexOf('Log in'));
   });
 });
