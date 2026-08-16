@@ -55,14 +55,28 @@ export function startBawarchi(options: ServeOptions = {}): Server {
     return value;
   };
 
+  /**
+   * An env var's value, treating empty as absent.
+   *
+   * `.env.example` ships optional keys as bare `KEY=`, so a copied file has
+   * them present-and-empty rather than missing. `??` only falls back on
+   * undefined, so an empty string wins and silently beats the real fallback —
+   * which is how a valid Swiggy token on disk got reported as "No Swiggy
+   * token" on a first run.
+   */
+  const optional = (name: string): string | undefined => {
+    const value = env[name];
+    return value !== undefined && value.trim() !== '' ? value : undefined;
+  };
+
   // ── secrets and state ─────────────────────────────────────────────────────
   const secrets = loadIdentitySecrets(env);
-  const { db } = openDatabase({ file: env['BAWARCHI_DB_FILE'] ?? './bawarchi.db' });
+  const { db } = openDatabase({ file: optional('BAWARCHI_DB_FILE') ?? './bawarchi.db' });
   const store = new BawarchiStore({ db, secrets });
 
   // ── Swiggy ────────────────────────────────────────────────────────────────
   // The 5-day token, from env or from where `pnpm conformance:login` puts it.
-  const accessToken = env['SWIGGY_ACCESS_TOKEN'] ?? readStoredSwiggyToken(env);
+  const accessToken = optional('SWIGGY_ACCESS_TOKEN') ?? readStoredSwiggyToken(env);
   if (!accessToken) {
     throw new Error(
       'No Swiggy token. Run `pnpm conformance:login`, or set SWIGGY_ACCESS_TOKEN.',
@@ -111,7 +125,7 @@ export function startBawarchi(options: ServeOptions = {}): Server {
   const recorder = new TrajectoryRecorder(`run-${Date.now()}`, {
     // Durable and redacted; the in-memory window stays bounded so a long-lived
     // process does not grow an array with traffic.
-    sink: fileSink({ file: env['BAWARCHI_TRAJECTORY_FILE'] ?? './trajectories/run.jsonl' }),
+    sink: fileSink({ file: optional('BAWARCHI_TRAJECTORY_FILE') ?? './trajectories/run.jsonl' }),
   });
   const gate = new ConfirmationGate({
     store: store.proposals,
@@ -173,11 +187,11 @@ export function startBawarchi(options: ServeOptions = {}): Server {
   const proactive = new ServiceWindowSender({
     sender,
     templates: new KapsoTemplateSender(kapso),
-    ...(env['KAPSO_NUDGE_TEMPLATE']
+    ...(optional('KAPSO_NUDGE_TEMPLATE')
       ? {
           nudgeTemplate: {
-            name: env['KAPSO_NUDGE_TEMPLATE'],
-            languageCode: env['KAPSO_NUDGE_TEMPLATE_LANG'] ?? 'en',
+            name: optional('KAPSO_NUDGE_TEMPLATE')!,
+            languageCode: optional('KAPSO_NUDGE_TEMPLATE_LANG') ?? 'en',
           },
         }
       : {}),
