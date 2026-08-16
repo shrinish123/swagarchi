@@ -21,7 +21,8 @@
     "conformance:run": "pnpm --filter @bawarchi/swiggy-conformance run-conformance",
     "conformance:record": "pnpm --filter @bawarchi/swiggy-conformance record",
     "conformance:schemas": "pnpm --filter @bawarchi/swiggy-conformance schemas",
-    "serve": "pnpm --filter @bawarchi/core serve"
+    "serve": "pnpm --filter @bawarchi/core serve",
+    "start": "pnpm --filter @bawarchi/core start"
   },
   "devDependencies": {
     "@eslint/js": "^9.18.0",

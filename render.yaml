@@ -25,7 +25,10 @@ services:
     region: singapore # Swiggy is India-only; Mumbai is not offered, this is nearest
     plan: starter # free has no persistent disk, and the disk is not optional here
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
-    startCommand: pnpm --filter @bawarchi/core serve
+    # `start`, not `serve`: serve runs the TypeScript through tsx, which is a
+    # devDependency and may not survive a production install. start runs the
+    # compiled dist, which depends on nothing development happens to have.
+    startCommand: pnpm --filter @bawarchi/core start
     healthCheckPath: /webhook # answers the verification GET, so it doubles as a probe
     disk:
       name: bawarchi-state

@@ -20,7 +20,8 @@
     "db:studio": "drizzle-kit studio",
     "serve": "node --env-file-if-exists=../../.env --import tsx src/whatsapp/serve.ts",
     "reconcile": "node --env-file-if-exists=../../.env --import tsx src/cli/reconcile.ts",
-    "smoke": "node --env-file-if-exists=../../.env --import tsx scripts/smoke.ts"
+    "smoke": "node --env-file-if-exists=../../.env --import tsx scripts/smoke.ts",
+    "start": "node --env-file-if-exists=../../.env dist/whatsapp/serve.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.116.0",
