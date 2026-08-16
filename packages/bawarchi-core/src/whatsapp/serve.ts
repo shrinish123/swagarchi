@@ -26,7 +26,13 @@ import { scheduleTools } from '../triggers/schedule-tools.js';
 import { TIFFIN_TRIGGER_KIND, tiffinTrigger } from '../triggers/tiffin.js';
 import { ExecutorEvents, InboundRouter } from './router.js';
 import { KapsoSender, KapsoTemplateSender, ServiceWindowSender } from './sender.js';
-import { EVENT_HEADER, SIGNATURE_HEADER, parseInbound, verifySignature } from './webhook.js';
+import {
+  EVENT_HEADER,
+  MESSAGE_RECEIVED_EVENT,
+  SIGNATURE_HEADER,
+  parseInbound,
+  verifySignature,
+} from './webhook.js';
 
 /**
  * The composition root: everything wired once, from env, at startup.
@@ -278,15 +284,25 @@ export function startBawarchi(options: ServeOptions = {}): Server {
         return;
       }
 
-      const inbound = parseInbound(headerOf(req, EVENT_HEADER), payload);
+      const event = headerOf(req, EVENT_HEADER);
+      const inbound = parseInbound(event, payload);
 
       // Ack immediately: WhatsApp redelivers on any non-2xx, and the dedupe
       // plus durable proposals make at-most-once processing safe even if we
       // die after this line. Slow handling here would just cause redeliveries.
       res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}');
 
-      if (inbound) {
-        void router.handle(inbound).catch((err) => {
+      // A message-received delivery that yields nothing is worth a line. Acking
+      // it is still right — redelivery would not help — but silence here is how
+      // a payload-shape change looks from the outside: a healthy 200, a green
+      // delivery log at the provider, and a household waiting on a reply that
+      // no code was ever going to send.
+      if (event === MESSAGE_RECEIVED_EVENT && inbound.length === 0) {
+        log(`message.received parsed to nothing (${raw.length}B) — payload shape?`);
+      }
+
+      for (const message of inbound) {
+        void router.handle(message).catch((err) => {
           log(`unhandled router failure: ${err instanceof Error ? err.stack : String(err)}`);
         });
       }

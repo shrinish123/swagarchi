@@ -37,16 +37,40 @@ export type InboundMessage =
   | { kind: 'button'; providerId: string; from: string; buttonId: string; buttonTitle: string };
 
 /**
- * Parse a verified `whatsapp.message.received` payload.
+ * Parse a verified `whatsapp.message.received` delivery into inbound messages.
  *
- * Returns undefined for anything that is not an inbound text or button reply —
- * statuses, media, reactions. Ignoring is the correct handling: an
- * unrecognised event acked with a 200 stays ignored, while an error would
- * make Kapso redeliver it forever.
+ * Returns a list, not one message, because **buffering is a per-webhook setting
+ * we do not control**. With it on — which is Kapso's default — a delivery is a
+ * batch envelope holding up to `max_buffer_size` messages collected over the
+ * buffer window, and the single-message shape never arrives at all. Both are
+ * handled here rather than at the caller, so the batch case cannot be the one
+ * nobody remembers to test.
+ *
+ * Empty list for anything that is not an inbound text or button reply —
+ * statuses, media, reactions. Ignoring is the correct handling: an unrecognised
+ * event acked with a 200 stays ignored, while an error would make Kapso
+ * redeliver it forever.
  */
-export function parseInbound(event: string | undefined, payload: unknown): InboundMessage | undefined {
-  if (event !== MESSAGE_RECEIVED_EVENT) return undefined;
-  const message = record(record(payload)?.['message']);
+export function parseInbound(event: string | undefined, payload: unknown): InboundMessage[] {
+  if (event !== MESSAGE_RECEIVED_EVENT) return [];
+  const root = record(payload);
+  if (!root) return [];
+
+  // Batch envelope: {type, batch: true, data: [...], batch_info}. Each item has
+  // the same shape as an unbuffered delivery, so unwrap and reuse one parser.
+  const batched = root['batch'] === true ? root['data'] : undefined;
+  const items = Array.isArray(batched) ? batched : [root];
+
+  const parsed: InboundMessage[] = [];
+  for (const item of items) {
+    const one = parseOne(record(item));
+    if (one) parsed.push(one);
+  }
+  return parsed;
+}
+
+function parseOne(item: Record<string, unknown> | undefined): InboundMessage | undefined {
+  const message = record(item?.['message']);
   if (!message) return undefined;
 
   // Kapso echoes our own outbound sends on the same event stream.
@@ -54,8 +78,10 @@ export function parseInbound(event: string | undefined, payload: unknown): Inbou
   if (kapso && kapso['direction'] !== 'inbound') return undefined;
 
   const providerId = message['id'];
-  const from = message['from'];
-  if (typeof providerId !== 'string' || typeof from !== 'string') return undefined;
+  if (typeof providerId !== 'string') return undefined;
+
+  const from = senderOf(message, kapso, record(item?.['conversation']));
+  if (from === undefined) return undefined;
 
   if (message['type'] === 'text') {
     const body = record(message['text'])?.['body'];
@@ -77,6 +103,35 @@ export function parseInbound(event: string | undefined, payload: unknown): Inbou
     };
   }
 
+  return undefined;
+}
+
+/**
+ * Who sent it, from whichever field carries it this time.
+ *
+ * Kapso's own docs say not to assume `from` is present, and it is absent from
+ * every batched message — the number sits on `message.kapso` or `conversation`
+ * instead. Requiring `from` alone drops the entire buffered path on the floor.
+ *
+ * Normalised to bare digits, because these fields disagree about the leading
+ * `+` (`"16315551181"` on one, `"+15551234567"` on another) and the router
+ * hashes this string into an identity. Two spellings of one household is two
+ * households.
+ */
+function senderOf(
+  message: Record<string, unknown>,
+  kapso: Record<string, unknown> | undefined,
+  conversation: Record<string, unknown> | undefined,
+): string | undefined {
+  for (const candidate of [
+    message['from'],
+    kapso?.['phone_number'],
+    conversation?.['phone_number'],
+  ]) {
+    if (typeof candidate !== 'string') continue;
+    const digits = candidate.replace(/[^0-9]/g, '');
+    if (digits.length > 0) return digits;
+  }
   return undefined;
 }
 

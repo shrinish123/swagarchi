@@ -73,12 +73,9 @@ describe('webhook verification', () => {
 
 describe('webhook parsing', () => {
   it('parses an inbound text', () => {
-    expect(parseInbound(MESSAGE_RECEIVED_EVENT, inboundTextPayload('order biryani'))).toEqual({
-      kind: 'text',
-      providerId: 'wamid.1',
-      from: '919000000000',
-      text: 'order biryani',
-    });
+    expect(parseInbound(MESSAGE_RECEIVED_EVENT, inboundTextPayload('order biryani'))).toEqual([
+      { kind: 'text', providerId: 'wamid.1', from: '919000000000', text: 'order biryani' },
+    ]);
   });
 
   it('parses a button reply', () => {
@@ -91,25 +88,125 @@ describe('webhook parsing', () => {
         kapso: { direction: 'inbound' },
       },
     };
-    expect(parseInbound(MESSAGE_RECEIVED_EVENT, payload)).toEqual({
-      kind: 'button',
-      providerId: 'wamid.2',
-      from: '919000000000',
-      buttonId: 'bawarchi_confirm:p1',
-      buttonTitle: 'Place order',
-    });
+    expect(parseInbound(MESSAGE_RECEIVED_EVENT, payload)).toEqual([
+      {
+        kind: 'button',
+        providerId: 'wamid.2',
+        from: '919000000000',
+        buttonId: 'bawarchi_confirm:p1',
+        buttonTitle: 'Place order',
+      },
+    ]);
   });
 
   it('ignores other events, outbound echoes, and media', () => {
-    expect(parseInbound('whatsapp.message.sent', inboundTextPayload('x'))).toBeUndefined();
+    expect(parseInbound('whatsapp.message.sent', inboundTextPayload('x'))).toEqual([]);
     const echo = inboundTextPayload('x') as { message: { kapso: { direction: string } } };
     echo.message.kapso.direction = 'outbound';
-    expect(parseInbound(MESSAGE_RECEIVED_EVENT, echo)).toBeUndefined();
+    expect(parseInbound(MESSAGE_RECEIVED_EVENT, echo)).toEqual([]);
     expect(
       parseInbound(MESSAGE_RECEIVED_EVENT, {
         message: { id: 'wamid.3', type: 'image', from: '91x', kapso: { direction: 'inbound' } },
       }),
-    ).toBeUndefined();
+    ).toEqual([]);
+  });
+
+  /**
+   * Buffering is on by default and is a per-webhook setting we do not control,
+   * so the batch envelope is not an edge case — it is the shape production
+   * actually sends, and the unbuffered one above is the rarity.
+   */
+  it('unwraps a buffered batch into every message it carries', () => {
+    const payload = {
+      type: MESSAGE_RECEIVED_EVENT,
+      batch: true,
+      data: [
+        {
+          message: {
+            id: 'wamid.111',
+            type: 'text',
+            text: { body: 'First in batch' },
+            kapso: { direction: 'inbound', phone_number: '+919000000000' },
+          },
+          conversation: { id: 'conv_1', phone_number: '+919000000000' },
+        },
+        {
+          message: {
+            id: 'wamid.112',
+            type: 'text',
+            text: { body: 'Second in batch' },
+            kapso: { direction: 'inbound', phone_number: '+919000000000' },
+          },
+          conversation: { id: 'conv_1', phone_number: '+919000000000' },
+        },
+      ],
+      batch_info: { size: 2, window_ms: 5000 },
+    };
+    expect(parseInbound(MESSAGE_RECEIVED_EVENT, payload)).toEqual([
+      { kind: 'text', providerId: 'wamid.111', from: '919000000000', text: 'First in batch' },
+      { kind: 'text', providerId: 'wamid.112', from: '919000000000', text: 'Second in batch' },
+    ]);
+  });
+
+  it('finds the sender when `from` is absent, as it is in every batch', () => {
+    // Kapso's docs say outright not to assume `from` is present. Requiring it
+    // silently dropped the entire buffered path.
+    const fromKapso = {
+      message: {
+        id: 'wamid.9',
+        type: 'text',
+        text: { body: 'hi' },
+        kapso: { direction: 'inbound', phone_number: '+919000000000' },
+      },
+    };
+    expect(parseInbound(MESSAGE_RECEIVED_EVENT, fromKapso)[0]?.from).toBe('919000000000');
+
+    const fromConversation = {
+      message: { id: 'wamid.10', type: 'text', text: { body: 'hi' }, kapso: { direction: 'inbound' } },
+      conversation: { id: 'c', phone_number: '919000000000' },
+    };
+    expect(parseInbound(MESSAGE_RECEIVED_EVENT, fromConversation)[0]?.from).toBe('919000000000');
+
+    const nobody = {
+      message: { id: 'wamid.11', type: 'text', text: { body: 'hi' }, kapso: { direction: 'inbound' } },
+    };
+    expect(parseInbound(MESSAGE_RECEIVED_EVENT, nobody)).toEqual([]);
+  });
+
+  it('normalises the number, so one household is not two', () => {
+    // These fields disagree about the leading `+`, and the router hashes this
+    // string into an identity.
+    const plus = {
+      message: {
+        id: 'wamid.12',
+        type: 'text',
+        from: '+91 90000-00000',
+        text: { body: 'hi' },
+        kapso: { direction: 'inbound' },
+      },
+    };
+    expect(parseInbound(MESSAGE_RECEIVED_EVENT, plus)[0]?.from).toBe('919000000000');
+  });
+
+  it('drops only the bad item in a mixed batch', () => {
+    const payload = {
+      batch: true,
+      data: [
+        { message: { id: 'a', type: 'image', kapso: { direction: 'inbound', phone_number: '91' } } },
+        {
+          message: {
+            id: 'b',
+            type: 'text',
+            text: { body: 'keep me' },
+            kapso: { direction: 'inbound', phone_number: '919000000000' },
+          },
+        },
+        { message: { id: 'c', type: 'text', text: { body: 'echo' }, kapso: { direction: 'outbound' } } },
+      ],
+    };
+    expect(parseInbound(MESSAGE_RECEIVED_EVENT, payload)).toEqual([
+      { kind: 'text', providerId: 'b', from: '919000000000', text: 'keep me' },
+    ]);
   });
 });
 
