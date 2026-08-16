@@ -534,3 +534,32 @@ describe('health endpoint', () => {
     expect(JSON.stringify(body)).not.toMatch(/token|key|openai|swiggy|kapso|pepper/i);
   });
 });
+
+describe('a question goes out as one message', () => {
+  /**
+   * The model writes filler beside the ask_which call — "Waiting for your
+   * address choice." — and that reached the household ahead of the list,
+   * reading like a dead end while the real question sat behind it.
+   */
+  it('sends the list and not the filler text', async () => {
+    const r = rig({
+      agentTurn: {
+        outcome: 'choices',
+        text: 'Waiting for your address choice.',
+        choices: {
+          question: 'Kaunsa address?',
+          buttonText: 'Chuniye',
+          options: [{ id: 'a1', title: 'PG', description: 'Sector 56, Noida' }],
+        },
+      },
+    });
+
+    await r.router.handle(text('cart banao'));
+
+    expect(r.sender.lists).toHaveLength(1);
+    expect(r.sender.lists[0]?.body).toContain('Kaunsa address');
+    expect(r.sender.lists[0]?.rows[0]?.id).toMatch(/^bawarchi_choice:/);
+    // The filler never reaches the household.
+    expect(r.sender.texts).toEqual([]);
+  });
+});

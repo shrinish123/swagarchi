@@ -269,13 +269,19 @@ export class InboundRouter {
       return;
     }
 
-    if (turn.text) {
-      await this.say(userId, phone, turn.text);
-    }
-
+    // A question goes out as the list and nothing else.
+    //
+    // The model writes filler alongside the tool call — "Waiting for your
+    // address choice." — and sending that first put a dead-end sentence in
+    // front of the household while the actual question sat behind it. The
+    // list's body already carries the question, so the filler is noise.
     if (turn.outcome === 'choices' && turn.choices) {
       await this.sendChoices(userId, phone, turn.choices);
       return;
+    }
+
+    if (turn.text) {
+      await this.say(userId, phone, turn.text);
     }
 
     if (turn.outcome === 'proposal' && turn.proposal) {
