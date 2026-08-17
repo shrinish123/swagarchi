@@ -42,12 +42,27 @@ export function providerFromEnv(env: NodeJS.ProcessEnv = process.env): ModelProv
     return value;
   };
 
+  /**
+   * How long one model call may take.
+   *
+   * The SDK's own default is ten minutes with retries on top, and nothing here
+   * ever overrode it — so a slow call held a turn open for a very long time
+   * while the household saw nothing at all. Measured: a turn began at 01:02,
+   * made its last tool call at 01:07, and never spoke again.
+   *
+   * Ninety seconds is generous for a reply and short enough that a stuck call
+   * becomes an error the router can actually report. One retry, not two: a
+   * second retry mostly buys another ninety seconds of silence.
+   */
+  const timeoutMs = Number(env['MODEL_TIMEOUT_MS'] ?? 90_000);
+
   switch (name) {
     case 'openai': {
       const model = env['OPENAI_MODEL'] ?? DEFAULTS.openai;
       return new OpenAiProvider({
         apiKey: need('OPENAI_API_KEY'),
         model,
+        timeoutMs,
         ...(env['OPENAI_BASE_URL'] ? { baseUrl: env['OPENAI_BASE_URL'] } : {}),
         reasoning: readReasoning(env, model),
       });
@@ -58,6 +73,7 @@ export function providerFromEnv(env: NodeJS.ProcessEnv = process.env): ModelProv
       return groqProvider({
         apiKey: need('GROQ_API_KEY'),
         model,
+        timeoutMs,
         ...(env['GROQ_BASE_URL'] ? { baseUrl: env['GROQ_BASE_URL'] } : {}),
         // Groq serves open models that take the deprecated `max_tokens` and
         // reject `max_completion_tokens`.

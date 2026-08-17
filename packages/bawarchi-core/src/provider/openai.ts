@@ -76,6 +76,10 @@ export class OpenAiProvider implements ModelProvider {
         apiKey: options.apiKey,
         ...(options.baseUrl !== undefined ? { baseURL: options.baseUrl } : {}),
         ...(options.timeoutMs !== undefined ? { timeout: options.timeoutMs } : {}),
+        // One retry, not the SDK's two. A second retry mostly buys another full
+        // timeout of silence, and the household is watching a typing indicator
+        // the whole time.
+        maxRetries: 1,
       });
   }
 
