@@ -91,6 +91,36 @@ export const COPY = {
     'I couldn’t get that from Swiggy just now, and I’m not going to guess at ' +
     'names or prices. Ask me again in a moment and I’ll look it up properly.',
 
+  /**
+   * The end of an order, and deliberately not a placement.
+   *
+   * Bawarchi builds the basket; Swiggy takes the money. That split exists
+   * because of what happened when it did not: `checkout` returned a
+   * transport-level ok with no order behind it, and the household was told
+   * "Order placed — pay the delivery partner in cash" for an order that did not
+   * exist. Handing off removes the entire class — there is no payment to
+   * misread, no confirm_order to miss, and no way to claim an order we did not
+   * see, because we no longer claim to place one at all.
+   *
+   * It is also the better product. The household finishes in the app they
+   * already trust with their card, sees Swiggy's own totals and slots, and
+   * keeps every cancellation and refund path Swiggy gives them.
+   */
+  handoff(cart: CartSnapshot, where: 'instamart' | 'food'): string {
+    const items = cart.lines.length;
+    const shop = where === 'instamart' ? 'Instamart' : 'Swiggy';
+    return (
+      `${items} item${items === 1 ? '' : 's'}, ₹${Math.round(cart.totalPaise / 100)} — ` +
+      `the basket is ready in your ${shop}.
+
+` +
+      `Tap below to check it over and place it. Prices and slots are confirmed there, ` +
+      `and nothing is charged until you do.`
+    );
+  },
+
+  handoffButton: 'Open Swiggy',
+
   wrongActor: 'Only the person who asked for this order can confirm it.',
 
   /**

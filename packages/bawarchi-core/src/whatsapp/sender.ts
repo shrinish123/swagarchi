@@ -53,6 +53,19 @@ export interface MessageSender {
     buttonText: string,
     rows: readonly WhatsAppListRow[],
   ): Promise<SendReceipt>;
+  /**
+   * A message whose button opens a URL.
+   *
+   * This is how the household finishes an order: they review the basket here
+   * and place it in Swiggy's own checkout. See `COPY.handoff` for why that is
+   * the ending rather than a fallback.
+   */
+  sendCta(
+    toPhone: string,
+    body: string,
+    displayText: string,
+    url: string,
+  ): Promise<SendReceipt>;
 }
 
 /**
@@ -121,6 +134,21 @@ export class KapsoSender implements MessageSender {
           })),
         },
       ],
+    });
+    return receipt(response);
+  }
+
+  async sendCta(
+    toPhone: string,
+    body: string,
+    displayText: string,
+    url: string,
+  ): Promise<SendReceipt> {
+    const response = await this.client.messages.sendInteractiveCtaUrl({
+      phoneNumberId: this.phoneNumberId,
+      to: bare(toPhone),
+      bodyText: body.slice(0, 1_024),
+      parameters: { displayText: displayText.slice(0, 20), url },
     });
     return receipt(response);
   }

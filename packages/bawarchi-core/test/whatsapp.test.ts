@@ -236,9 +236,14 @@ class FakeSender implements MessageSender {
   texts: string[] = [];
   cards: Array<{ body: string; buttons: readonly WhatsAppButton[] }> = [];
   lists: Array<{ body: string; buttonText: string; rows: readonly WhatsAppListRow[] }> = [];
+  ctas: Array<{ body: string; displayText: string; url: string }> = [];
 
   sendText(_to: string, body: string) {
     this.texts.push(body);
+    return Promise.resolve({});
+  }
+  sendCta(_to: string, body: string, displayText: string, url: string) {
+    this.ctas.push({ body, displayText, url });
     return Promise.resolve({});
   }
   sendList(_to: string, body: string, buttonText: string, rows: readonly WhatsAppListRow[]) {
@@ -266,6 +271,8 @@ function makeProposal(id = 'p1', actorId = USER_ID): ProposedAction {
 }
 
 interface RigOptions {
+  /** Placing is opt-in now; the default ends at a link to Swiggy. */
+  placement?: 'handoff' | 'execute';
   agentTurn?: Partial<AgentTurn>;
   executorOutcome?: ExecutionOutcome;
   executorEmits?: (events: ExecutorEvents, proposalId: string) => void;
@@ -313,6 +320,7 @@ function rig(options: RigOptions = {}) {
     executor,
     executorEvents,
     sender,
+    placement: options.placement ?? 'handoff',
   });
 
   return { router, store, sender, gate, proposals, agent, executor };
@@ -375,8 +383,10 @@ describe('router: conversation', () => {
 });
 
 describe('router: assent', () => {
+  // These are about the gate → executor path, so they ask for placement
+  // explicitly. The default is now a handoff link, covered separately below.
   function pendingRig(options: RigOptions = {}) {
-    const r = rig(options);
+    const r = rig({ placement: 'execute', ...options });
     const proposal = makeProposal();
     r.gate.propose(proposal);
     return { ...r, proposal };
@@ -631,5 +641,48 @@ describe('a tapped list row', () => {
     expect(input.text).toBe('PG, Sector 56');
     // And nothing was confirmed.
     expect(r.gate.auditLog.filter((e) => e.event === 'confirmed')).toHaveLength(0);
+  });
+});
+
+describe('handing off instead of placing', () => {
+  /**
+   * The reason this is the default.
+   *
+   * Placing from here told a household "Order placed — pay the delivery partner
+   * in cash" for an order that did not exist: `checkout` returned a
+   * transport-level ok with nothing behind it. Handing off removes the class —
+   * there is no payment to misread and nothing we can claim about an order we
+   * never made.
+   */
+  function pendingRig(options: RigOptions = {}) {
+    const r = rig(options);
+    const proposal = makeProposal();
+    r.gate.propose(proposal);
+    return { ...r, proposal };
+  }
+
+  it('sends a link to Swiggy and places nothing', async () => {
+    const r = pendingRig();
+    await r.router.handle(button(confirmButtonId(r.proposal.id)));
+
+    expect(r.executor.execute).not.toHaveBeenCalled();
+    expect(r.sender.ctas).toHaveLength(1);
+    expect(r.sender.ctas[0]?.url).toContain('swiggy.com');
+    expect(r.sender.ctas[0]?.displayText).toBe('Open Swiggy');
+  });
+
+  it('never claims an order exists', async () => {
+    const r = pendingRig();
+    await r.router.handle(button(confirmButtonId(r.proposal.id)));
+    const body = r.sender.ctas[0]?.body ?? '';
+    expect(body).not.toMatch(/order placed|placed|cash/i);
+    expect(body).toMatch(/nothing is charged until you do/i);
+  });
+
+  it('still spends the token, so a second tap cannot repeat it', async () => {
+    const r = pendingRig();
+    await r.router.handle(button(confirmButtonId(r.proposal.id)));
+    await r.router.handle(button(confirmButtonId(r.proposal.id)));
+    expect(r.sender.ctas).toHaveLength(1);
   });
 });

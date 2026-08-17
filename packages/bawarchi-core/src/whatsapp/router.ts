@@ -41,6 +41,25 @@ import type { InboundMessage } from './webhook.js';
  */
 export const CHOICE_PREFIX = 'bawarchi_choice:';
 
+/**
+ * Where the household finishes the order.
+ *
+ * The cart already lives on their Swiggy account — it was built there — so
+ * opening Swiggy shows it, and no deep link is needed for one they do not
+ * publish anyway.
+ *
+ * Measured rather than assumed, because the first guesses were wrong:
+ * `/checkout` returns **503**, and `/instamart/checkout` returns a 202 SPA
+ * shell that renders client-side, so no request from here can tell you what it
+ * looks like on a phone. These are the landing pages that actually respond;
+ * they are deliberately the shallow ones, since a link that opens the app is
+ * worth more than a deeper link that 503s.
+ */
+const HANDOFF_URLS = {
+  instamart: 'https://www.swiggy.com/instamart',
+  food: 'https://www.swiggy.com/',
+} as const;
+
 /** Button ids carry the proposal they answer: `bawarchi_confirm:<proposalId>`. */
 export function confirmButtonId(proposalId: string): string {
   return `${CONFIRM_BUTTON_ID}:${proposalId}`;
@@ -103,6 +122,8 @@ export interface RouterOptions {
   executorEvents: ExecutorEvents;
   sender: MessageSender;
   payment?: PaymentChoice;
+  /** `handoff` (default) ends at a link to Swiggy; `execute` places the order. */
+  placement?: 'handoff' | 'execute';
   /** Per-turn context for the agent (local time, address). */
   contextFor?: (userId: string) => string | undefined;
   onError?: (err: unknown) => void;
@@ -116,9 +137,14 @@ export class InboundRouter {
    */
   private readonly conversations = new Map<string, ProviderMessage[]>();
   private readonly payment: PaymentChoice;
+  private readonly placement: 'handoff' | 'execute';
 
   constructor(private readonly options: RouterOptions) {
     this.payment = options.payment ?? { method: 'UPI' };
+    // Handoff by default. Placing is opt-in, and stays wired because the
+    // trigger story eventually needs it — but it is not what a household gets
+    // until it can prove an order exists before saying so.
+    this.placement = options.placement ?? 'handoff';
   }
 
   async handle(message: InboundMessage): Promise<void> {
@@ -231,6 +257,22 @@ export class InboundRouter {
     const proposal = gate.get(proposalId);
     if (!proposal) {
       await this.say(userId, phone, COPY.proposalExpired);
+      return;
+    }
+
+    // Handing off rather than placing.
+    //
+    // The token has been spent, so this consent cannot be replayed — but what
+    // it buys is a link, not a purchase. Bawarchi assembles the basket and
+    // Swiggy takes the money, which removes the whole class of failure that put
+    // "Order placed — pay the delivery partner in cash" in front of a household
+    // whose order did not exist: no payment to misread, no confirm_order to
+    // miss, and nothing we can claim about an order we never made.
+    if (this.placement === 'handoff') {
+      const where = proposal.kind === 'instamart_order' ? 'instamart' : 'food';
+      const body = COPY.handoff(proposal.cart, where);
+      await this.options.sender.sendCta(phone, body, COPY.handoffButton, HANDOFF_URLS[where]);
+      this.options.store.recordMessage({ userId, direction: 'out', kind: 'interactive', body });
       return;
     }
 
