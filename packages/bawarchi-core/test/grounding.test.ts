@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   claimsACardThatDoesNotExist,
+  claimsAnOrderWasPlaced,
   groundingCorrection,
   looksLikeDishRows,
   normalise,
@@ -289,5 +290,44 @@ describe('claiming a card that was never sent', () => {
     ]) {
       expect(claimsACardThatDoesNotExist(said), said).toBe(false);
     }
+  });
+});
+
+describe('claiming an order was placed', () => {
+  /**
+   * Verbatim from a live run, one turn after a card was offered and never
+   * answered. The agent has no tool that places an order, so this claim is
+   * always false when it appears — and it is the one that ends the
+   * conversation, because nobody chases an order they believe was placed.
+   */
+  it('catches the completed claim', () => {
+    for (const said of [
+      'Aapka Instamart order place ho gaya hai. Jaldi hi delivery updates milenge.',
+      'Your order has been placed.',
+      'Order confirm ho gaya hai',
+    ]) {
+      expect(claimsAnOrderWasPlaced(said), said).toBe(true);
+    }
+  });
+
+  it('leaves the instruction alone — "in order to place" is not a claim', () => {
+    for (const said of [
+      'Order place karne ke liye yes tap kariye',
+      'Order confirm karu?',
+      'Cart ready hai, ₹421',
+      'Ordering wins: ₹329 delivered',
+    ]) {
+      expect(claimsAnOrderWasPlaced(said), said).toBe(false);
+    }
+  });
+});
+
+describe('history counts as evidence', () => {
+  it('does not flag a total the agent read a turn earlier', () => {
+    // ₹421 was flagged on the turn after the card that stated it, because
+    // evidence was per-turn. A number already established in the conversation
+    // is not an invention.
+    const history = ['{"cartTotalAmount":"₹421","items":[{"itemName":"Onion"}]}'];
+    expect(ungroundedClaims('Total ₹421 hai', history)).toEqual([]);
   });
 });

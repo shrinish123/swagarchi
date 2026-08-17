@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import {
   DISH_ROWS_NOTE,
+  FALSE_PLACEMENT_CORRECTION,
   MISSING_CARD_CORRECTION,
   claimsACardThatDoesNotExist,
+  claimsAnOrderWasPlaced,
   groundingCorrection,
   looksLikeDishRows,
   ungroundedClaims,
@@ -261,9 +263,20 @@ export class BawarchiAgent {
     const recentCalls: string[] = [];
     const evidence: string[] = [input.text];
     if (input.context) evidence.push(input.context);
+    // Earlier turns count. Evidence was per-turn, so a cart total the agent had
+    // read and shown a minute ago looked invented the moment it was mentioned
+    // again — ₹421 was flagged on the turn *after* the card that stated it.
+    for (const message of input.history ?? []) {
+      if (message.role === 'tool_results') {
+        for (const result of message.results) evidence.push(result.text);
+      } else if (message.role === 'assistant' || message.role === 'user') {
+        evidence.push(message.text);
+      }
+    }
     let groundingRetried = false;
     let cardRetried = false;
     let cardOffered = false;
+    let placementRetried = false;
 
     for (let iteration = 1; iteration <= this.maxIterations; iteration += 1) {
       const response = await this.options.provider.complete({
@@ -325,6 +338,15 @@ export class BawarchiAgent {
       if (response.stop !== 'tools' || response.toolCalls.length === 0) {
         // Last gate before a person reads it. The prompt already forbids
         // asserting what no tool returned; it did not hold, so this checks.
+        // Claiming an order exists. The agent cannot place one, so this is
+        // always false when it appears — and it is the claim that ends the
+        // conversation, because nobody chases an order they think was placed.
+        if (said && !placementRetried && claimsAnOrderWasPlaced(said)) {
+          placementRetried = true;
+          messages.push({ role: 'operator', text: FALSE_PLACEMENT_CORRECTION });
+          continue;
+        }
+
         // Pointing at a card it never sent. One correction, then let it
         // through — a reply that merely mentions confirming is worth far less
         // harm than a turn that never ends.
