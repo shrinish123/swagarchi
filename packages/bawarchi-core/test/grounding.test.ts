@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  claimsACardThatDoesNotExist,
   groundingCorrection,
   looksLikeDishRows,
   normalise,
@@ -257,5 +258,36 @@ describe('sentence and line boundaries', () => {
     expect(ungroundedClaims('Order from Golden Wok. Which suits you?', ['Chowman'])).toEqual([
       { kind: 'name', text: 'Golden Wok' },
     ]);
+  });
+});
+
+describe('claiming a card that was never sent', () => {
+  /**
+   * Verbatim from a live run. Asked to order the ingredients, the agent replied
+   * "Ingredients ka cart ready hai. Order place karne ke liye confirmation card
+   * par Yes tap kar dijiye" and called nothing — describing a button it had not
+   * created, which is worse than the earlier version that merely asked in prose.
+   */
+  it('catches a card that does not exist', () => {
+    for (const said of [
+      'Ingredients ka cart ready hai. Order place karne ke liye confirmation card par Yes tap kar dijiye.',
+      'Order confirm karu? (yes/no)',
+      'Cart ready hai — confirm karne ke liye yes tap kariye',
+    ]) {
+      expect(claimsACardThatDoesNotExist(said), said).toBe(true);
+    }
+  });
+
+  it('leaves ordinary uses of "confirm" alone', () => {
+    // Narrow on purpose: it is about the act of confirming an order, not the
+    // word appearing anywhere.
+    for (const said of [
+      'Aapka address confirm ho gaya hai',
+      'Chinese Wok se order karun?',
+      'Restaurant confirmed hai, 30 min mein aa jayega',
+      'per plate  Cook 463  Order 329',
+    ]) {
+      expect(claimsACardThatDoesNotExist(said), said).toBe(false);
+    }
   });
 });

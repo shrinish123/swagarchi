@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
   DISH_ROWS_NOTE,
+  MISSING_CARD_CORRECTION,
+  claimsACardThatDoesNotExist,
   groundingCorrection,
   looksLikeDishRows,
   ungroundedClaims,
@@ -260,6 +262,8 @@ export class BawarchiAgent {
     const evidence: string[] = [input.text];
     if (input.context) evidence.push(input.context);
     let groundingRetried = false;
+    let cardRetried = false;
+    let cardOffered = false;
 
     for (let iteration = 1; iteration <= this.maxIterations; iteration += 1) {
       const response = await this.options.provider.complete({
@@ -321,6 +325,15 @@ export class BawarchiAgent {
       if (response.stop !== 'tools' || response.toolCalls.length === 0) {
         // Last gate before a person reads it. The prompt already forbids
         // asserting what no tool returned; it did not hold, so this checks.
+        // Pointing at a card it never sent. One correction, then let it
+        // through — a reply that merely mentions confirming is worth far less
+        // harm than a turn that never ends.
+        if (said && !cardOffered && !cardRetried && claimsACardThatDoesNotExist(said)) {
+          cardRetried = true;
+          messages.push({ role: 'operator', text: MISSING_CARD_CORRECTION });
+          continue;
+        }
+
         const claims = said ? ungroundedClaims(said, evidence) : [];
         if (claims.length > 0) {
           const report = claims.map((c) => `${c.kind}:${c.text}`).join(', ');
@@ -358,6 +371,7 @@ export class BawarchiAgent {
           const outcome = await this.propose(use.input, input.actorId);
           results.push(toolResult(use.id, outcome.text, outcome.proposal === undefined));
           if (outcome.proposal) proposal = outcome.proposal;
+          cardOffered = true;
           continue;
         }
         if (use.name === CHOICES_TOOL_NAME) {
