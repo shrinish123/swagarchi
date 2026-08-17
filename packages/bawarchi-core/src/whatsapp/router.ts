@@ -56,14 +56,20 @@ export const CHOICE_PREFIX = 'bawarchi_choice:';
  * worth more than a deeper link that 503s.
  */
 const HANDOFF_URLS: Partial<Record<'instamart' | 'food', string>> = {
-  // Only pages that actually serve content to a request go here. Measured:
-  // `/checkout` is 503, and `/instamart`, `/my-account` and `/` all answer 202
-  // with an empty body — which is the page a phone renders as "We are fixing a
-  // temporary glitch". `/restaurants` is the one that returns real HTML.
+  // Tested on a phone, from WhatsApp, which is the only test that counts here.
   //
-  // Instamart has no verified web target, so it gets none: the message tells
-  // the household where the basket is instead. A button onto an error page is
-  // worse than no button, and this one had already sent someone there.
+  // Swiggy's apple-app-site-association registers `/instamart/*` to the
+  // Instamart app and `/restaurants/*` to the main one, so both of these open
+  // the app rather than a browser. Deeper paths do not: `/instamart/cart` is
+  // the right page but falls through to WhatsApp's in-app browser, where there
+  // is no Swiggy session and the household is shown an *empty* cart — which
+  // looks exactly like their basket having vanished. `/instamart/checkout`
+  // errors outright.
+  //
+  // So these stop at the shallow paths that reliably open the app, and the
+  // message says where to go from there. One extra tap beats a convincing lie
+  // about an empty basket.
+  instamart: 'https://www.swiggy.com/instamart',
   food: 'https://www.swiggy.com/restaurants',
 };
 

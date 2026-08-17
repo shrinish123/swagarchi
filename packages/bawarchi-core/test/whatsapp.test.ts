@@ -667,8 +667,12 @@ describe('handing off instead of placing', () => {
 
     expect(r.executor.execute).not.toHaveBeenCalled();
     expect(r.sender.ctas).toHaveLength(1);
-    expect(r.sender.ctas[0]?.url).toContain('swiggy.com');
-    expect(r.sender.ctas[0]?.displayText).toBe('Open Swiggy');
+    // Shallow paths only: these are the ones registered to open the app.
+    // `/instamart/cart` is the right page but lands in WhatsApp's in-app
+    // browser with no session, showing an empty basket.
+    expect(r.sender.ctas[0]?.url).toMatch(/swiggy\.com\/(instamart|restaurants)$/);
+    expect(r.sender.ctas[0]?.body).toMatch(/then go to your Cart/);
+    expect(r.sender.ctas[0]?.displayText).toBe('Open Swiggy app');
   });
 
   it('never claims an order exists', async () => {

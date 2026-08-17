@@ -118,12 +118,15 @@ export const COPY = {
     // sending them somewhere. Swiggy answers these pages with an empty 202,
     // which a phone renders as "We are fixing a temporary glitch" — and a
     // button onto an error page is worse than no button.
+    // Even with a link, say where to tap. The button opens the app on its home
+    // screen — the deeper cart path lands in WhatsApp's in-app browser, which
+    // has no session and renders an empty basket.
     return linked
-      ? `${head}\n\nTap below to check it over and place it. ${tail}`
+      ? `${head}\n\nTap below to open ${shop}, then go to your Cart. ${tail}`
       : `${head}\n\nOpen the Swiggy app → ${shop} → Cart to check it over and place it. ${tail}`;
   },
 
-  handoffButton: 'Open Swiggy',
+  handoffButton: 'Open Swiggy app',
 
   wrongActor: 'Only the person who asked for this order can confirm it.',
 
