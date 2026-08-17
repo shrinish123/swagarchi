@@ -148,7 +148,7 @@ export function startBawarchi(options: ServeOptions = {}): Server {
   const allLocalTools = [
     ...pantryTools(store),
     ...scheduleTools(store),
-    ...kitchenTools({ store }),
+    ...kitchenTools({ store, call }),
     ...shoppingTools(call),
     ...careTools(store),
   ];

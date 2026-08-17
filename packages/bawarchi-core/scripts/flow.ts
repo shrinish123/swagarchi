@@ -113,7 +113,7 @@ async function main(): Promise<void> {
   const localTools = [
     ...pantryTools(store),
     ...scheduleTools(store),
-    ...kitchenTools({ store }),
+    ...kitchenTools({ store, call }),
     ...shoppingTools(call),
     ...careTools(store),
   ];

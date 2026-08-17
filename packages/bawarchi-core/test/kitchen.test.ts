@@ -3,7 +3,7 @@ import type { PantryItemRow } from '../src/db/schema.js';
 import { compareCookVsOrder, comparisonTable, LINE_BALL_PAISE } from '../src/kitchen/arbitrage.js';
 import { fetchPage, isPrivateAddress, socialText, stripMarkup } from '../src/kitchen/fetch-page.js';
 import { describePlan, planRecipe, quantityTenths } from '../src/kitchen/recipe.js';
-import { hasQuantities } from '../src/kitchen/tools.js';
+import { hasQuantities, kitchenTools } from '../src/kitchen/tools.js';
 import { allocateProportionally, settle } from '../src/group/settle.js';
 import { splitAcrossCap } from '../src/group/split.js';
 import type { MemberBasket } from '../src/group/split.js';
@@ -681,5 +681,71 @@ describe('the time clause', () => {
       { totalPaise: 18_000, servings: 1, minutes: 30 },
     );
     expect(slower.summary).toMatch(/30 minutes/);
+  });
+});
+
+describe('compare_cook_vs_order reads the cart', () => {
+  /**
+   * A ₹457 basket was compared as ₹192 a plate, because the figure was one the
+   * model typed. It passed the grounding check — the tool echoes its inputs, so
+   * the number genuinely appeared in a tool result — which is the limit of that
+   * check worth remembering: it proves where a number came from, not that it is
+   * right.
+   */
+  const store = { pantryFor: () => [] };
+  const tool = (call?: unknown) =>
+    kitchenTools({ store, ...(call ? { call: call as never } : {}) }).find(
+      (t) => t.definition.name === 'compare_cook_vs_order',
+    )!;
+
+  const cartOf = (rupees: number) =>
+    Promise.resolve({
+      ok: true as const,
+      data: {
+        items: [{ spinId: 'a', itemName: 'Onion', quantity: 1, discountedFinalPrice: rupees }],
+        cartTotalAmount: `₹${rupees}`,
+      },
+    });
+
+  it('uses the cart total when it disagrees with what was passed', async () => {
+    const out = String(
+      await tool(() => cartOf(457)).run({
+        ingredientsRupees: 192,
+        servings: 2,
+        orderRupees: 229,
+      }),
+    );
+    // The cart wins, and says so — a silent substitution would leave the
+    // household holding two totals with no idea which is real.
+    expect(out).toMatch(/Used the cart's own total/);
+    expect(out).toContain('457');
+  });
+
+  it('says nothing when the number already matches', async () => {
+    const out = String(
+      await tool(() => cartOf(457)).run({
+        ingredientsRupees: 457,
+        servings: 2,
+        orderRupees: 229,
+      }),
+    );
+    expect(out).not.toMatch(/Used the cart/);
+  });
+
+  it('still works with no Swiggy call wired, as in tests and triggers', async () => {
+    const out = String(
+      await tool().run({ ingredientsRupees: 300, servings: 2, orderRupees: 229 }),
+    );
+    expect(out).toMatch(/Verdict:/);
+  });
+
+  it('ignores an empty cart rather than comparing against zero', async () => {
+    const out = String(
+      await tool(() => Promise.resolve({ ok: true as const, data: { cartAbsent: true, items: [] } })).run(
+        { ingredientsRupees: 300, servings: 2, orderRupees: 229 },
+      ),
+    );
+    expect(out).not.toMatch(/Used the cart/);
+    expect(out).toMatch(/Verdict:/);
   });
 });

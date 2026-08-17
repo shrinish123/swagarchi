@@ -3,6 +3,8 @@ import { currentActor } from '../actor-scope.js';
 import type { PantryItemRow } from '../db/schema.js';
 import { formatPaise } from '../proposal.js';
 import type { LocalTool } from '../tools.js';
+import { instamartCartToSnapshot } from '../cart.js';
+import type { SwiggyCall } from '../agent.js';
 import { compareCookVsOrder, comparisonTable } from './arbitrage.js';
 import { fetchPage } from './fetch-page.js';
 import type { FetchPageOptions } from './fetch-page.js';
@@ -87,6 +89,17 @@ export interface KitchenToolOptions {
   store: KitchenStore;
   /** Injected so tests need no network. */
   fetchOptions?: FetchPageOptions;
+  /**
+   * Swiggy, so the arbitrage can read the cart total itself.
+   *
+   * Without it the tool takes the household's grocery bill as a number the
+   * model typed, and the model got it wrong: a ₹457 basket was compared as
+   * ₹192 a plate. That figure passed the grounding check, because the tool
+   * echoes its inputs and the number therefore did appear in a tool result —
+   * the check proves provenance, not arithmetic. So the number stops being an
+   * input the model can be wrong about.
+   */
+  call?: SwiggyCall;
 }
 
 /**
@@ -226,7 +239,7 @@ export function kitchenTools(options: KitchenToolOptions): LocalTool[] {
           additionalProperties: false,
         },
       },
-      run: (raw) => {
+      run: async (raw) => {
         const parsed = compareSchema.safeParse(raw);
         if (!parsed.success) {
           const zeroed = parsed.error.issues.some(
@@ -243,9 +256,27 @@ export function kitchenTools(options: KitchenToolOptions): LocalTool[] {
           return `Rejected: ${parsed.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`;
         }
         const d = parsed.data;
+
+        // The cart is the authority on what the ingredients cost. If one exists
+        // and disagrees with what was passed, the cart wins and the correction
+        // is stated — silently substituting would leave the household holding
+        // two different totals with no idea which is real.
+        let ingredientsPaise = Math.round(d.ingredientsRupees * 100);
+        let corrected: string | undefined;
+        if (options.call) {
+          const read = await options.call('instamart', 'get_cart', {});
+          const cart = read.ok ? instamartCartToSnapshot(read.data) : undefined;
+          if (cart && cart.totalPaise > 0 && cart.totalPaise !== ingredientsPaise) {
+            corrected =
+              `Used the cart's own total, ${formatPaise(cart.totalPaise)}, not the ` +
+              `${formatPaise(ingredientsPaise)} you passed.`;
+            ingredientsPaise = cart.totalPaise;
+          }
+        }
+
         const result = compareCookVsOrder(
           {
-            ingredientsPaise: Math.round(d.ingredientsRupees * 100),
+            ingredientsPaise,
             servings: d.servings,
             ...(d.cookMinutes !== undefined ? { minutes: d.cookMinutes } : {}),
             ...(d.pantryCreditRupees !== undefined
@@ -259,6 +290,7 @@ export function kitchenTools(options: KitchenToolOptions): LocalTool[] {
           },
         );
         return [
+          corrected ?? '',
           `Verdict: ${result.verdict}`,
           // Handed to the model already formatted, so the numbers reach the
           // household aligned rather than dissolved back into a sentence.
