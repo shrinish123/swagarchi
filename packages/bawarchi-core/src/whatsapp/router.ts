@@ -55,10 +55,17 @@ export const CHOICE_PREFIX = 'bawarchi_choice:';
  * they are deliberately the shallow ones, since a link that opens the app is
  * worth more than a deeper link that 503s.
  */
-const HANDOFF_URLS = {
-  instamart: 'https://www.swiggy.com/instamart',
-  food: 'https://www.swiggy.com/',
-} as const;
+const HANDOFF_URLS: Partial<Record<'instamart' | 'food', string>> = {
+  // Only pages that actually serve content to a request go here. Measured:
+  // `/checkout` is 503, and `/instamart`, `/my-account` and `/` all answer 202
+  // with an empty body — which is the page a phone renders as "We are fixing a
+  // temporary glitch". `/restaurants` is the one that returns real HTML.
+  //
+  // Instamart has no verified web target, so it gets none: the message tells
+  // the household where the basket is instead. A button onto an error page is
+  // worse than no button, and this one had already sent someone there.
+  food: 'https://www.swiggy.com/restaurants',
+};
 
 /** Button ids carry the proposal they answer: `bawarchi_confirm:<proposalId>`. */
 export function confirmButtonId(proposalId: string): string {
@@ -124,6 +131,8 @@ export interface RouterOptions {
   payment?: PaymentChoice;
   /** `handoff` (default) ends at a link to Swiggy; `execute` places the order. */
   placement?: 'handoff' | 'execute';
+  /** Per-domain handoff URLs. Omit one and the household is told where to look instead. */
+  handoffUrls?: Partial<Record<'instamart' | 'food', string>>;
   /** Per-turn context for the agent (local time, address). */
   contextFor?: (userId: string) => string | undefined;
   onError?: (err: unknown) => void;
@@ -138,6 +147,7 @@ export class InboundRouter {
   private readonly conversations = new Map<string, ProviderMessage[]>();
   private readonly payment: PaymentChoice;
   private readonly placement: 'handoff' | 'execute';
+  private readonly handoffUrls: Partial<Record<'instamart' | 'food', string>>;
 
   constructor(private readonly options: RouterOptions) {
     this.payment = options.payment ?? { method: 'UPI' };
@@ -145,6 +155,7 @@ export class InboundRouter {
     // trigger story eventually needs it — but it is not what a household gets
     // until it can prove an order exists before saying so.
     this.placement = options.placement ?? 'handoff';
+    this.handoffUrls = options.handoffUrls ?? HANDOFF_URLS;
   }
 
   async handle(message: InboundMessage): Promise<void> {
@@ -270,8 +281,13 @@ export class InboundRouter {
     // miss, and nothing we can claim about an order we never made.
     if (this.placement === 'handoff') {
       const where = proposal.kind === 'instamart_order' ? 'instamart' : 'food';
-      const body = COPY.handoff(proposal.cart, where);
-      await this.options.sender.sendCta(phone, body, COPY.handoffButton, HANDOFF_URLS[where]);
+      const url = this.handoffUrls[where];
+      const body = COPY.handoff(proposal.cart, where, url !== undefined);
+      if (url) {
+        await this.options.sender.sendCta(phone, body, COPY.handoffButton, url);
+      } else {
+        await this.options.sender.sendText(phone, body);
+      }
       this.options.store.recordMessage({ userId, direction: 'out', kind: 'interactive', body });
       return;
     }

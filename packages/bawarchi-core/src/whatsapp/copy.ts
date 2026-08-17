@@ -106,17 +106,21 @@ export const COPY = {
    * already trust with their card, sees Swiggy's own totals and slots, and
    * keeps every cancellation and refund path Swiggy gives them.
    */
-  handoff(cart: CartSnapshot, where: 'instamart' | 'food'): string {
+  handoff(cart: CartSnapshot, where: 'instamart' | 'food', linked: boolean): string {
     const items = cart.lines.length;
     const shop = where === 'instamart' ? 'Instamart' : 'Swiggy';
-    return (
-      `${items} item${items === 1 ? '' : 's'}, ₹${Math.round(cart.totalPaise / 100)} — ` +
-      `the basket is ready in your ${shop}.
+    const total = Math.round(cart.totalPaise / 100);
+    const head = `${items} item${items === 1 ? '' : 's'}, \u20b9${total} — the basket is ready in your ${shop}.`;
+    const tail =
+      'Prices and slots are confirmed there, and nothing is charged until you do.';
 
-` +
-      `Tap below to check it over and place it. Prices and slots are confirmed there, ` +
-      `and nothing is charged until you do.`
-    );
+    // Without a link that is known to work, say where the basket is rather than
+    // sending them somewhere. Swiggy answers these pages with an empty 202,
+    // which a phone renders as "We are fixing a temporary glitch" — and a
+    // button onto an error page is worse than no button.
+    return linked
+      ? `${head}\n\nTap below to check it over and place it. ${tail}`
+      : `${head}\n\nOpen the Swiggy app → ${shop} → Cart to check it over and place it. ${tail}`;
   },
 
   handoffButton: 'Open Swiggy',
