@@ -90,7 +90,16 @@ function parseOne(item: Record<string, unknown> | undefined): InboundMessage | u
   }
 
   if (message['type'] === 'interactive') {
-    const reply = record(record(message['interactive'])?.['button_reply']);
+    // A tapped **list row** comes back as `list_reply`, not `button_reply`.
+    //
+    // They arrive on the same `interactive` message and carry the same
+    // `{id, title}`, so reading only one of them drops the other in complete
+    // silence: the household taps their address, nothing happens, and the
+    // conversation sits on the same question for ever. Which is precisely what
+    // it did — the list rendered correctly, the tap went nowhere.
+    const interactive = record(message['interactive']);
+    const reply =
+      record(interactive?.['button_reply']) ?? record(interactive?.['list_reply']);
     const id = reply?.['id'];
     const title = reply?.['title'];
     if (typeof id !== 'string') return undefined;

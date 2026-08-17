@@ -563,3 +563,73 @@ describe('a question goes out as one message', () => {
     expect(r.sender.texts).toEqual([]);
   });
 });
+
+describe('a tapped list row', () => {
+  /**
+   * WhatsApp delivers a list selection as `interactive.list_reply`, and a
+   * button press as `interactive.button_reply`. They arrive on the same message
+   * type and carry the same `{id, title}`, so reading only one drops the other
+   * in silence.
+   *
+   * That is what happened: the address list rendered correctly on the
+   * household's phone, they tapped it, and the conversation sat on the same
+   * question for ever because the tap parsed to nothing. Driving the harness
+   * with text only is what let it hide.
+   */
+  it('parses list_reply, not just button_reply', () => {
+    const [parsed] = parseInbound(MESSAGE_RECEIVED_EVENT, {
+      message: {
+        id: 'wamid.list.1',
+        type: 'interactive',
+        from: '919000000000',
+        interactive: {
+          type: 'list_reply',
+          list_reply: { id: 'bawarchi_choice:pg', title: 'PG, Sector 56', description: 'Noida' },
+        },
+        kapso: { direction: 'inbound' },
+      },
+    });
+    expect(parsed).toEqual({
+      kind: 'button',
+      providerId: 'wamid.list.1',
+      from: '919000000000',
+      buttonId: 'bawarchi_choice:pg',
+      buttonTitle: 'PG, Sector 56',
+    });
+  });
+
+  it('still parses a confirmation button', () => {
+    const [parsed] = parseInbound(MESSAGE_RECEIVED_EVENT, {
+      message: {
+        id: 'wamid.btn.1',
+        type: 'interactive',
+        from: '919000000000',
+        interactive: {
+          type: 'button_reply',
+          button_reply: { id: 'bawarchi_confirm:p1', title: 'Place order' },
+        },
+        kapso: { direction: 'inbound' },
+      },
+    });
+    expect(parsed?.kind).toBe('button');
+    if (parsed?.kind !== 'button') throw new Error('expected button');
+    expect(parsed.buttonId).toBe('bawarchi_confirm:p1');
+  });
+
+  it('routes a tapped choice to the agent and never to the gate', async () => {
+    const r = rig();
+    await r.router.handle({
+      kind: 'button',
+      providerId: 'wamid.tap.1',
+      from: '919000000000',
+      buttonId: 'bawarchi_choice:pg',
+      buttonTitle: 'PG, Sector 56',
+    });
+    // The agent saw the title — what the household actually read.
+    expect(r.agent.turn).toHaveBeenCalled();
+    const input = r.agent.turn.mock.calls[0]![0] as { text: string };
+    expect(input.text).toBe('PG, Sector 56');
+    // And nothing was confirmed.
+    expect(r.gate.auditLog.filter((e) => e.event === 'confirmed')).toHaveLength(0);
+  });
+});

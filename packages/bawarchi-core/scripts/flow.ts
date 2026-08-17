@@ -51,6 +51,9 @@ if (process.argv.includes('--fresh')) {
 
 /** Prints instead of sending. What the household would have seen. */
 class PrintingSender {
+  /** The rows most recently offered, so a script step can tap one. */
+  lastRows: readonly WhatsAppListRow[] = [];
+
   sendText(_to: string, body: string): Promise<SendReceipt> {
     console.log(`\n  BOT ─────────────────────────────────\n${indent(body)}\n`);
     return Promise.resolve({ providerId: 'local' });
@@ -68,6 +71,7 @@ class PrintingSender {
     buttonText: string,
     rows: readonly WhatsAppListRow[],
   ): Promise<SendReceipt> {
+    this.lastRows = rows;
     console.log(`\n  BOT (list) ──────────────────────────\n${indent(body)}`);
     console.log(`     button: ${buttonText}`);
     for (const row of rows) console.log(`     • ${row.title}${row.description ? ` — ${row.description}` : ''}`);
@@ -148,12 +152,32 @@ async function main(): Promise<void> {
     console.log(`\n══ ${i + 1}/${turns.length} ─ YOU: ${text}`);
     const before = Date.now();
     const callsBefore = calls;
-    await router.handle({
-      kind: 'text',
-      providerId: `local.${Date.now()}.${i}`,
-      from: PHONE,
-      text,
-    });
+    // `tap:2` selects the second row of the last list, arriving exactly as
+    // WhatsApp delivers it. Driving only text is how a whole interactive path
+    // went untested while looking fine.
+    const tap = /^tap:(\d+)$/.exec(text);
+    if (tap) {
+      const row = sender.lastRows[Number(tap[1]) - 1];
+      if (!row) {
+        console.log(`    (no row ${tap[1]} on offer — it did not ask, skipping)`);
+        continue;
+      }
+      console.log(`    (tapping "${row.title}")`);
+      await router.handle({
+        kind: 'button',
+        providerId: `local.${Date.now()}.${i}`,
+        from: PHONE,
+        buttonId: row.id,
+        buttonTitle: row.title,
+      });
+    } else {
+      await router.handle({
+        kind: 'text',
+        providerId: `local.${Date.now()}.${i}`,
+        from: PHONE,
+        text,
+      });
+    }
     console.log(
       `    (${Math.round((Date.now() - before) / 1000)}s, ${calls - callsBefore} swiggy calls)`,
     );
