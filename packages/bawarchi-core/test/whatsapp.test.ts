@@ -627,7 +627,7 @@ describe('a tapped list row', () => {
     });
     // The agent saw the title — what the household actually read.
     expect(r.agent.turn).toHaveBeenCalled();
-    const input = r.agent.turn.mock.calls[0]![0] as { text: string };
+    const input = r.agent.turn.mock.calls[0]![0];
     expect(input.text).toBe('PG, Sector 56');
     // And nothing was confirmed.
     expect(r.gate.auditLog.filter((e) => e.event === 'confirmed')).toHaveLength(0);
